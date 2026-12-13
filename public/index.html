@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123b65">
+  <meta name="description" content="Plateforme sécurisée de gestion des examens diocésains.">
+  <title>Examens Diocésains</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">ED</div>
+      <div>
+        <strong>Examens Diocésains</strong>
+        <small>Gestion sécurisée des examens</small>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <h1>Bienvenue</h1>
+      <p>Plateforme de gestion des examens diocésains.</p>
+    </section>
+
+    <div id="message" class="message hidden" role="status"></div>
+
+    <section id="loading" class="panel">
+      <p>Vérification de la connexion...</p>
+    </section>
+
+    <section id="setupPanel" class="panel hidden">
+      <h2>Initialisation de l'administration</h2>
+      <p class="help">
+        Crée le premier compte administrateur. Le secret d'initialisation
+        doit être configuré dans les paramètres Cloudflare.
+      </p>
+
+      <form id="setupForm">
+        <label for="setupSecret">Secret d'initialisation</label>
+        <input id="setupSecret" type="password" required autocomplete="off">
+
+        <label for="setupName">Nom complet</label>
+        <input id="setupName" type="text" minlength="2" maxlength="100"
+               required autocomplete="name">
+
+        <label for="setupUsername">Identifiant</label>
+        <input id="setupUsername" type="text" minlength="3" maxlength="40"
+               pattern="[a-zA-Z0-9._-]+"
+               required autocomplete="username">
+
+        <label for="setupPassword">Mot de passe</label>
+        <input id="setupPassword" type="password" minlength="12" maxlength="200"
+               required autocomplete="new-password">
+
+        <button type="submit">Créer l'administrateur</button>
+      </form>
+    </section>
+
+    <section id="loginPanel" class="panel hidden">
+      <h2>Connexion</h2>
+      <form id="loginForm">
+        <label for="username">Identifiant</label>
+        <input id="username" type="text" required autocomplete="username">
+
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" required
+               autocomplete="current-password">
+
+        <button type="submit">Se connecter</button>
+      </form>
+    </section>
+
+    <section id="passwordPanel" class="panel hidden">
+      <h2>Changer le mot de passe</h2>
+      <p class="help">
+        Pour protéger ton compte, indique ton mot de passe actuel
+        et choisis un nouveau mot de passe d'au moins 12 caractères.
+      </p>
+
+      <form id="passwordForm">
+        <label for="currentPassword">Mot de passe actuel</label>
+        <input id="currentPassword" type="password" required
+               autocomplete="current-password">
+
+        <label for="newPassword">Nouveau mot de passe</label>
+        <input id="newPassword" type="password" minlength="12" maxlength="200"
+               required autocomplete="new-password">
+
+        <button type="submit">Modifier le mot de passe</button>
+      </form>
+    </section>
+
+    <section id="dashboardPanel" class="panel hidden">
+      <h2>Compte connecté</h2>
+      <p id="userInfo"></p>
+      <p class="help">
+        L'authentification fonctionne. Les modules de gestion seront
+        ajoutés dans les prochaines étapes.
+      </p>
+      <button id="logoutButton" class="secondary">Se déconnecter</button>
+    </section>
+
+    <footer>
+      <p>Examens Diocésains · Accès réservé aux utilisateurs autorisés</p>
+      <p id="connectionStatus">Connexion en cours...</p>
+    </footer>
+  </main>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

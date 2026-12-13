@@ -155,7 +155,7 @@ async function authenticate(request, env) {
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ?
-      AND sessions.expires_at > datetime('now')
+    AND julianday(sessions.expires_at) > julianday('now')
       AND users.is_active = 1
     LIMIT 1
   `).bind(tokenHash).first();

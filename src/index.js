@@ -186,6 +186,13 @@ async function handleApi(request, env) {
       return json({ error: "Initialisation non configurée." }, 503);
     }
 
+      if (path === "/api/setup-status" && requireMethod(request, "GET")) {
+    const admin = await env.DB.prepare(`
+      SELECT id FROM users WHERE role = 'admin' LIMIT 1
+    `).first();
+
+    return json({ setupRequired: !admin });
+  }
     const body = await readBody(request);
     if (!body) return json({ error: "Données invalides." }, 400);
 

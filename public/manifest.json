@@ -1,0 +1,12 @@
+{
+  "name": "Examens Diocésains",
+  "short_name": "Examens",
+  "description": "Gestion sécurisée des examens diocésains",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f5f9",
+  "theme_color": "#123b65",
+  "lang": "fr"
+}

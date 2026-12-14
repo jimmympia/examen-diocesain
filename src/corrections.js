@@ -10,7 +10,12 @@ function json(data, status = 200) {
 }
 
 function validId(value) {
-  return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+  return (
+    (typeof value === "number" || typeof value === "string") &&
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
 }
 
 function validScore(value) {
@@ -90,18 +95,12 @@ export async function handleCorrections(request, env, user) {
     const reason = body.reason.trim();
     const timestamp = nowISO();
 
-    // Vérifier la note, son enseignant, la matière,
-    // la session active et le verrouillage de la note.
     const mark = await env.DB.prepare(`
       SELECT
         m.id,
         m.score,
-        m.assignment_id,
         m.is_locked,
         a.teacher_id,
-        a.session_id,
-        a.class_id,
-        a.subject_id,
         s.is_active AS session_active,
         sub.is_active AS subject_active,
         u.is_active AS teacher_active
@@ -135,7 +134,7 @@ export async function handleCorrections(request, env, user) {
 
     if (Number(mark.is_locked) !== 1) {
       return json({
-        error: "Cette note n'est pas verrouillée et ne nécessite pas de demande de correction."
+        error: "Cette note n'est pas verrouillée."
       }, 409);
     }
 
@@ -148,114 +147,62 @@ export async function handleCorrections(request, env, user) {
     }
 
     try {
-      const result = await env.DB.batch([
-        // Création de la demande avec conservation
-        // de l'ancienne note.
-        env.DB.prepare(`
-          INSERT INTO mark_correction_requests (
-            mark_id,
-            requested_by,
-            old_score,
-            proposed_score,
-            reason,
-            status,
-            created_at
-          )
-          SELECT
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            'pending',
-            ?
-          WHERE EXISTS (
-            SELECT 1
-            FROM marks m
-            INNER JOIN assignments a
-              ON a.id = m.assignment_id
-            INNER JOIN academic_sessions s
-              ON s.id = a.session_id
-            INNER JOIN subjects sub
-              ON sub.id = a.subject_id
-            INNER JOIN users u
-              ON u.id = a.teacher_id
-            WHERE m.id = ?
-              AND m.score = ?
-              AND m.is_locked = 1
-              AND a.teacher_id = ?
-              AND s.is_active = 1
-              AND sub.is_active = 1
-              AND u.is_active = 1
-          )
-        `).bind(
-          markId,
-          userId,
-          oldScore,
-          proposedScore,
+      const result = await env.DB.prepare(`
+        INSERT INTO mark_correction_requests (
+          mark_id,
+          requested_by,
+          old_score,
+          proposed_score,
           reason,
-          timestamp,
-          markId,
-          oldScore,
-          userId
-        ),
-
-        // Audit lié à la demande précise créée.
-        env.DB.prepare(`
-          INSERT INTO audit_logs (
-            user_id,
-            action,
-            entity_type,
-            entity_id,
-            details,
-            ip_address,
-            created_at
-          )
-          SELECT
-            ?,
-            'MARK_CORRECTION_REQUESTED',
-            'correction_request',
-            cr.id,
-            json_object(
-              'mark_id', cr.mark_id,
-              'old_score', cr.old_score,
-              'proposed_score', cr.proposed_score,
-              'reason', cr.reason
-            ),
-            ?,
-            ?
-          FROM mark_correction_requests cr
-          WHERE cr.mark_id = ?
-            AND cr.requested_by = ?
-            AND cr.status = 'pending'
-            AND cr.created_at = ?
-            AND cr.old_score = ?
-            AND cr.proposed_score = ?
-        `).bind(
-          userId,
-          getIp(request),
-          timestamp,
-          markId,
-          userId,
-          timestamp,
-          oldScore,
-          proposedScore
+          status,
+          created_at
         )
-      ]);
+        SELECT
+          ?,
+          ?,
+          m.score,
+          ?,
+          ?,
+          'pending',
+          ?
+        FROM marks m
+        INNER JOIN assignments a
+          ON a.id = m.assignment_id
+        INNER JOIN academic_sessions s
+          ON s.id = a.session_id
+        INNER JOIN subjects sub
+          ON sub.id = a.subject_id
+        INNER JOIN users u
+          ON u.id = a.teacher_id
+        WHERE m.id = ?
+          AND m.score = ?
+          AND m.is_locked = 1
+          AND a.teacher_id = ?
+          AND s.is_active = 1
+          AND sub.is_active = 1
+          AND u.is_active = 1
+        RETURNING id
+      `).bind(
+        markId,
+        userId,
+        proposedScore,
+        reason,
+        timestamp,
+        markId,
+        oldScore,
+        userId
+      ).first();
 
-      const inserted = Number(result[0]?.meta?.changes || 0);
-      const audited = Number(result[1]?.meta?.changes || 0);
-
-      if (inserted !== 1 || audited !== 1) {
+      if (!result) {
         return json({
-          error: "La demande n'a pas pu être enregistrée intégralement. Vérifiez son état avant de recommencer."
+          error: "La note a changé ou les conditions de demande ne sont plus réunies."
         }, 409);
       }
 
       return json({
         success: true,
         message: "Demande de correction envoyée à l'administration.",
-        requestId: result[0].meta.last_row_id
+        requestId: result.id
       }, 201);
 
     } catch (error) {
@@ -291,9 +238,7 @@ export async function handleCorrections(request, env, user) {
       status &&
       !["pending", "approved", "rejected"].includes(status)
     ) {
-      return json({
-        error: "Statut invalide."
-      }, 400);
+      return json({ error: "Statut invalide." }, 400);
     }
 
     let query = `
@@ -303,6 +248,7 @@ export async function handleCorrections(request, env, user) {
         cr.old_score,
         cr.proposed_score,
         cr.reason,
+        cr.rejection_reason,
         cr.status,
         cr.created_at,
         cr.reviewed_at,
@@ -401,17 +347,10 @@ export async function handleCorrections(request, env, user) {
         cr.proposed_score,
         cr.reason,
         cr.status,
-        m.score AS current_score,
-        m.assignment_id,
-        a.teacher_id,
-        a.session_id,
-        a.class_id,
-        a.exam_id
+        m.score AS current_score
       FROM mark_correction_requests cr
       INNER JOIN marks m
         ON m.id = cr.mark_id
-      INNER JOIN assignments a
-        ON a.id = m.assignment_id
       WHERE cr.id = ?
     `).bind(requestId).first();
 
@@ -450,8 +389,6 @@ export async function handleCorrections(request, env, user) {
     if (body.decision === "approved") {
       try {
         const result = await env.DB.batch([
-          // La migration 0008 autorise cette modification
-          // uniquement si une demande correspondante est pending.
           env.DB.prepare(`
             UPDATE marks
             SET score = ?,
@@ -477,8 +414,6 @@ export async function handleCorrections(request, env, user) {
             newScore
           ),
 
-          // La migration 0007 vérifie que la note a bien
-          // été modifiée avant le passage à approved.
           env.DB.prepare(`
             UPDATE mark_correction_requests
             SET status = 'approved',
@@ -503,68 +438,15 @@ export async function handleCorrections(request, env, user) {
             newScore,
             newScore,
             now
-          ),
-
-          // Audit de l'approbation.
-          env.DB.prepare(`
-            INSERT INTO audit_logs (
-              user_id,
-              action,
-              entity_type,
-              entity_id,
-              details,
-              ip_address,
-              created_at
-            )
-            SELECT
-              ?,
-              'MARK_CORRECTION_APPROVED',
-              'mark',
-              ?,
-              json_object(
-                'request_id', cr.id,
-                'old_score', cr.old_score,
-                'new_score', cr.proposed_score,
-                'teacher_id', a.teacher_id,
-                'request_reason', cr.reason
-              ),
-              ?,
-              ?
-            FROM mark_correction_requests cr
-            INNER JOIN marks m
-              ON m.id = cr.mark_id
-            INNER JOIN assignments a
-              ON a.id = m.assignment_id
-            WHERE cr.id = ?
-              AND cr.status = 'approved'
-              AND cr.reviewed_by = ?
-              AND cr.reviewed_at = ?
-              AND m.score = ?
-              AND m.updated_at = ?
-          `).bind(
-            userId,
-            correction.mark_id,
-            getIp(request),
-            now,
-            requestId,
-            userId,
-            now,
-            newScore,
-            now
           )
         ]);
 
         const markUpdated = Number(result[0]?.meta?.changes || 0);
         const requestUpdated = Number(result[1]?.meta?.changes || 0);
-        const audited = Number(result[2]?.meta?.changes || 0);
 
-        if (
-          markUpdated !== 1 ||
-          requestUpdated !== 1 ||
-          audited !== 1
-        ) {
+        if (markUpdated !== 1 || requestUpdated !== 1) {
           return json({
-            error: "La correction n'a pas pu être confirmée intégralement. Vérifiez l'état de la demande avant toute nouvelle tentative."
+            error: "La correction n'a pas pu être confirmée. Vérifiez l'état de la demande avant toute nouvelle tentative."
           }, 409);
         }
 
@@ -587,85 +469,37 @@ export async function handleCorrections(request, env, user) {
     const rejectionReason = body.reason.trim();
 
     try {
-      const result = await env.DB.batch([
-        env.DB.prepare(`
-          UPDATE mark_correction_requests
-          SET status = 'rejected',
-              reviewed_by = ?,
-              reviewed_at = ?
-          WHERE id = ?
-            AND status = 'pending'
-            AND old_score = ?
-            AND proposed_score = ?
-            AND EXISTS (
-              SELECT 1
-              FROM marks m
-              WHERE m.id = mark_correction_requests.mark_id
-                AND m.score = ?
-            )
-        `).bind(
-          userId,
-          now,
-          requestId,
-          oldScore,
-          newScore,
-          oldScore
-        ),
-
-        env.DB.prepare(`
-          INSERT INTO audit_logs (
-            user_id,
-            action,
-            entity_type,
-            entity_id,
-            details,
-            ip_address,
-            created_at
+      const result = await env.DB.prepare(`
+        UPDATE mark_correction_requests
+        SET status = 'rejected',
+            reviewed_by = ?,
+            reviewed_at = ?,
+            rejection_reason = ?
+        WHERE id = ?
+          AND status = 'pending'
+          AND old_score = ?
+          AND proposed_score = ?
+          AND EXISTS (
+            SELECT 1
+            FROM marks m
+            WHERE m.id = mark_correction_requests.mark_id
+              AND m.score = ?
           )
-          SELECT
-            ?,
-            'MARK_CORRECTION_REJECTED',
-            'mark',
-            ?,
-            json_object(
-              'request_id', cr.id,
-              'old_score', cr.old_score,
-              'proposed_score', cr.proposed_score,
-              'teacher_id', a.teacher_id,
-              'request_reason', cr.reason,
-              'rejection_reason', ?
-            ),
-            ?,
-            ?
-          FROM mark_correction_requests cr
-          INNER JOIN marks m
-            ON m.id = cr.mark_id
-          INNER JOIN assignments a
-            ON a.id = m.assignment_id
-          WHERE cr.id = ?
-            AND cr.status = 'rejected'
-            AND cr.reviewed_by = ?
-            AND cr.reviewed_at = ?
-            AND m.score = ?
-        `).bind(
-          userId,
-          correction.mark_id,
-          rejectionReason,
-          getIp(request),
-          now,
-          requestId,
-          userId,
-          now,
-          oldScore
-        )
-      ]);
+      `).bind(
+        userId,
+        now,
+        rejectionReason,
+        requestId,
+        oldScore,
+        newScore,
+        oldScore
+      ).run();
 
-      const requestUpdated = Number(result[0]?.meta?.changes || 0);
-      const audited = Number(result[1]?.meta?.changes || 0);
+      const requestUpdated = Number(result.meta?.changes || 0);
 
-      if (requestUpdated !== 1 || audited !== 1) {
+      if (requestUpdated !== 1) {
         return json({
-          error: "La demande n'a pas été traitée intégralement. Vérifiez son état avant toute nouvelle tentative."
+          error: "La demande n'a pas pu être rejetée. Vérifiez son état."
         }, 409);
       }
 

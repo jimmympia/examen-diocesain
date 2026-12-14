@@ -213,11 +213,7 @@ const passwordHash = await hashPassword(initialPassword, salt);
     const teacherId = Number(resetMatch[1]);
     const body = await request.json().catch(() => null);
 
-    if (!body || !validPassword(body.newPassword)) {
-      return jsonResponse({
-        error: "Le nouveau mot de passe doit contenir au moins 12 caractères."
-      }, 400);
-    }
+  
 
     const teacher = await env.DB.prepare(`
       SELECT id FROM users
@@ -228,8 +224,9 @@ const passwordHash = await hashPassword(initialPassword, salt);
       return jsonResponse({ error: "Enseignant introuvable." }, 404);
     }
 
-    const salt = toBase64(randomBytes(16));
-    const passwordHash = await hashPassword(body.newPassword, salt);
+  const resetPassword = "123456";
+const salt = toBase64(randomBytes(16));
+const passwordHash = await hashPassword(resetPassword, salt);
 
     await env.DB.prepare(`
       UPDATE users
@@ -254,7 +251,7 @@ const passwordHash = await hashPassword(initialPassword, salt);
 
     return jsonResponse({
       ok: true,
-      message: "Mot de passe réinitialisé. L'enseignant devra le changer à sa prochaine connexion."
+      message: "Mot de passe réinitialisé à 123456. L'enseignant devra le changer à sa prochaine connexion."
     });
   }
 

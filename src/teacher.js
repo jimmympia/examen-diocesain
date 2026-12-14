@@ -409,28 +409,6 @@ export async function handleTeacher(request, env, user) {
 
       return json({
         ok: true,
-        message: "Note enregistrée, verrouillée et auditée."
-      }, 201);
-
-    } catch (error) {
-      const message = String(error?.message || "");
-
-      if (
-        message.includes("UNIQUE constraint failed") ||
-        message.includes("UNIQUE")
-      ) {
-        return json({
-          error: "Une note existe déjà pour ce candidat."
-        }, 409);
-      }
-
-      return json({
-        error: "Erreur lors de l'enregistrement de la note."
-      }, 500);
-    }
-
-      return json({
-        ok: true,
         message: "Note enregistrée et verrouillée."
       }, 201);
     } catch (error) {

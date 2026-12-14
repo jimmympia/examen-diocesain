@@ -17,7 +17,7 @@ function validId(value) {
     Number(value) > 0
   );
 }
-}
+
 
 function round2(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;

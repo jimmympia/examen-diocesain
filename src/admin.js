@@ -1,3 +1,4 @@
+
 const PASSWORD_ITERATIONS = 120000;
 
 function jsonResponse(data, status = 200) {
@@ -69,9 +70,10 @@ export async function handleAdmin(request, env, user) {
   const url = new URL(request.url);
   const path = url.pathname;
 
-  // Protection : administrateur uniquement.
   if (user.role !== "admin") {
-    return jsonResponse({ error: "Accès réservé à l'administrateur." }, 403);
+    return jsonResponse({
+      error: "Accès réservé à l'administrateur."
+    }, 403);
   }
 
   // Liste des enseignants.
@@ -89,27 +91,30 @@ export async function handleAdmin(request, env, user) {
       ORDER BY full_name COLLATE NOCASE
     `).all();
 
-    return jsonResponse({ teachers: result.results || [] });
+    return jsonResponse({
+      teachers: result.results || []
+    });
   }
 
   // Création d'un enseignant.
   if (path === "/api/admin/teachers" && request.method === "POST") {
     const body = await request.json().catch(() => null);
 
-    if (!body ||
-        !validUsername(body.username) ||
-        typeof body.fullName !== "string" ||
-        body.fullName.trim().length < 2 ||
-        body.fullName.trim().length > 100 ||
-         {
+    if (
+      !body ||
+      !validUsername(body.username) ||
+      typeof body.fullName !== "string" ||
+      body.fullName.trim().length < 2 ||
+      body.fullName.trim().length > 100
+    ) {
       return jsonResponse({
-        error: "Informations invalides. Le mot de passe doit contenir au moins 12 caractères."
+        error: "Identifiant ou nom complet invalide."
       }, 400);
     }
 
     const initialPassword = "123456";
-const salt = toBase64(randomBytes(16));
-const passwordHash = await hashPassword(initialPassword, salt);
+    const salt = toBase64(randomBytes(16));
+    const passwordHash = await hashPassword(initialPassword, salt);
 
     try {
       const result = await env.DB.prepare(`
@@ -132,16 +137,23 @@ const passwordHash = await hashPassword(initialPassword, salt);
 
       const teacherId = result.meta.last_row_id;
 
-      await audit(env.DB, user.user_id, "TEACHER_CREATED", teacherId, {
-        username: body.username.trim(),
-        fullName: body.fullName.trim()
-      });
+      await audit(
+        env.DB,
+        user.user_id,
+        "TEACHER_CREATED",
+        teacherId,
+        {
+          username: body.username.trim(),
+          fullName: body.fullName.trim()
+        }
+      );
 
       return jsonResponse({
         ok: true,
-        message: "Enseignant créé.",
+        message: "Enseignant créé. Mot de passe initial : 123456.",
         teacherId
       }, 201);
+
     } catch (error) {
       if (String(error.message).includes("UNIQUE")) {
         return jsonResponse({
@@ -153,7 +165,7 @@ const passwordHash = await hashPassword(initialPassword, salt);
     }
   }
 
-  // Activation ou désactivation d'un enseignant.
+  // Activation ou désactivation.
   const statusMatch = path.match(
     /^\/api\/admin\/teachers\/(\d+)\/status$/
   );
@@ -162,17 +174,27 @@ const passwordHash = await hashPassword(initialPassword, salt);
     const teacherId = Number(statusMatch[1]);
     const body = await request.json().catch(() => null);
 
-    if (!body || typeof body.active !== "boolean") {
-      return jsonResponse({ error: "Statut invalide." }, 400);
+    if (
+      !Number.isSafeInteger(teacherId) ||
+      teacherId <= 0 ||
+      !body ||
+      typeof body.active !== "boolean"
+    ) {
+      return jsonResponse({
+        error: "Statut ou identifiant invalide."
+      }, 400);
     }
 
     const teacher = await env.DB.prepare(`
-      SELECT id FROM users
+      SELECT id
+      FROM users
       WHERE id = ? AND role = 'teacher'
     `).bind(teacherId).first();
 
     if (!teacher) {
-      return jsonResponse({ error: "Enseignant introuvable." }, 404);
+      return jsonResponse({
+        error: "Enseignant introuvable."
+      }, 404);
     }
 
     await env.DB.prepare(`
@@ -184,7 +206,8 @@ const passwordHash = await hashPassword(initialPassword, salt);
 
     if (!body.active) {
       await env.DB.prepare(`
-        DELETE FROM sessions WHERE user_id = ?
+        DELETE FROM sessions
+        WHERE user_id = ?
       `).bind(teacherId).run();
     }
 
@@ -211,22 +234,22 @@ const passwordHash = await hashPassword(initialPassword, salt);
 
   if (resetMatch && request.method === "POST") {
     const teacherId = Number(resetMatch[1]);
-    const body = await request.json().catch(() => null);
-
-  
 
     const teacher = await env.DB.prepare(`
-      SELECT id FROM users
+      SELECT id
+      FROM users
       WHERE id = ? AND role = 'teacher'
     `).bind(teacherId).first();
 
     if (!teacher) {
-      return jsonResponse({ error: "Enseignant introuvable." }, 404);
+      return jsonResponse({
+        error: "Enseignant introuvable."
+      }, 404);
     }
 
-  const resetPassword = "123456";
-const salt = toBase64(randomBytes(16));
-const passwordHash = await hashPassword(resetPassword, salt);
+    const resetPassword = "123456";
+    const salt = toBase64(randomBytes(16));
+    const passwordHash = await hashPassword(resetPassword, salt);
 
     await env.DB.prepare(`
       UPDATE users
@@ -235,10 +258,15 @@ const passwordHash = await hashPassword(resetPassword, salt);
           must_change_password = 1,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND role = 'teacher'
-    `).bind(passwordHash, salt, teacherId).run();
+    `).bind(
+      passwordHash,
+      salt,
+      teacherId
+    ).run();
 
     await env.DB.prepare(`
-      DELETE FROM sessions WHERE user_id = ?
+      DELETE FROM sessions
+      WHERE user_id = ?
     `).bind(teacherId).run();
 
     await audit(
@@ -255,5 +283,7 @@ const passwordHash = await hashPassword(resetPassword, salt);
     });
   }
 
-  return jsonResponse({ error: "Route introuvable." }, 404);
+  return jsonResponse({
+    error: "Route introuvable."
+  }, 404);
 }

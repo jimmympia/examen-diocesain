@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -26,12 +27,14 @@
       <p>Plateforme de gestion des examens diocésains.</p>
     </section>
 
-    <div id="message" class="message hidden" role="status"></div>
+    <div id="message" class="message hidden" role="status"
+         aria-live="polite"></div>
 
     <section id="loading" class="panel">
       <p>Vérification de la connexion...</p>
     </section>
 
+    <!-- INITIALISATION -->
     <section id="setupPanel" class="panel hidden">
       <h2>Initialisation de l'administration</h2>
       <p class="help">
@@ -60,6 +63,7 @@
       </form>
     </section>
 
+    <!-- CONNEXION -->
     <section id="loginPanel" class="panel hidden">
       <h2>Connexion</h2>
       <form id="loginForm">
@@ -74,6 +78,7 @@
       </form>
     </section>
 
+    <!-- CHANGEMENT DU MOT DE PASSE -->
     <section id="passwordPanel" class="panel hidden">
       <h2>Changer le mot de passe</h2>
       <p class="help">
@@ -94,14 +99,150 @@
       </form>
     </section>
 
-    <section id="dashboardPanel" class="panel hidden">
-      <h2>Compte connecté</h2>
-      <p id="userInfo"></p>
-      <p class="help">
-        L'authentification fonctionne. Les modules de gestion seront
-        ajoutés dans les prochaines étapes.
-      </p>
-      <button id="logoutButton" class="secondary">Se déconnecter</button>
+    <!-- TABLEAU DE BORD -->
+    <section id="dashboardPanel" class="hidden">
+
+      <div class="panel dashboard-heading">
+        <div>
+          <h2>Tableau de bord</h2>
+          <p id="userInfo"></p>
+        </div>
+        <button id="logoutButton" class="secondary">
+          Se déconnecter
+        </button>
+      </div>
+
+      <!-- ESPACE ADMINISTRATEUR -->
+      <section id="adminDashboard" class="hidden">
+
+        <div class="panel">
+          <h2>Administration</h2>
+          <p class="help">
+            Gestion générale des examens diocésains.
+          </p>
+
+          <nav id="adminNavigation" class="dashboard-navigation"
+               aria-label="Navigation administrateur">
+            <button type="button" data-view="adminOverview">
+              Vue générale
+            </button>
+            <button type="button" data-view="sessionsView">
+              Sessions
+            </button>
+            <button type="button" data-view="teachersView">
+              Enseignants
+            </button>
+            <button type="button" data-view="academicsView">
+              Matières et attributions
+            </button>
+            <button type="button" data-view="candidatesView">
+              Candidats
+            </button>
+            <button type="button" data-view="deadlinesView">
+              Délais
+            </button>
+            <button type="button" data-view="progressView">
+              Progression
+            </button>
+            <button type="button" data-view="correctionsView">
+              Corrections
+            </button>
+            <button type="button" data-view="resultsView">
+              Résultats
+            </button>
+          </nav>
+        </div>
+
+        <section id="adminOverview" class="panel dashboard-view">
+          <h2>Vue générale</h2>
+          <div id="adminSummary">
+            <p class="help">Chargement des informations...</p>
+          </div>
+        </section>
+
+        <section id="sessionsView" class="panel dashboard-view hidden">
+          <h2>Sessions académiques</h2>
+          <div id="sessionsContent"></div>
+        </section>
+
+        <section id="teachersView" class="panel dashboard-view hidden">
+          <h2>Gestion des enseignants</h2>
+          <div id="teachersContent"></div>
+        </section>
+
+        <section id="academicsView" class="panel dashboard-view hidden">
+          <h2>Matières et attributions</h2>
+          <div id="academicsContent"></div>
+        </section>
+
+        <section id="candidatesView" class="panel dashboard-view hidden">
+          <h2>Gestion des candidats</h2>
+          <div id="candidatesContent"></div>
+        </section>
+
+        <section id="deadlinesView" class="panel dashboard-view hidden">
+          <h2>Délais de saisie</h2>
+          <div id="deadlinesContent"></div>
+        </section>
+
+        <section id="progressView" class="panel dashboard-view hidden">
+          <h2>Progression des saisies</h2>
+          <div id="progressContent"></div>
+        </section>
+
+        <section id="correctionsView" class="panel dashboard-view hidden">
+          <h2>Demandes de correction</h2>
+          <div id="correctionsContent"></div>
+        </section>
+
+        <section id="resultsView" class="panel dashboard-view hidden">
+          <h2>Résultats et publications</h2>
+          <div id="resultsContent"></div>
+        </section>
+
+      </section>
+
+      <!-- ESPACE ENSEIGNANT -->
+      <section id="teacherDashboard" class="hidden">
+
+        <div class="panel">
+          <h2>Espace enseignant</h2>
+          <p class="help">
+            Consulte tes attributions et saisis les notes des candidats
+            à partir de leurs numéros de table.
+          </p>
+
+          <nav id="teacherNavigation" class="dashboard-navigation"
+               aria-label="Navigation enseignant">
+            <button type="button" data-view="teacherOverview">
+              Mes attributions
+            </button>
+            <button type="button" data-view="teacherMarksView">
+              Saisie des notes
+            </button>
+            <button type="button" data-view="teacherCorrectionsView">
+              Corrections
+            </button>
+          </nav>
+        </div>
+
+        <section id="teacherOverview" class="panel teacher-view">
+          <h2>Mes attributions</h2>
+          <div id="teacherAssignmentsContent"></div>
+        </section>
+
+        <section id="teacherMarksView" class="panel teacher-view hidden">
+          <h2>Saisie des notes</h2>
+          <div id="teacherMarksContent"></div>
+        </section>
+
+        <section id="teacherCorrectionsView" class="panel teacher-view hidden">
+          <h2>Demandes de correction</h2>
+          <div id="teacherCorrectionsContent"></div>
+        </section>
+
+      </section>
+
     </section>
 
     <footer>

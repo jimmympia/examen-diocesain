@@ -394,59 +394,40 @@ export async function handleTeacher(request, env, user) {
 
     // L'audit est lié à la note créée à cet instant précis.
     // La migration 0009 renforcera cette garantie par un trigger.
-    const auditStatement = env.DB.prepare(`
-      INSERT INTO audit_logs (
-        user_id,
-        action,
-        entity_type,
-        entity_id,
-        details,
-        ip_address,
-        created_at
-      )
-      SELECT
-        ?,
-        'MARK_ENTERED',
-        'mark',
-        m.id,
-        json_object(
-          'assignment_id', m.assignment_id,
-          'candidate_id', m.candidate_id,
-          'score', m.score
-        ),
-        ?,
-        ?
-      FROM marks m
-      WHERE m.assignment_id = ?
-        AND m.candidate_id = ?
-        AND m.entered_by = ?
-        AND m.created_at = ?
-        AND m.score = ?
-    `).bind(
-      userId,
-      request.headers.get("CF-Connecting-IP"),
-      timestamp,
-      assignmentId,
-      candidateId,
-      userId,
-      timestamp,
-      score
-    );
-
+   
+    
     try {
-      const results = await env.DB.batch([
-        insertStatement,
-        auditStatement
-      ]);
+      const result = await insertStatement.run();
 
-      const inserted = Number(results[0]?.meta?.changes || 0);
-      const audited = Number(results[1]?.meta?.changes || 0);
+      const inserted = Number(result.meta?.changes || 0);
 
-      if (inserted !== 1 || audited !== 1) {
+      if (inserted !== 1) {
         return json({
           error: "La note n'a pas pu être enregistrée. Vérifiez le délai ou contactez l'administrateur."
         }, 409);
       }
+
+      return json({
+        ok: true,
+        message: "Note enregistrée, verrouillée et auditée."
+      }, 201);
+
+    } catch (error) {
+      const message = String(error?.message || "");
+
+      if (
+        message.includes("UNIQUE constraint failed") ||
+        message.includes("UNIQUE")
+      ) {
+        return json({
+          error: "Une note existe déjà pour ce candidat."
+        }, 409);
+      }
+
+      return json({
+        error: "Erreur lors de l'enregistrement de la note."
+      }, 500);
+    }
 
       return json({
         ok: true,

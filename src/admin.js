@@ -19,9 +19,11 @@ function randomBytes(length) {
 
 function toBase64(bytes) {
   let binary = "";
+
   for (const byte of bytes) {
     binary += String.fromCharCode(byte);
   }
+
   return btoa(binary);
 }
 
@@ -37,7 +39,10 @@ async function hashPassword(password, salt) {
   const result = await crypto.subtle.deriveBits(
     {
       name: "PBKDF2",
-      salt: Uint8Array.from(atob(salt), c => c.charCodeAt(0)),
+      salt: Uint8Array.from(
+        atob(salt),
+        char => char.charCodeAt(0)
+      ),
       iterations: PASSWORD_ITERATIONS,
       hash: "SHA-256"
     },
@@ -48,27 +53,37 @@ async function hashPassword(password, salt) {
   return toBase64(new Uint8Array(result));
 }
 
-async function audit(db, userId, action, entityId, details) {
-  await db.prepare(`
-    INSERT INTO audit_logs
-      (user_id, action, entity_type, entity_id, details)
-    VALUES (?, ?, 'user', ?, ?)
-  `).bind(
-    userId,
-    action,
-    entityId,
-    JSON.stringify(details || {})
-  ).run();
-}
-
 function validUsername(username) {
   return typeof username === "string" &&
     /^[a-zA-Z0-9._-]{3,40}$/.test(username);
 }
 
+function getClientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || null;
+}
+
+function validTeacherName(name) {
+  return typeof name === "string" &&
+    name.trim().length >= 2 &&
+    name.trim().length <= 100;
+}
+
+function validId(value) {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+async function readBody(request) {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
 export async function handleAdmin(request, env, user) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const db = env.DB;
 
   if (user.role !== "admin") {
     return jsonResponse({
@@ -77,8 +92,11 @@ export async function handleAdmin(request, env, user) {
   }
 
   // Liste des enseignants.
-  if (path === "/api/admin/teachers" && request.method === "GET") {
-    const result = await env.DB.prepare(`
+  if (
+    path === "/api/admin/teachers" &&
+    request.method === "GET"
+  ) {
+    const result = await db.prepare(`
       SELECT
         id,
         username,
@@ -97,56 +115,83 @@ export async function handleAdmin(request, env, user) {
   }
 
   // Création d'un enseignant.
-  if (path === "/api/admin/teachers" && request.method === "POST") {
-    const body = await request.json().catch(() => null);
+  if (
+    path === "/api/admin/teachers" &&
+    request.method === "POST"
+  ) {
+    const body = await readBody(request);
 
     if (
       !body ||
       !validUsername(body.username) ||
-      typeof body.fullName !== "string" ||
-      body.fullName.trim().length < 2 ||
-      body.fullName.trim().length > 100
+      !validTeacherName(body.fullName)
     ) {
       return jsonResponse({
         error: "Identifiant ou nom complet invalide."
       }, 400);
     }
 
+    const username = body.username.trim();
+    const fullName = body.fullName.trim();
+
     const initialPassword = "123456";
     const salt = toBase64(randomBytes(16));
-    const passwordHash = await hashPassword(initialPassword, salt);
+    const passwordHash = await hashPassword(
+      initialPassword,
+      salt
+    );
 
     try {
-      const result = await env.DB.prepare(`
-        INSERT INTO users (
+      const results = await db.batch([
+        db.prepare(`
+          INSERT INTO users (
+            username,
+            full_name,
+            password_hash,
+            password_salt,
+            role,
+            is_active,
+            must_change_password
+          )
+          VALUES (?, ?, ?, ?, 'teacher', 1, 1)
+        `).bind(
           username,
-          full_name,
-          password_hash,
-          password_salt,
-          role,
-          is_active,
-          must_change_password
+          fullName,
+          passwordHash,
+          salt
+        ),
+
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            ?,
+            'TEACHER_CREATED',
+            'user',
+            id,
+            ?,
+            ?
+          FROM users
+          WHERE username = ? COLLATE NOCASE
+            AND role = 'teacher'
+        `).bind(
+          user.user_id,
+          JSON.stringify({
+            username,
+            fullName
+          }),
+          getClientIp(request),
+          username
         )
-        VALUES (?, ?, ?, ?, 'teacher', 1, 1)
-      `).bind(
-        body.username.trim(),
-        body.fullName.trim(),
-        passwordHash,
-        salt
-      ).run();
+      ]);
 
-      const teacherId = result.meta.last_row_id;
-
-      await audit(
-        env.DB,
-        user.user_id,
-        "TEACHER_CREATED",
-        teacherId,
-        {
-          username: body.username.trim(),
-          fullName: body.fullName.trim()
-        }
-      );
+      const teacherId = results[0]?.meta?.last_row_id;
 
       return jsonResponse({
         ok: true,
@@ -161,6 +206,7 @@ export async function handleAdmin(request, env, user) {
         }, 409);
       }
 
+      console.error("Teacher creation error:", error);
       throw error;
     }
   }
@@ -170,13 +216,15 @@ export async function handleAdmin(request, env, user) {
     /^\/api\/admin\/teachers\/(\d+)\/status$/
   );
 
-  if (statusMatch && request.method === "PATCH") {
+  if (
+    statusMatch &&
+    request.method === "PATCH"
+  ) {
     const teacherId = Number(statusMatch[1]);
-    const body = await request.json().catch(() => null);
+    const body = await readBody(request);
 
     if (
-      !Number.isSafeInteger(teacherId) ||
-      teacherId <= 0 ||
+      !validId(teacherId) ||
       !body ||
       typeof body.active !== "boolean"
     ) {
@@ -185,10 +233,11 @@ export async function handleAdmin(request, env, user) {
       }, 400);
     }
 
-    const teacher = await env.DB.prepare(`
-      SELECT id
+    const teacher = await db.prepare(`
+      SELECT id, is_active
       FROM users
-      WHERE id = ? AND role = 'teacher'
+      WHERE id = ?
+        AND role = 'teacher'
     `).bind(teacherId).first();
 
     if (!teacher) {
@@ -197,27 +246,56 @@ export async function handleAdmin(request, env, user) {
       }, 404);
     }
 
-    await env.DB.prepare(`
-      UPDATE users
-      SET is_active = ?,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND role = 'teacher'
-    `).bind(body.active ? 1 : 0, teacherId).run();
+    const action = body.active
+      ? "TEACHER_ACTIVATED"
+      : "TEACHER_DEACTIVATED";
+
+    const statements = [
+      db.prepare(`
+        UPDATE users
+        SET is_active = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+          AND role = 'teacher'
+      `).bind(
+        body.active ? 1 : 0,
+        teacherId
+      )
+    ];
 
     if (!body.active) {
-      await env.DB.prepare(`
-        DELETE FROM sessions
-        WHERE user_id = ?
-      `).bind(teacherId).run();
+      statements.push(
+        db.prepare(`
+          DELETE FROM sessions
+          WHERE user_id = ?
+        `).bind(teacherId)
+      );
     }
 
-    await audit(
-      env.DB,
-      user.user_id,
-      body.active ? "TEACHER_ACTIVATED" : "TEACHER_DEACTIVATED",
-      teacherId,
-      {}
+    statements.push(
+      db.prepare(`
+        INSERT INTO audit_logs (
+          user_id,
+          action,
+          entity_type,
+          entity_id,
+          details,
+          ip_address
+        )
+        VALUES (?, ?, 'user', ?, ?, ?)
+      `).bind(
+        user.user_id,
+        action,
+        teacherId,
+        JSON.stringify({
+          previousStatus: Boolean(teacher.is_active),
+          newStatus: body.active
+        }),
+        getClientIp(request)
+      )
     );
+
+    await db.batch(statements);
 
     return jsonResponse({
       ok: true,
@@ -232,13 +310,23 @@ export async function handleAdmin(request, env, user) {
     /^\/api\/admin\/teachers\/(\d+)\/reset-password$/
   );
 
-  if (resetMatch && request.method === "POST") {
+  if (
+    resetMatch &&
+    request.method === "POST"
+  ) {
     const teacherId = Number(resetMatch[1]);
 
-    const teacher = await env.DB.prepare(`
-      SELECT id
+    if (!validId(teacherId)) {
+      return jsonResponse({
+        error: "Identifiant invalide."
+      }, 400);
+    }
+
+    const teacher = await db.prepare(`
+      SELECT id, username
       FROM users
-      WHERE id = ? AND role = 'teacher'
+      WHERE id = ?
+        AND role = 'teacher'
     `).bind(teacherId).first();
 
     if (!teacher) {
@@ -249,33 +337,51 @@ export async function handleAdmin(request, env, user) {
 
     const resetPassword = "123456";
     const salt = toBase64(randomBytes(16));
-    const passwordHash = await hashPassword(resetPassword, salt);
-
-    await env.DB.prepare(`
-      UPDATE users
-      SET password_hash = ?,
-          password_salt = ?,
-          must_change_password = 1,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND role = 'teacher'
-    `).bind(
-      passwordHash,
-      salt,
-      teacherId
-    ).run();
-
-    await env.DB.prepare(`
-      DELETE FROM sessions
-      WHERE user_id = ?
-    `).bind(teacherId).run();
-
-    await audit(
-      env.DB,
-      user.user_id,
-      "TEACHER_PASSWORD_RESET",
-      teacherId,
-      {}
+    const passwordHash = await hashPassword(
+      resetPassword,
+      salt
     );
+
+    await db.batch([
+      db.prepare(`
+        UPDATE users
+        SET password_hash = ?,
+            password_salt = ?,
+            must_change_password = 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+          AND role = 'teacher'
+      `).bind(
+        passwordHash,
+        salt,
+        teacherId
+      ),
+
+      db.prepare(`
+        DELETE FROM sessions
+        WHERE user_id = ?
+      `).bind(teacherId),
+
+      db.prepare(`
+        INSERT INTO audit_logs (
+          user_id,
+          action,
+          entity_type,
+          entity_id,
+          details,
+          ip_address
+        )
+        VALUES (?, 'TEACHER_PASSWORD_RESET', 'user', ?, ?, ?)
+      `).bind(
+        user.user_id,
+        teacherId,
+        JSON.stringify({
+          username: teacher.username,
+          mustChangePassword: true
+        }),
+        getClientIp(request)
+      )
+    ]);
 
     return jsonResponse({
       ok: true,
@@ -284,6 +390,6 @@ export async function handleAdmin(request, env, user) {
   }
 
   return jsonResponse({
-    error: "Route introuvable."
+    error: "Route administrative introuvable."
   }, 404);
 }

@@ -62,10 +62,18 @@ async function initialize() {
 
   try {
     const health = await api("/api/health");
+
     document.getElementById("connectionStatus").textContent =
       health.database === "connected"
         ? "Base de données connectée"
         : "Base de données indisponible";
+
+    const status = await api("/api/setup-status");
+
+    if (status.setupRequired) {
+      showPanel("setupPanel");
+      return;
+    }
 
     try {
       const user = await api("/api/me");

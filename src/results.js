@@ -10,12 +10,16 @@ function json(data, status = 200) {
 }
 
 function validId(value) {
-  return (
-    (typeof value === "number" || typeof value === "string") &&
-    /^\d+$/.test(String(value)) &&
-    Number.isSafeInteger(Number(value)) &&
-    Number(value) > 0
-  );
+  if (
+    (typeof value !== "number" && typeof value !== "string") ||
+    !/^\d+$/.test(String(value)) ||
+    !Number.isSafeInteger(Number(value)) ||
+    Number(value) <= 0
+  ) {
+    return null;
+  }
+
+  return Number(value);
 }
 
 

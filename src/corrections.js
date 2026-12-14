@@ -94,6 +94,7 @@ export async function handleCorrections(request, env, user) {
     const proposedScore = Number(body.proposedScore);
     const reason = body.reason.trim();
     const timestamp = nowISO();
+    const requestIp = getIp(request);
 
     const mark = await env.DB.prepare(`
       SELECT
@@ -155,7 +156,8 @@ export async function handleCorrections(request, env, user) {
           proposed_score,
           reason,
           status,
-          created_at
+          created_at,
+          request_ip_address
         )
         SELECT
           ?,
@@ -164,6 +166,7 @@ export async function handleCorrections(request, env, user) {
           ?,
           ?,
           'pending',
+          ?,
           ?
         FROM marks m
         INNER JOIN assignments a
@@ -188,6 +191,7 @@ export async function handleCorrections(request, env, user) {
         proposedScore,
         reason,
         timestamp,
+        requestIp,
         markId,
         oldScore,
         userId
@@ -370,6 +374,7 @@ export async function handleCorrections(request, env, user) {
     const newScore = Number(correction.proposed_score);
     const currentScore = Number(correction.current_score);
     const now = nowISO();
+    const reviewIp = getIp(request);
 
     if (
       !validScore(oldScore) ||
@@ -418,7 +423,8 @@ export async function handleCorrections(request, env, user) {
             UPDATE mark_correction_requests
             SET status = 'approved',
                 reviewed_by = ?,
-                reviewed_at = ?
+                reviewed_at = ?,
+                review_ip_address = ?
             WHERE id = ?
               AND status = 'pending'
               AND old_score = ?
@@ -433,6 +439,7 @@ export async function handleCorrections(request, env, user) {
           `).bind(
             userId,
             now,
+            reviewIp,
             requestId,
             oldScore,
             newScore,
@@ -474,7 +481,8 @@ export async function handleCorrections(request, env, user) {
         SET status = 'rejected',
             reviewed_by = ?,
             reviewed_at = ?,
-            rejection_reason = ?
+            rejection_reason = ?,
+            review_ip_address = ?
         WHERE id = ?
           AND status = 'pending'
           AND old_score = ?
@@ -489,6 +497,7 @@ export async function handleCorrections(request, env, user) {
         userId,
         now,
         rejectionReason,
+        reviewIp,
         requestId,
         oldScore,
         newScore,

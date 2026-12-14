@@ -60,12 +60,6 @@ async function audit(db, userId, action, entityId, details) {
   ).run();
 }
 
-function validPassword(password) {
-  return typeof password === "string" &&
-    password.length >= 12 &&
-    password.length <= 200;
-}
-
 function validUsername(username) {
   return typeof username === "string" &&
     /^[a-zA-Z0-9._-]{3,40}$/.test(username);

@@ -69,7 +69,7 @@ async function calculateResults(env, sessionId, examId, classId) {
 
   if (!assignments.length) {
     return {
-      error: "Aucune matière active n'est attribuée à cette classe."
+      error: "Aucune matière n'est attribuée à cette classe."
     };
   }
 

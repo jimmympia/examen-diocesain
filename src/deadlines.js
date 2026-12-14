@@ -9,32 +9,26 @@ function json(data, status = 200) {
   });
 }
 
-async function audit(env, user, action, entityType, entityId, details) {
-  await env.DB.prepare(`
-    INSERT INTO audit_logs
-      (user_id, action, entity_type, entity_id, details)
-    VALUES (?, ?, ?, ?, ?)
-  `).bind(
-    user.user_id,
-    action,
-    entityType,
-    entityId,
-    JSON.stringify(details)
-  ).run();
-}
-
 export async function handleDeadlines(request, env, user) {
   if (user.role !== "admin") {
     return json({ error: "Accès réservé à l'administration." }, 403);
   }
 
+  const db = env.DB;
   const url = new URL(request.url);
   const path = url.pathname;
 
+  // =====================================================
+  // CONSULTER LES DELAIS
+  // =====================================================
+
   if (path === "/api/admin/deadlines" && request.method === "GET") {
-    const result = await env.DB.prepare(`
-      SELECT d.*, s.name AS session_name,
-             e.name AS exam_name, c.name AS class_name
+    const result = await db.prepare(`
+      SELECT
+        d.*,
+        s.name AS session_name,
+        e.name AS exam_name,
+        c.name AS class_name
       FROM deadlines d
       JOIN academic_sessions s ON s.id = d.session_id
       JOIN exams e ON e.id = d.exam_id
@@ -46,6 +40,10 @@ export async function handleDeadlines(request, env, user) {
 
     return json({ deadlines: result.results || [] });
   }
+
+  // =====================================================
+  // CREER OU MODIFIER UN DELAI
+  // =====================================================
 
   if (path === "/api/admin/deadlines" && request.method === "POST") {
     let body;
@@ -62,6 +60,7 @@ export async function handleDeadlines(request, env, user) {
 
     const openDate = new Date(body.opensAt);
     const closeDate = new Date(body.closesAt);
+    const reason = String(body.reason || "").trim();
 
     if (
       !Number.isInteger(sessionId) || sessionId <= 0 ||
@@ -69,35 +68,67 @@ export async function handleDeadlines(request, env, user) {
       !Number.isInteger(classId) || classId <= 0 ||
       !Number.isFinite(openDate.getTime()) ||
       !Number.isFinite(closeDate.getTime()) ||
-      closeDate <= openDate
+      closeDate <= openDate ||
+      reason.length < 3 ||
+      reason.length > 500
     ) {
-      return json({ error: "Paramètres ou dates invalides." }, 400);
+      return json({
+        error: "Paramètres, dates ou motif invalides. Le motif doit contenir au moins 3 caractères."
+      }, 400);
     }
 
-    const assignment = await env.DB.prepare(`
+    const session = await db.prepare(`
+      SELECT id
+      FROM academic_sessions
+      WHERE id = ?
+        AND is_active = 1
+    `).bind(sessionId).first();
+
+    if (!session) {
+      return json({
+        error: "La session académique n'est pas active."
+      }, 400);
+    }
+
+    const assignment = await db.prepare(`
       SELECT a.id
       FROM assignments a
-      JOIN academic_sessions s ON s.id = a.session_id
       JOIN school_classes c
         ON c.id = a.class_id
        AND c.exam_id = a.exam_id
       WHERE a.session_id = ?
         AND a.exam_id = ?
         AND a.class_id = ?
-        AND s.is_active = 1
       LIMIT 1
     `).bind(sessionId, examId, classId).first();
 
     if (!assignment) {
       return json({
-        error: "Aucune attribution valide dans une session active pour cet examen et cette classe."
+        error: "Aucune attribution valide pour cet examen et cette classe."
       }, 400);
     }
 
-    await env.DB.prepare(`
-      INSERT INTO deadlines
-        (session_id, exam_id, class_id,
-         opens_at, closes_at, is_active, updated_at)
+    const existing = await db.prepare(`
+      SELECT id, opens_at, closes_at
+      FROM deadlines
+      WHERE session_id = ?
+        AND exam_id = ?
+        AND class_id = ?
+    `).bind(sessionId, examId, classId).first();
+
+    const opensAt = openDate.toISOString();
+    const closesAt = closeDate.toISOString();
+
+    const deadlineStatement = db.prepare(`
+      INSERT INTO deadlines (
+        session_id,
+        exam_id,
+        class_id,
+        opens_at,
+        closes_at,
+        is_active,
+        updated_at
+      )
       VALUES (?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)
       ON CONFLICT(session_id, exam_id, class_id)
       DO UPDATE SET
@@ -109,27 +140,125 @@ export async function handleDeadlines(request, env, user) {
       sessionId,
       examId,
       classId,
-      openDate.toISOString(),
-      closeDate.toISOString()
-    ).run();
-
-    await audit(
-      env,
-      user,
-      "deadline_updated",
-      "deadline",
-      `${sessionId}-${examId}-${classId}`,
-      {
-        opensAt: openDate.toISOString(),
-        closesAt: closeDate.toISOString()
-      }
+      opensAt,
+      closesAt
     );
+
+    const historyStatement = existing
+      ? db.prepare(`
+          INSERT INTO deadline_history (
+            deadline_id,
+            session_id,
+            exam_id,
+            class_id,
+            old_opens_at,
+            old_closes_at,
+            new_opens_at,
+            new_closes_at,
+            reason,
+            changed_by
+          )
+          SELECT
+            id, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          FROM deadlines
+          WHERE session_id = ?
+            AND exam_id = ?
+            AND class_id = ?
+        `).bind(
+          sessionId,
+          examId,
+          classId,
+          existing.opens_at,
+          existing.closes_at,
+          opensAt,
+          closesAt,
+          reason,
+          user.user_id,
+          sessionId,
+          examId,
+          classId
+        )
+      : db.prepare(`
+          INSERT INTO deadline_history (
+            deadline_id,
+            session_id,
+            exam_id,
+            class_id,
+            old_opens_at,
+            old_closes_at,
+            new_opens_at,
+            new_closes_at,
+            reason,
+            changed_by
+          )
+          SELECT
+            id, ?, ?, ?, NULL, NULL, ?, ?, ?, ?
+          FROM deadlines
+          WHERE session_id = ?
+            AND exam_id = ?
+            AND class_id = ?
+        `).bind(
+          sessionId,
+          examId,
+          classId,
+          opensAt,
+          closesAt,
+          reason,
+          user.user_id,
+          sessionId,
+          examId,
+          classId
+        );
+
+    const auditStatement = db.prepare(`
+      INSERT INTO audit_logs (
+        user_id,
+        action,
+        entity_type,
+        entity_id,
+        details
+      )
+      SELECT ?, ?, 'deadline', ?, ?
+      WHERE EXISTS (
+        SELECT 1
+        FROM deadlines
+        WHERE session_id = ?
+          AND exam_id = ?
+          AND class_id = ?
+      )
+    `).bind(
+      user.user_id,
+      existing ? "deadline_updated" : "deadline_created",
+      `${sessionId}-${examId}-${classId}`,
+      JSON.stringify({
+        oldOpensAt: existing?.opens_at || null,
+        oldClosesAt: existing?.closes_at || null,
+        newOpensAt: opensAt,
+        newClosesAt: closesAt,
+        reason
+      }),
+      sessionId,
+      examId,
+      classId
+    );
+
+    await db.batch([
+      deadlineStatement,
+      historyStatement,
+      auditStatement
+    ]);
 
     return json({
       success: true,
-      message: "Délai enregistré avec succès."
+      message: existing
+        ? "Délai modifié et historique enregistré."
+        : "Délai créé et historique enregistré."
     });
   }
+
+  // =====================================================
+  // ACCORDER UNE PROLONGATION INDIVIDUELLE
+  // =====================================================
 
   const extensionMatch = path.match(
     /^\/api\/admin\/assignments\/(\d+)\/extension$/
@@ -153,15 +282,15 @@ export async function handleDeadlines(request, env, user) {
       !Number.isInteger(assignmentId) ||
       assignmentId <= 0 ||
       !Number.isFinite(newClosingAt.getTime()) ||
-      !reason ||
+      reason.length < 5 ||
       reason.length > 500
     ) {
       return json({
-        error: "Nouvelle date et motif obligatoires (500 caractères maximum)."
+        error: "Nouvelle date et motif obligatoires. Le motif doit contenir au moins 5 caractères."
       }, 400);
     }
 
-    const assignment = await env.DB.prepare(`
+    const assignment = await db.prepare(`
       SELECT
         a.id,
         d.closes_at,
@@ -192,7 +321,9 @@ export async function handleDeadlines(request, env, user) {
     }
 
     if (assignment.is_active !== 1) {
-      return json({ error: "Ce délai est désactivé." }, 400);
+      return json({
+        error: "Ce délai est désactivé."
+      }, 400);
     }
 
     const currentClosingAt = new Date(
@@ -211,34 +342,85 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    await env.DB.prepare(`
-      INSERT INTO deadline_extensions
-        (assignment_id, new_closing_at, reason, granted_by)
-      VALUES (?, ?, ?, ?)
+    const extensionStatement = db.prepare(`
+      INSERT INTO deadline_extensions (
+        assignment_id,
+        new_closing_at,
+        reason,
+        granted_by
+      )
+      SELECT ?, ?, ?, ?
+      WHERE EXISTS (
+        SELECT 1
+        FROM assignments a
+        JOIN academic_sessions s
+          ON s.id = a.session_id
+        JOIN deadlines d
+          ON d.session_id = a.session_id
+         AND d.exam_id = a.exam_id
+         AND d.class_id = a.class_id
+        WHERE a.id = ?
+          AND s.is_active = 1
+          AND d.is_active = 1
+      )
     `).bind(
       assignmentId,
       newClosingAt.toISOString(),
       reason,
-      user.user_id
-    ).run();
+      user.user_id,
+      assignmentId
+    );
 
-    await audit(
-      env,
-      user,
+    const extensionAuditStatement = db.prepare(`
+      INSERT INTO audit_logs (
+        user_id,
+        action,
+        entity_type,
+        entity_id,
+        details
+      )
+      SELECT ?, ?, 'assignment', ?, ?
+      WHERE EXISTS (
+        SELECT 1
+        FROM deadline_extensions
+        WHERE assignment_id = ?
+          AND new_closing_at = ?
+          AND granted_by = ?
+      )
+    `).bind(
+      user.user_id,
       "deadline_extension_granted",
-      "assignment",
       assignmentId,
-      {
+      JSON.stringify({
         newClosingAt: newClosingAt.toISOString(),
         reason
-      }
+      }),
+      assignmentId,
+      newClosingAt.toISOString(),
+      user.user_id
     );
+
+    const results = await db.batch([
+      extensionStatement,
+      extensionAuditStatement
+    ]);
+
+    if (
+      !results[0]?.meta?.changes ||
+      !results[1]?.meta?.changes
+    ) {
+      return json({
+        error: "La prolongation n'a pas pu être enregistrée."
+      }, 409);
+    }
 
     return json({
       success: true,
-      message: "Prolongation accordée avec succès."
+      message: "Prolongation accordée et audit enregistré."
     });
   }
 
-  return json({ error: "Route délais introuvable." }, 404);
+  return json({
+    error: "Route délais introuvable."
+  }, 404);
 }

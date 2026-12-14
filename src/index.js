@@ -1,3 +1,4 @@
+import { handleAdmin } from "./admin.js";
 const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
 const PASSWORD_ITERATIONS = 120000;
@@ -413,6 +414,21 @@ async function handleApi(request, env) {
 
   // Toutes les autres routes API nécessitent une session.
   if (path.startsWith("/api/")) {
+        if (path.startsWith("/api/admin/")) {
+      const adminUser = await authenticate(request, env);
+
+      if (!adminUser) {
+        return json({ error: "Non connecté." }, 401);
+      }
+
+      if (adminUser.must_change_password) {
+        return json({
+          error: "Tu dois changer ton mot de passe."
+        }, 403);
+      }
+
+      return handleAdmin(request, env, adminUser);
+    }
     const user = await authenticate(request, env);
 
     if (!user) return json({ error: "Non connecté." }, 401);

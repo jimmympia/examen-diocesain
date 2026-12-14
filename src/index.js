@@ -4,6 +4,10 @@ import { handleAcademics } from "./academics.js";
 import { handleCandidates } from "./candidates.js";
 import { handleDeadlines } from "./deadlines.js";
 import { handleTeacher } from "./teacher.js";
+import { handleResults } from "./results.js";
+import { handleCorrections } from "./corrections.js";
+import { handleProgress } from "./progress.js";
+import { handleSessions } from "./sessions.js";
 
 const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
@@ -173,6 +177,7 @@ async function authenticate(request, env) {
   return await env.DB.prepare(`
     SELECT
       sessions.id AS session_id,
+      sessions.user_id AS id,
       sessions.user_id,
       users.username,
       users.full_name,
@@ -531,7 +536,26 @@ async function handleApi(request, env) {
         mustChangePassword: true
       }, 403);
     }
+    // Gestion des sessions académiques.
+    if (path.startsWith("/api/admin/sessions")) {
+      return handleSessions(request, env, adminUser);
+    }
 
+    // Résultats et publication.
+    if (path.startsWith("/api/admin/results")) {
+      return handleResults(request, env, adminUser);
+    }
+
+    // Demandes de correction des notes.
+    if (path.startsWith("/api/admin/correction-requests")) {
+      return handleCorrections(request, env, adminUser);
+    }
+
+    // Suivi de progression des saisies.
+    if (path === "/api/admin/progress") {
+      return handleProgress(request, env, adminUser);
+    }
+    
     // Prolongation exceptionnelle.
     if (
       /^\/api\/admin\/assignments\/\d+\/extension$/.test(path)
@@ -583,6 +607,10 @@ async function handleApi(request, env) {
         error: "Vous devez changer votre mot de passe.",
         mustChangePassword: true
       }, 403);
+    }
+
+        if (path.startsWith("/api/teacher/correction-requests")) {
+      return handleCorrections(request, env, teacherUser);
     }
 
     return handleTeacher(request, env, teacherUser);

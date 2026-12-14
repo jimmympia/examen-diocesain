@@ -9,30 +9,22 @@ function json(data, status = 200) {
   });
 }
 
-async function audit(env, user, action, entityType, entityId, details) {
-  await env.DB.prepare(`
-    INSERT INTO audit_logs
-      (user_id, action, entity_type, entity_id, details)
-    VALUES (?, ?, ?, ?, ?)
-  `).bind(
-    user.id,
-    action,
-    entityType,
-    String(entityId),
-    JSON.stringify(details)
-  ).run();
-}
-
 function validId(value) {
-  return Number.isInteger(Number(value)) && Number(value) > 0;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0;
 }
 
 function validScore(value) {
   const score = Number(value);
+
   return Number.isFinite(score) &&
     score >= 0 &&
     score <= 20 &&
     Math.round(score * 100) === score * 100;
+}
+
+function getIp(request) {
+  return request.headers.get("CF-Connecting-IP") || "unknown";
 }
 
 async function readBody(request) {
@@ -43,12 +35,38 @@ async function readBody(request) {
   }
 }
 
+async function audit(
+  env,
+  user,
+  action,
+  entityType,
+  entityId,
+  details,
+  request
+) {
+  await env.DB.prepare(`
+    INSERT INTO audit_logs
+      (user_id, action, entity_type, entity_id, details, ip_address)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).bind(
+    user.id,
+    action,
+    entityType,
+    String(entityId),
+    JSON.stringify(details),
+    getIp(request)
+  ).run();
+}
+
 export async function handleCorrections(request, env, user) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
 
+  // =====================================================
   // DEMANDE DE CORRECTION PAR UN ENSEIGNANT
+  // =====================================================
+
   if (
     user.role === "teacher" &&
     method === "POST" &&
@@ -61,10 +79,16 @@ export async function handleCorrections(request, env, user) {
       !validId(body.markId) ||
       !validScore(body.proposedScore) ||
       typeof body.reason !== "string" ||
-      body.reason.trim().length < 5
+      body.reason.trim().length < 5 ||
+      body.reason.trim().length > 500
     ) {
-      return json({ error: "Informations de correction invalides." }, 400);
+      return json({
+        error: "Informations de correction invalides. Le motif doit contenir entre 5 et 500 caractères."
+      }, 400);
     }
+
+    const proposedScore = Number(body.proposedScore);
+    const reason = body.reason.trim();
 
     const mark = await env.DB.prepare(`
       SELECT
@@ -83,61 +107,112 @@ export async function handleCorrections(request, env, user) {
     `).bind(Number(body.markId)).first();
 
     if (!mark || mark.teacher_id !== user.id) {
-      return json({ error: "Note introuvable ou accès interdit." }, 404);
+      return json({
+        error: "Note introuvable ou accès interdit."
+      }, 404);
     }
 
     if (mark.subject_active !== 1) {
-      return json({ error: "Cette matière est inactive." }, 403);
-    }
-
-    if (Number(mark.score) === Number(body.proposedScore)) {
-      return json({ error: "La nouvelle note est identique à l'ancienne." }, 400);
-    }
-
-    const pending = await env.DB.prepare(`
-      SELECT id
-      FROM mark_correction_requests
-      WHERE mark_id = ? AND status = 'pending'
-    `).bind(mark.id).first();
-
-    if (pending) {
       return json({
-        error: "Une demande de correction est déjà en attente pour cette note."
-      }, 409);
+        error: "Cette matière est inactive."
+      }, 403);
     }
 
-    const result = await env.DB.prepare(`
-      INSERT INTO mark_correction_requests
-        (mark_id, requested_by, proposed_score, reason, status)
-      VALUES (?, ?, ?, ?, 'pending')
-    `).bind(
-      mark.id,
-      user.id,
-      Number(body.proposedScore),
-      body.reason.trim()
-    ).run();
+    if (Number(mark.score) === proposedScore) {
+      return json({
+        error: "La nouvelle note est identique à l'ancienne."
+      }, 400);
+    }
 
-    await audit(
-      env,
-      user,
-      "MARK_CORRECTION_REQUESTED",
-      "mark",
-      mark.id,
-      {
-        oldScore: mark.score,
-        proposedScore: Number(body.proposedScore),
-        reason: body.reason.trim()
+    try {
+      const result = await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO mark_correction_requests
+            (mark_id, requested_by, proposed_score, reason, status)
+          SELECT ?, ?, ?, ?, 'pending'
+          WHERE EXISTS (
+            SELECT 1
+            FROM marks m
+            JOIN assignments a ON a.id = m.assignment_id
+            JOIN subjects s ON s.id = a.subject_id
+            WHERE m.id = ?
+              AND a.teacher_id = ?
+              AND s.is_active = 1
+          )
+        `).bind(
+          mark.id,
+          user.id,
+          proposedScore,
+          reason,
+          mark.id,
+          user.id
+        ),
+
+        env.DB.prepare(`
+          INSERT INTO audit_logs
+            (user_id, action, entity_type, entity_id, details, ip_address)
+          SELECT ?, ?, ?, ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1
+            FROM mark_correction_requests
+            WHERE mark_id = ?
+              AND requested_by = ?
+              AND proposed_score = ?
+              AND reason = ?
+              AND status = 'pending'
+          )
+        `).bind(
+          user.id,
+          "MARK_CORRECTION_REQUESTED",
+          "mark",
+          String(mark.id),
+          JSON.stringify({
+            oldScore: Number(mark.score),
+            proposedScore,
+            reason
+          }),
+          getIp(request),
+          mark.id,
+          user.id,
+          proposedScore,
+          reason
+        )
+      ]);
+
+      if (!result[0].meta.changes) {
+        return json({
+          error: "La demande n'a pas pu être enregistrée. Vérifiez que la note est toujours accessible."
+        }, 409);
       }
-    );
 
-    return json({
-      success: true,
-      message: "Demande de correction envoyée à l'administration.",
-      requestId: result.meta.last_row_id
-    }, 201);
+      return json({
+        success: true,
+        message: "Demande de correction envoyée à l'administration.",
+        requestId: result[0].meta.last_row_id
+      }, 201);
+
+    } catch (error) {
+      const message = String(error?.message || "").toLowerCase();
+
+      if (
+        message.includes("unique") ||
+        message.includes("constraint")
+      ) {
+        return json({
+          error: "Une demande de correction est déjà en attente pour cette note."
+        }, 409);
+      }
+
+      return json({
+        error: "Impossible d'enregistrer la demande de correction."
+      }, 500);
+    }
   }
 
+  // =====================================================
   // LISTE DES DEMANDES POUR L'ADMINISTRATEUR
+  // =====================================================
+
   if (
     user.role === "admin" &&
     method === "GET" &&
@@ -149,7 +224,9 @@ export async function handleCorrections(request, env, user) {
       status &&
       !["pending", "approved", "rejected"].includes(status)
     ) {
-      return json({ error: "Statut invalide." }, 400);
+      return json({
+        error: "Statut invalide."
+      }, 400);
     }
 
     let query = `
@@ -164,6 +241,7 @@ export async function handleCorrections(request, env, user) {
         cr.reviewed_by,
         m.score AS old_score,
         a.session_id,
+        ac.name AS session_name,
         e.name AS exam_name,
         c.name AS class_name,
         s.name AS subject_name,
@@ -200,7 +278,10 @@ export async function handleCorrections(request, env, user) {
     });
   }
 
+  // =====================================================
   // APPROBATION OU REJET PAR L'ADMINISTRATEUR
+  // =====================================================
+
   const reviewMatch = path.match(
     /^\/api\/admin\/correction-requests\/(\d+)\/review$/
   );
@@ -217,15 +298,21 @@ export async function handleCorrections(request, env, user) {
       !body ||
       !["approved", "rejected"].includes(body.decision)
     ) {
-      return json({ error: "Décision invalide." }, 400);
+      return json({
+        error: "Décision invalide."
+      }, 400);
     }
 
     if (
       body.decision === "rejected" &&
-      (typeof body.reason !== "string" || body.reason.trim().length < 5)
+      (
+        typeof body.reason !== "string" ||
+        body.reason.trim().length < 5 ||
+        body.reason.trim().length > 500
+      )
     ) {
       return json({
-        error: "Le motif du rejet doit comporter au moins 5 caractères."
+        error: "Le motif du rejet doit comporter entre 5 et 500 caractères."
       }, 400);
     }
 
@@ -249,7 +336,9 @@ export async function handleCorrections(request, env, user) {
     `).bind(requestId).first();
 
     if (!correction) {
-      return json({ error: "Demande introuvable." }, 404);
+      return json({
+        error: "Demande introuvable."
+      }, 404);
     }
 
     if (correction.status !== "pending") {
@@ -260,32 +349,74 @@ export async function handleCorrections(request, env, user) {
 
     const now = new Date().toISOString();
 
+    // -----------------------------------------------------
+    // APPROBATION
+    // -----------------------------------------------------
+
     if (body.decision === "approved") {
-      const result = await env.DB.batch([
+      const newScore = Number(correction.proposed_score);
+      const oldScore = Number(correction.old_score);
+
+      const statements = [
+        // Modifier uniquement si la demande est encore en attente.
         env.DB.prepare(`
           UPDATE marks
-          SET score = ?, updated_at = ?
+          SET score = ?,
+              updated_at = ?
           WHERE id = ?
             AND score = ?
+            AND EXISTS (
+              SELECT 1
+              FROM mark_correction_requests cr
+              WHERE cr.id = ?
+                AND cr.mark_id = marks.id
+                AND cr.status = 'pending'
+            )
         `).bind(
-          correction.proposed_score,
+          newScore,
           now,
           correction.mark_id,
-          correction.old_score
+          oldScore,
+          requestId
         ),
 
+        // Traiter la demande uniquement si la note a été modifiée.
         env.DB.prepare(`
           UPDATE mark_correction_requests
           SET status = 'approved',
               reviewed_by = ?,
               reviewed_at = ?
-          WHERE id = ? AND status = 'pending'
-        `).bind(user.id, now, requestId),
+          WHERE id = ?
+            AND status = 'pending'
+            AND EXISTS (
+              SELECT 1
+              FROM marks m
+              WHERE m.id = mark_correction_requests.mark_id
+                AND m.score = ?
+                AND m.updated_at = ?
+            )
+        `).bind(
+          user.id,
+          now,
+          requestId,
+          newScore,
+          now
+        ),
 
+        // Journaliser uniquement une approbation effectivement appliquée.
         env.DB.prepare(`
           INSERT INTO audit_logs
-            (user_id, action, entity_type, entity_id, details)
-          VALUES (?, ?, ?, ?, ?)
+            (user_id, action, entity_type, entity_id, details, ip_address)
+          SELECT ?, ?, ?, ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1
+            FROM mark_correction_requests cr
+            JOIN marks m ON m.id = cr.mark_id
+            WHERE cr.id = ?
+              AND cr.status = 'approved'
+              AND m.score = ?
+              AND m.updated_at = ?
+          )
         `).bind(
           user.id,
           "MARK_CORRECTION_APPROVED",
@@ -293,11 +424,93 @@ export async function handleCorrections(request, env, user) {
           String(correction.mark_id),
           JSON.stringify({
             requestId,
-            oldScore: correction.old_score,
-            newScore: correction.proposed_score,
+            oldScore,
+            newScore,
             teacherId: correction.teacher_id,
-            reason: correction.reason
-          })
+            requestReason: correction.reason
+          }),
+          getIp(request),
+          requestId,
+          newScore,
+          now
+        )
+      ];
+
+      try {
+        const result = await env.DB.batch(statements);
+
+        if (
+          !result[0].meta.changes ||
+          !result[1].meta.changes ||
+          !result[2].meta.changes
+        ) {
+          return json({
+            error: "La note ou la demande a changé entre-temps. Actualisez la page avant de recommencer."
+          }, 409);
+        }
+
+      } catch {
+        return json({
+          error: "Impossible d'appliquer la correction."
+        }, 500);
+      }
+
+      return json({
+        success: true,
+        message: "Correction approuvée. La note a été mise à jour."
+      });
+    }
+
+    // -----------------------------------------------------
+    // REJET
+    // -----------------------------------------------------
+
+    const rejectionReason = body.reason.trim();
+
+    try {
+      const result = await env.DB.batch([
+        env.DB.prepare(`
+          UPDATE mark_correction_requests
+          SET status = 'rejected',
+              reviewed_by = ?,
+              reviewed_at = ?
+          WHERE id = ?
+            AND status = 'pending'
+        `).bind(
+          user.id,
+          now,
+          requestId
+        ),
+
+        env.DB.prepare(`
+          INSERT INTO audit_logs
+            (user_id, action, entity_type, entity_id, details, ip_address)
+          SELECT ?, ?, ?, ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1
+            FROM mark_correction_requests
+            WHERE id = ?
+              AND status = 'rejected'
+              AND reviewed_by = ?
+              AND reviewed_at = ?
+          )
+        `).bind(
+          user.id,
+          "MARK_CORRECTION_REJECTED",
+          "mark",
+          String(correction.mark_id),
+          JSON.stringify({
+            requestId,
+            oldScore: Number(correction.old_score),
+            proposedScore: Number(correction.proposed_score),
+            teacherId: correction.teacher_id,
+            requestReason: correction.reason,
+            rejectionReason
+          }),
+          getIp(request),
+          requestId,
+          user.id,
+          now
         )
       ]);
 
@@ -306,45 +519,19 @@ export async function handleCorrections(request, env, user) {
         !result[1].meta.changes
       ) {
         return json({
-          error: "La note ou la demande a été modifiée entre-temps. Actualisez la page."
+          error: "La demande a déjà été traitée. Actualisez la page."
         }, 409);
       }
-    } else {
-      await env.DB.batch([
-        env.DB.prepare(`
-          UPDATE mark_correction_requests
-          SET status = 'rejected',
-              reviewed_by = ?,
-              reviewed_at = ?
-          WHERE id = ? AND status = 'pending'
-        `).bind(user.id, now, requestId),
 
-        env.DB.prepare(`
-          INSERT INTO audit_logs
-            (user_id, action, entity_type, entity_id, details)
-          VALUES (?, ?, ?, ?, ?)
-        `).bind(
-          user.id,
-          "MARK_CORRECTION_REJECTED",
-          "mark",
-          String(correction.mark_id),
-          JSON.stringify({
-            requestId,
-            oldScore: correction.old_score,
-            proposedScore: correction.proposed_score,
-            teacherId: correction.teacher_id,
-            requestReason: correction.reason,
-            rejectionReason: body.reason.trim()
-          })
-        )
-      ]);
+    } catch {
+      return json({
+        error: "Impossible d'enregistrer le rejet."
+      }, 500);
     }
 
     return json({
       success: true,
-      message: body.decision === "approved"
-        ? "Correction approuvée. La note a été mise à jour."
-        : "Demande de correction rejetée."
+      message: "Demande de correction rejetée."
     });
   }
 

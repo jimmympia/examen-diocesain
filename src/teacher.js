@@ -392,8 +392,6 @@ export async function handleTeacher(request, env, user) {
       timestamp
     );
 
-    // L'audit est lié à la note créée à cet instant précis.
-    // La migration 0009 renforcera cette garantie par un trigger.
    
     
     try {

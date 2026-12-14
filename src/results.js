@@ -10,8 +10,13 @@ function json(data, status = 200) {
 }
 
 function validId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return (
+    (typeof value === "number" || typeof value === "string") &&
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
+}
 }
 
 function round2(value) {
@@ -465,6 +470,9 @@ export async function handleResults(request, env, user) {
     } catch {
       return json({ error: "Corps de requête invalide." }, 400);
     }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+  return json({ error: "Corps de requête invalide." }, 400);
+}
 
     const sessionId = validId(body.sessionId);
     const examId = validId(body.examId);

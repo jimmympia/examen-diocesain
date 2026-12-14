@@ -79,7 +79,7 @@ export async function handleCandidates(request, env, user) {
     `).bind(sessionId).first();
 
     const schoolClass = await env.DB.prepare(`
-      SELECT id FROM school_classes WHERE id = ? AND is_active = 1
+      SELECT id FROM school_classes WHERE id = ?
     `).bind(classId).first();
 
     if (!session || !schoolClass) {

@@ -9,41 +9,101 @@ function json(data, status = 200) {
   });
 }
 
+function validId(value) {
+  return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+}
+
+function validScore(value) {
+  if (
+    typeof value !== "number" &&
+    typeof value !== "string"
+  ) {
+    return false;
+  }
+
+  const text = String(value).trim();
+
+  if (!/^(?:0|[1-9]\d?)(?:\.\d{1,2})?$/.test(text)) {
+    return false;
+  }
+
+  const score = Number(text);
+
+  return Number.isFinite(score) && score >= 0 && score <= 20;
+}
+
+function nowISO() {
+  return new Date().toISOString();
+}
+
 export async function handleTeacher(request, env, user) {
-  if (user.role !== "teacher") {
+  const userId = Number(user.id ?? user.user_id);
+
+  if (
+    user.role !== "teacher" ||
+    !Number.isSafeInteger(userId) ||
+    userId <= 0
+  ) {
     return json({ error: "Accès réservé aux enseignants." }, 403);
   }
 
-  const db = env.DB;
+  const method = request.method;
   const url = new URL(request.url);
-  const path = url.pathname;
+  const pathname = url.pathname;
 
-  // =====================================================
+  // Vérification complémentaire du compte enseignant.
+  const activeTeacher = await env.DB.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'teacher'
+      AND is_active = 1
+  `).bind(userId).first();
+
+  if (!activeTeacher) {
+    return json({ error: "Compte enseignant inactif ou inexistant." }, 403);
+  }
+
+  // ==========================================================
   // LISTE DES ATTRIBUTIONS DE L'ENSEIGNANT
-  // =====================================================
+  // GET /api/teacher/assignments
+  // ==========================================================
 
-  if (path === "/api/teacher/assignments" && request.method === "GET") {
-    const result = await db.prepare(`
+  if (method === "GET" && pathname === "/api/teacher/assignments") {
+    const result = await env.DB.prepare(`
       SELECT
         a.id AS assignment_id,
+        a.session_id,
         s.name AS session_name,
+        a.exam_id,
+        e.code AS exam_code,
         e.name AS exam_name,
+        a.class_id,
+        c.code AS class_code,
         c.name AS class_name,
+        c.series,
+        a.subject_id,
         sub.name AS subject_name,
         a.coefficient,
         d.opens_at,
         d.closes_at,
         d.is_active AS deadline_active,
         (
-          SELECT MAX(x.new_closing_at)
-          FROM deadline_extensions x
-          WHERE x.assignment_id = a.id
-        ) AS extension_closes_at
+          SELECT MAX(de.new_closing_at)
+          FROM deadline_extensions de
+          WHERE de.assignment_id = a.id
+        ) AS extension_closing_at
       FROM assignments a
-      JOIN academic_sessions s ON s.id = a.session_id
-      JOIN exams e ON e.id = a.exam_id
-      JOIN school_classes c ON c.id = a.class_id
-      JOIN subjects sub ON sub.id = a.subject_id
+      INNER JOIN academic_sessions s
+        ON s.id = a.session_id
+      INNER JOIN exams e
+        ON e.id = a.exam_id
+      INNER JOIN school_classes c
+        ON c.id = a.class_id
+      INNER JOIN subjects sub
+        ON sub.id = a.subject_id
+      INNER JOIN users u
+        ON u.id = a.teacher_id
       LEFT JOIN deadlines d
         ON d.session_id = a.session_id
        AND d.exam_id = a.exam_id
@@ -51,56 +111,97 @@ export async function handleTeacher(request, env, user) {
       WHERE a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-      ORDER BY s.name DESC, e.name, c.name, sub.name
-    `).bind(user.user_id).all();
+        AND u.role = 'teacher'
+        AND u.is_active = 1
+      ORDER BY e.id, c.id, sub.name
+    `).bind(userId).all();
 
-    return json({ assignments: result.results || [] });
+    const assignments = (result.results || []).map(item => {
+      const effectiveClosingAt =
+        item.extension_closing_at &&
+        item.extension_closing_at > item.closes_at
+          ? item.extension_closing_at
+          : item.closes_at;
+
+      return {
+        ...item,
+        effective_closing_at: effectiveClosingAt
+      };
+    });
+
+    return json({ assignments });
   }
 
-  // =====================================================
-  // LISTE ANONYME DES CANDIDATS
-  // =====================================================
+  // ==========================================================
+  // CANDIDATS ANONYMES D'UNE ATTRIBUTION
+  // GET /api/teacher/assignments/:id/candidates
+  // ==========================================================
 
-  const candidatesMatch = path.match(
+  const candidatesMatch = pathname.match(
     /^\/api\/teacher\/assignments\/(\d+)\/candidates$/
   );
 
-  if (candidatesMatch && request.method === "GET") {
+  if (method === "GET" && candidatesMatch) {
     const assignmentId = Number(candidatesMatch[1]);
 
-    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0) {
-      return json({
-        error: "Identifiant d'attribution invalide."
-      }, 400);
+    if (!validId(assignmentId)) {
+      return json({ error: "Attribution invalide." }, 400);
     }
 
-    const assignment = await db.prepare(`
+    const assignment = await env.DB.prepare(`
       SELECT
-        a.id,
+        a.id AS assignment_id,
         a.session_id,
-        a.class_id
+        a.exam_id,
+        a.class_id,
+        a.subject_id,
+        d.opens_at,
+        d.closes_at,
+        d.is_active AS deadline_active,
+        (
+          SELECT MAX(de.new_closing_at)
+          FROM deadline_extensions de
+          WHERE de.assignment_id = a.id
+        ) AS extension_closing_at
       FROM assignments a
-      JOIN academic_sessions s ON s.id = a.session_id
-      JOIN subjects sub ON sub.id = a.subject_id
+      INNER JOIN academic_sessions s
+        ON s.id = a.session_id
+      INNER JOIN subjects sub
+        ON sub.id = a.subject_id
+      INNER JOIN users u
+        ON u.id = a.teacher_id
+      LEFT JOIN deadlines d
+        ON d.session_id = a.session_id
+       AND d.exam_id = a.exam_id
+       AND d.class_id = a.class_id
       WHERE a.id = ?
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-    `).bind(assignmentId, user.user_id).first();
+        AND u.role = 'teacher'
+        AND u.is_active = 1
+    `).bind(assignmentId, userId).first();
 
     if (!assignment) {
-      return json({
-        error: "Attribution introuvable ou inactive."
-      }, 404);
+      return json({ error: "Attribution introuvable ou non autorisée." }, 404);
     }
 
-    const result = await db.prepare(`
+    const effectiveClosingAt =
+      assignment.extension_closing_at &&
+      assignment.extension_closing_at > assignment.closes_at
+        ? assignment.extension_closing_at
+        : assignment.closes_at;
+
+    const candidates = await env.DB.prepare(`
       SELECT
         c.id AS candidate_id,
         c.table_number,
         m.score,
-        CASE WHEN m.id IS NULL THEN 0 ELSE 1 END AS mark_entered,
-        CASE WHEN m.is_locked = 1 THEN 1 ELSE 0 END AS mark_locked
+        CASE
+          WHEN m.id IS NULL THEN 0
+          ELSE 1
+        END AS mark_entered,
+        COALESCE(m.is_locked, 0) AS mark_locked
       FROM candidates c
       LEFT JOIN marks m
         ON m.candidate_id = c.id
@@ -116,77 +217,78 @@ export async function handleTeacher(request, env, user) {
     ).all();
 
     return json({
-      candidates: result.results || []
+      candidates: candidates.results || [],
+      deadline: {
+        opens_at: assignment.opens_at,
+        closes_at: assignment.closes_at,
+        effective_closing_at: effectiveClosingAt,
+        is_active: Boolean(assignment.deadline_active)
+      }
     });
   }
 
-  // =====================================================
+  // ==========================================================
   // SAISIE D'UNE NOTE
-  // =====================================================
+  // POST /api/teacher/marks
+  // ==========================================================
 
-  if (path === "/api/teacher/marks" && request.method === "POST") {
+  if (method === "POST" && pathname === "/api/teacher/marks") {
     let body;
 
     try {
       body = await request.json();
     } catch {
-      return json({
-        error: "Données JSON invalides."
-      }, 400);
+      return json({ error: "Corps de requête invalide." }, 400);
     }
 
     const assignmentId = Number(body.assignmentId);
     const candidateId = Number(body.candidateId);
     const scoreText = String(body.score ?? "").trim();
 
-    const validScoreFormat =
-      /^(?:0|[1-9]|1[0-9]|20)(?:\.\d{1,2})?$/.test(scoreText);
-
-    const score = Number(scoreText);
-
     if (
-      !Number.isSafeInteger(assignmentId) ||
-      assignmentId <= 0 ||
-      !Number.isSafeInteger(candidateId) ||
-      candidateId <= 0 ||
-      !validScoreFormat ||
-      !Number.isFinite(score) ||
-      score < 0 ||
-      score > 20
+      !validId(assignmentId) ||
+      !validId(candidateId) ||
+      !validScore(scoreText)
     ) {
       return json({
-        error: "Attribution, candidat ou note invalide. La note doit être comprise entre 0 et 20 avec deux décimales maximum."
+        error: "Attribution, candidat ou note invalide."
       }, 400);
     }
 
-    // Vérifier que l'attribution appartient à l'enseignant.
-    const assignment = await db.prepare(`
+    const score = Number(scoreText);
+    const timestamp = nowISO();
+
+    // Vérifier que l'attribution appartient toujours à cet enseignant.
+    const assignment = await env.DB.prepare(`
       SELECT
         a.id,
         a.session_id,
         a.exam_id,
-        a.class_id
+        a.class_id,
+        a.subject_id
       FROM assignments a
-      JOIN academic_sessions s ON s.id = a.session_id
-      JOIN subjects sub ON sub.id = a.subject_id
+      INNER JOIN academic_sessions s
+        ON s.id = a.session_id
+      INNER JOIN subjects sub
+        ON sub.id = a.subject_id
+      INNER JOIN users u
+        ON u.id = a.teacher_id
       WHERE a.id = ?
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-    `).bind(
-      assignmentId,
-      user.user_id
-    ).first();
+        AND u.role = 'teacher'
+        AND u.is_active = 1
+    `).bind(assignmentId, userId).first();
 
     if (!assignment) {
       return json({
-        error: "Attribution introuvable ou inactive."
-      }, 404);
+        error: "Attribution introuvable ou non autorisée."
+      }, 403);
     }
 
-    // Vérifier que le candidat appartient à cette classe
-    // et à cette session.
-    const candidate = await db.prepare(`
+    // Vérifier que le candidat appartient à la bonne session et classe.
+    const candidate = await env.DB.prepare(`
       SELECT id
       FROM candidates
       WHERE id = ?
@@ -201,160 +303,172 @@ export async function handleTeacher(request, env, user) {
 
     if (!candidate) {
       return json({
-        error: "Candidat non autorisé pour cette attribution."
-      }, 403);
+        error: "Candidat introuvable pour cette attribution."
+      }, 404);
     }
 
-    // Une note déjà enregistrée ne peut pas être modifiée.
-    const existingMark = await db.prepare(`
+    // Une note déjà enregistrée ne peut jamais être modifiée
+    // par l'enseignant.
+    const existingMark = await env.DB.prepare(`
       SELECT id
       FROM marks
       WHERE assignment_id = ?
         AND candidate_id = ?
-    `).bind(
-      assignmentId,
-      candidateId
-    ).first();
+    `).bind(assignmentId, candidateId).first();
 
     if (existingMark) {
       return json({
-        error: "Cette note existe déjà et est verrouillée. Une demande de correction doit être adressée à l'administration."
+        error: "Une note existe déjà pour ce candidat. Toute correction doit suivre la procédure officielle."
       }, 409);
     }
 
-    // Insertion conditionnelle : toutes les vérifications
-    // essentielles sont répétées directement dans D1.
-    // Cela évite une saisie après fermeture du délai.
-    const insertStatement = db.prepare(`
+    // Insertion conditionnelle : le serveur revérifie le délai,
+    // l'enseignant, l'attribution et le candidat au moment de l'écriture.
+    const insertStatement = env.DB.prepare(`
       INSERT INTO marks (
         assignment_id,
         candidate_id,
         score,
         entered_by,
-        is_locked
+        is_locked,
+        created_at,
+        updated_at
       )
-      SELECT ?, ?, ?, ?, 1
-      WHERE EXISTS (
-        SELECT 1
-        FROM assignments a
-        JOIN academic_sessions s
-          ON s.id = a.session_id
-        JOIN subjects sub
-          ON sub.id = a.subject_id
-        JOIN deadlines d
-          ON d.session_id = a.session_id
-         AND d.exam_id = a.exam_id
-         AND d.class_id = a.class_id
-        JOIN candidates c
-          ON c.id = ?
-         AND c.session_id = a.session_id
-         AND c.class_id = a.class_id
-         AND c.is_active = 1
-        WHERE a.id = ?
-          AND a.teacher_id = ?
-          AND s.is_active = 1
-          AND sub.is_active = 1
-          AND d.is_active = 1
-          AND strftime('%Y-%m-%dT%H:%M:%fZ', 'now') >= d.opens_at
-          AND strftime('%Y-%m-%dT%H:%M:%fZ', 'now') <
-            COALESCE(
-              (
-                SELECT MAX(x.new_closing_at)
-                FROM deadline_extensions x
-                WHERE x.assignment_id = a.id
-              ),
-              d.closes_at
-            )
-          AND NOT EXISTS (
-            SELECT 1
-            FROM marks m
-            WHERE m.assignment_id = a.id
-              AND m.candidate_id = c.id
-          )
-      )
+      SELECT
+        a.id,
+        c.id,
+        ?,
+        ?,
+        1,
+        ?,
+        ?
+      FROM assignments a
+      INNER JOIN academic_sessions s
+        ON s.id = a.session_id
+      INNER JOIN subjects sub
+        ON sub.id = a.subject_id
+      INNER JOIN users u
+        ON u.id = a.teacher_id
+      INNER JOIN candidates c
+        ON c.id = ?
+       AND c.session_id = a.session_id
+       AND c.class_id = a.class_id
+       AND c.is_active = 1
+      INNER JOIN deadlines d
+        ON d.session_id = a.session_id
+       AND d.exam_id = a.exam_id
+       AND d.class_id = a.class_id
+       AND d.is_active = 1
+      WHERE a.id = ?
+        AND a.teacher_id = ?
+        AND s.is_active = 1
+        AND sub.is_active = 1
+        AND u.role = 'teacher'
+        AND u.is_active = 1
+        AND d.opens_at <= ?
+        AND COALESCE(
+          (
+            SELECT MAX(de.new_closing_at)
+            FROM deadline_extensions de
+            WHERE de.assignment_id = a.id
+          ),
+          d.closes_at
+        ) >= ?
+        AND NOT EXISTS (
+          SELECT 1
+          FROM marks existing
+          WHERE existing.assignment_id = a.id
+            AND existing.candidate_id = c.id
+        )
     `).bind(
-      assignmentId,
-      candidateId,
       score,
-      user.user_id,
+      userId,
+      timestamp,
+      timestamp,
       candidateId,
       assignmentId,
-      user.user_id
+      userId,
+      timestamp,
+      timestamp
     );
 
-    // L'audit est inséré dans le même batch que la note.
-    const auditStatement = db.prepare(`
+    // L'audit est lié à la note créée à cet instant précis.
+    // La migration 0009 renforcera cette garantie par un trigger.
+    const auditStatement = env.DB.prepare(`
       INSERT INTO audit_logs (
         user_id,
         action,
         entity_type,
         entity_id,
         details,
-        ip_address
+        ip_address,
+        created_at
       )
       SELECT
         ?,
-        'mark_entered',
+        'MARK_ENTERED',
         'mark',
         m.id,
+        json_object(
+          'assignment_id', m.assignment_id,
+          'candidate_id', m.candidate_id,
+          'score', m.score
+        ),
         ?,
         ?
       FROM marks m
       WHERE m.assignment_id = ?
         AND m.candidate_id = ?
         AND m.entered_by = ?
+        AND m.created_at = ?
+        AND m.score = ?
     `).bind(
-      user.user_id,
-      JSON.stringify({
-        assignmentId,
-        candidateId,
-        score
-      }),
-      request.headers.get("CF-Connecting-IP") || null,
+      userId,
+      request.headers.get("CF-Connecting-IP"),
+      timestamp,
       assignmentId,
       candidateId,
-      user.user_id
+      userId,
+      timestamp,
+      score
     );
 
     try {
-      const results = await db.batch([
+      const results = await env.DB.batch([
         insertStatement,
         auditStatement
       ]);
 
-      if (!results[0]?.meta?.changes) {
-        return json({
-          error: "La saisie est impossible : le délai est fermé, désactivé ou pas encore ouvert, ou une note existe déjà."
-        }, 403);
-      }
+      const inserted = Number(results[0]?.meta?.changes || 0);
+      const audited = Number(results[1]?.meta?.changes || 0);
 
-      if (!results[1]?.meta?.changes) {
+      if (inserted !== 1 || audited !== 1) {
         return json({
-          error: "L'enregistrement et son audit n'ont pas pu être confirmés."
-        }, 500);
-      }
-
-      return json({
-        success: true,
-        locked: true,
-        message: "Note enregistrée et verrouillée."
-      }, 201);
-
-    } catch (error) {
-      if (
-        String(error.message).includes("UNIQUE") ||
-        String(error.message).includes("constraint")
-      ) {
-        return json({
-          error: "Une note existe déjà pour ce candidat ou les données ne sont plus valides."
+          error: "La note n'a pas pu être enregistrée. Vérifiez le délai ou contactez l'administrateur."
         }, 409);
       }
 
-      throw error;
+      return json({
+        ok: true,
+        message: "Note enregistrée et verrouillée."
+      }, 201);
+    } catch (error) {
+      const message = String(error?.message || "");
+
+      if (
+        message.includes("UNIQUE constraint failed") ||
+        message.includes("UNIQUE")
+      ) {
+        return json({
+          error: "Une note existe déjà pour ce candidat."
+        }, 409);
+      }
+
+      return json({
+        error: "Erreur lors de l'enregistrement de la note."
+      }, 500);
     }
   }
 
-  return json({
-    error: "Route enseignant introuvable."
-  }, 404);
+  return json({ error: "Route enseignant introuvable." }, 404);
 }

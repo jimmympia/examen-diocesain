@@ -101,14 +101,15 @@ export async function handleAdmin(request, env, user) {
         typeof body.fullName !== "string" ||
         body.fullName.trim().length < 2 ||
         body.fullName.trim().length > 100 ||
-        !validPassword(body.password)) {
+         {
       return jsonResponse({
         error: "Informations invalides. Le mot de passe doit contenir au moins 12 caractères."
       }, 400);
     }
 
-    const salt = toBase64(randomBytes(16));
-    const passwordHash = await hashPassword(body.password, salt);
+    const initialPassword = "123456";
+const salt = toBase64(randomBytes(16));
+const passwordHash = await hashPassword(initialPassword, salt);
 
     try {
       const result = await env.DB.prepare(`

@@ -57,7 +57,6 @@ async function calculateResults(env, sessionId, examId, classId) {
     WHERE a.session_id = ?
       AND a.exam_id = ?
       AND a.class_id = ?
-      AND s.is_active = 1
     ORDER BY s.name COLLATE NOCASE
   `).bind(sessionId, examId, classId).all();
 
@@ -79,7 +78,6 @@ async function calculateResults(env, sessionId, examId, classId) {
     FROM candidates
     WHERE session_id = ?
       AND class_id = ?
-      AND is_active = 1
     ORDER BY table_number
   `).bind(sessionId, classId).all();
 
@@ -98,7 +96,6 @@ async function calculateResults(env, sessionId, examId, classId) {
     WHERE a.session_id = ?
       AND a.exam_id = ?
       AND a.class_id = ?
-      AND s.is_active = 1
   `).bind(sessionId, examId, classId).all();
 
   const marks = marksResult.results || [];

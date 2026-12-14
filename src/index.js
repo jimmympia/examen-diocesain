@@ -13,6 +13,10 @@ const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
 const PASSWORD_ITERATIONS = 120000;
 
+const LOGIN_WINDOW_MINUTES = 15;
+const LOGIN_MAX_ATTEMPTS = 8;
+const LOGIN_BLOCK_MINUTES = 15;
+
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -51,15 +55,21 @@ function randomBytes(length) {
 
 function toBase64(bytes) {
   let binary = "";
+
   for (const byte of bytes) {
     binary += String.fromCharCode(byte);
   }
+
   return btoa(binary);
 }
 
 function fromBase64(value) {
   const binary = atob(value);
-  return Uint8Array.from(binary, char => char.charCodeAt(0));
+
+  return Uint8Array.from(
+    binary,
+    char => char.charCodeAt(0)
+  );
 }
 
 async function sha256(value) {
@@ -104,7 +114,8 @@ function safeEqual(a, b) {
 
   for (let i = 0; i < length; i++) {
     difference |=
-      (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+      (a.charCodeAt(i) || 0) ^
+      (b.charCodeAt(i) || 0);
   }
 
   return difference === 0;
@@ -129,6 +140,10 @@ function validUsername(username) {
     /^[a-zA-Z0-9._-]{3,40}$/.test(username);
 }
 
+function getClientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || "unknown";
+}
+
 async function audit(
   db,
   userId,
@@ -148,11 +163,11 @@ async function audit(
     entityType,
     entityId,
     details ? JSON.stringify(details) : null,
-    request?.headers.get("CF-Connecting-IP") || null
+    request ? getClientIp(request) : null
   ).run();
 }
 
-async function createSession(db, userId) {
+async function createSession(db, userId, request) {
   const token = toBase64(randomBytes(32));
   const tokenHash = await sha256(token);
 
@@ -160,17 +175,33 @@ async function createSession(db, userId) {
     Date.now() + SESSION_DURATION * 1000
   ).toISOString();
 
-  await db.prepare(`
-    INSERT INTO sessions (user_id, token_hash, expires_at)
-    VALUES (?, ?, ?)
-  `).bind(userId, tokenHash, expiresAt).run();
+  await db.batch([
+    db.prepare(`
+      INSERT INTO sessions
+        (user_id, token_hash, expires_at)
+      VALUES (?, ?, ?)
+    `).bind(userId, tokenHash, expiresAt),
+
+    db.prepare(`
+      INSERT INTO audit_logs
+        (user_id, action, entity_type, entity_id, ip_address)
+      VALUES (?, 'LOGIN_SUCCESS', 'user', ?, ?)
+    `).bind(userId, userId, getClientIp(request))
+  ]);
 
   return token;
 }
 
 async function authenticate(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
+
   if (!token) return null;
+
+  // Nettoyage des sessions expirées.
+  await env.DB.prepare(`
+    DELETE FROM sessions
+    WHERE julianday(expires_at) <= julianday('now')
+  `).run();
 
   const tokenHash = await sha256(token);
 
@@ -193,6 +224,106 @@ async function authenticate(request, env) {
   `).bind(tokenHash).first();
 }
 
+async function loginRateKeys(request, username) {
+  const ip = getClientIp(request);
+
+  return [
+    await sha256(`login-ip:${ip}`),
+    await sha256(`login-account:${ip}:${username.toLowerCase()}`)
+  ];
+}
+
+async function isLoginBlocked(db, keys) {
+  const placeholders = keys.map(() => "?").join(",");
+
+  const result = await db.prepare(`
+    SELECT rate_key
+    FROM login_rate_limits
+    WHERE rate_key IN (${placeholders})
+      AND blocked_until IS NOT NULL
+      AND julianday(blocked_until) > julianday('now')
+    LIMIT 1
+  `).bind(...keys).first();
+
+  return Boolean(result);
+}
+
+async function recordLoginFailure(db, keys) {
+  const statements = keys.map(key =>
+    db.prepare(`
+      INSERT INTO login_rate_limits (
+        rate_key,
+        window_started_at,
+        attempts,
+        blocked_until,
+        updated_at
+      )
+      VALUES (
+        ?,
+        CURRENT_TIMESTAMP,
+        1,
+        NULL,
+        CURRENT_TIMESTAMP
+      )
+      ON CONFLICT(rate_key) DO UPDATE SET
+        window_started_at = CASE
+          WHEN julianday(login_rate_limits.window_started_at)
+            <= julianday('now', '-${LOGIN_WINDOW_MINUTES} minutes')
+          THEN CURRENT_TIMESTAMP
+          ELSE login_rate_limits.window_started_at
+        END,
+        attempts = CASE
+          WHEN julianday(login_rate_limits.window_started_at)
+            <= julianday('now', '-${LOGIN_WINDOW_MINUTES} minutes')
+          THEN 1
+          ELSE login_rate_limits.attempts + 1
+        END,
+        blocked_until = CASE
+          WHEN julianday(login_rate_limits.window_started_at)
+            <= julianday('now', '-${LOGIN_WINDOW_MINUTES} minutes')
+          THEN NULL
+          WHEN login_rate_limits.attempts + 1 >= ${LOGIN_MAX_ATTEMPTS}
+          THEN datetime('now', '+${LOGIN_BLOCK_MINUTES} minutes')
+          ELSE login_rate_limits.blocked_until
+        END,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(key)
+  );
+
+  await db.batch(statements);
+}
+
+async function clearLoginFailures(db, keys) {
+  const placeholders = keys.map(() => "?").join(",");
+
+  await db.prepare(`
+    DELETE FROM login_rate_limits
+    WHERE rate_key IN (${placeholders})
+  `).bind(...keys).run();
+}
+
+function checkRequestOrigin(request) {
+  const url = new URL(request.url);
+  const origin = request.headers.get("Origin");
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+
+  if (origin && origin !== url.origin) {
+    return false;
+  }
+
+  if (fetchSite === "cross-site") {
+    return false;
+  }
+
+  return true;
+}
+
+function isMutation(request) {
+  return ["POST", "PATCH", "PUT", "DELETE"].includes(
+    request.method
+  );
+}
+
 function requireMethod(request, method) {
   return request.method === method;
 }
@@ -201,11 +332,22 @@ async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
 
+  // Protection contre les requêtes intersites.
+  if (isMutation(request) && !checkRequestOrigin(request)) {
+    return json({
+      error: "Origine de requête non autorisée."
+    }, 403);
+  }
+
   // Vérification de la base de données.
   if (path === "/api/health" && requireMethod(request, "GET")) {
     try {
       await env.DB.prepare("SELECT 1").first();
-      return json({ ok: true, database: "connected" });
+
+      return json({
+        ok: true,
+        database: "connected"
+      });
     } catch {
       return json({
         ok: false,
@@ -214,38 +356,45 @@ async function handleApi(request, env) {
     }
   }
 
-  // Vérification publique de l'état de l'installation.
+  // Vérification de l'installation.
   if (path === "/api/setup-status" && requireMethod(request, "GET")) {
     const admin = await env.DB.prepare(`
-      SELECT id FROM users
+      SELECT id
+      FROM users
       WHERE role = 'admin'
       LIMIT 1
     `).first();
 
-    return json({ setupRequired: !admin });
+    return json({
+      setupRequired: !admin
+    });
   }
 
-  // Création unique du premier administrateur.
+  // Création du premier administrateur.
   if (path === "/api/setup" && requireMethod(request, "POST")) {
-    if (!env.SETUP_SECRET) {
+    if (!env.SETUP_SECRET || typeof env.SETUP_SECRET !== "string") {
       return json({
         error: "Initialisation non configurée."
       }, 503);
     }
 
     const body = await readBody(request);
-    if (!body) {
-      return json({ error: "Données invalides." }, 400);
-    }
 
-    if (!safeEqual(body.setupSecret, env.SETUP_SECRET)) {
-      return json({ error: "Accès refusé." }, 403);
+    if (
+      !body ||
+      typeof body.setupSecret !== "string" ||
+      !safeEqual(body.setupSecret, env.SETUP_SECRET)
+    ) {
+      return json({
+        error: "Accès refusé."
+      }, 403);
     }
 
     if (
       !validUsername(body.username) ||
       typeof body.fullName !== "string" ||
       body.fullName.trim().length < 2 ||
+      body.fullName.trim().length > 100 ||
       !validPassword(body.password)
     ) {
       return json({
@@ -253,49 +402,76 @@ async function handleApi(request, env) {
       }, 400);
     }
 
-    const existing = await env.DB.prepare(`
-      SELECT id FROM users
-      WHERE role = 'admin'
-      LIMIT 1
-    `).first();
-
-    if (existing) {
-      return json({
-        error: "Le compte administrateur existe déjà."
-      }, 409);
-    }
-
     const salt = toBase64(randomBytes(16));
     const hash = await passwordHash(body.password, salt);
 
     try {
-      const created = await env.DB.prepare(`
-        INSERT INTO users
-          (username, full_name, password_hash, password_salt,
-           role, is_active, must_change_password)
-        VALUES (?, ?, ?, ?, 'admin', 1, 0)
-      `).bind(
-        body.username.trim(),
-        body.fullName.trim(),
-        hash,
-        salt
-      ).run();
+      const username = body.username.trim();
+      const fullName = body.fullName.trim();
 
-      await audit(
-        env.DB,
-        created.meta.last_row_id,
-        "ADMIN_INITIALIZED",
-        "user",
-        created.meta.last_row_id,
-        null,
-        request
-      );
+      const existing = await env.DB.prepare(`
+        SELECT id
+        FROM users
+        WHERE role = 'admin'
+        LIMIT 1
+      `).first();
+
+      if (existing) {
+        return json({
+          error: "Le compte administrateur existe déjà."
+        }, 409);
+      }
+
+      // La contrainte unique de la migration 0004
+      // protège également contre deux initialisations simultanées.
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO users (
+            username,
+            full_name,
+            password_hash,
+            password_salt,
+            role,
+            is_active,
+            must_change_password
+          )
+          VALUES (?, ?, ?, ?, 'admin', 1, 0)
+        `).bind(username, fullName, hash, salt),
+
+        env.DB.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            id,
+            'ADMIN_INITIALIZED',
+            'user',
+            id,
+            '{}',
+            ?
+          FROM users
+          WHERE username = ? COLLATE NOCASE
+            AND role = 'admin'
+        `).bind(getClientIp(request), username)
+      ]);
 
       return json({
         ok: true,
         message: "Administrateur créé. Tu peux maintenant te connecter."
       }, 201);
+
     } catch (error) {
+      if (String(error.message).includes("UNIQUE")) {
+        return json({
+          error: "Un compte administrateur ou cet identifiant existe déjà."
+        }, 409);
+      }
+
       console.error("Setup error:", error);
 
       return json({
@@ -311,18 +487,43 @@ async function handleApi(request, env) {
     if (
       !body ||
       typeof body.username !== "string" ||
-      typeof body.password !== "string"
+      typeof body.password !== "string" ||
+      body.username.length > 100 ||
+      body.password.length > 200
     ) {
-      return json({ error: "Identifiants invalides." }, 400);
+      return json({
+        error: "Identifiants invalides."
+      }, 400);
+    }
+
+    const username = body.username.trim();
+
+    if (!username) {
+      return json({
+        error: "Identifiants invalides."
+      }, 400);
+    }
+
+    const rateKeys = await loginRateKeys(request, username);
+
+    if (await isLoginBlocked(env.DB, rateKeys)) {
+      return json({
+        error: "Trop de tentatives. Réessaie dans 15 minutes."
+      }, 429, {
+        "Retry-After": String(LOGIN_BLOCK_MINUTES * 60)
+      });
     }
 
     const user = await env.DB.prepare(`
-      SELECT * FROM users
+      SELECT *
+      FROM users
       WHERE username = ? COLLATE NOCASE
       LIMIT 1
-    `).bind(body.username.trim()).first();
+    `).bind(username).first();
 
     if (!user || !user.is_active) {
+      await recordLoginFailure(env.DB, rateKeys);
+
       return json({
         error: "Identifiant ou mot de passe incorrect."
       }, 401);
@@ -334,6 +535,8 @@ async function handleApi(request, env) {
     );
 
     if (!safeEqual(attemptedHash, user.password_hash)) {
+      await recordLoginFailure(env.DB, rateKeys);
+
       await audit(
         env.DB,
         user.id,
@@ -349,15 +552,11 @@ async function handleApi(request, env) {
       }, 401);
     }
 
-    const token = await createSession(env.DB, user.id);
+    await clearLoginFailures(env.DB, rateKeys);
 
-    await audit(
+    const token = await createSession(
       env.DB,
       user.id,
-      "LOGIN_SUCCESS",
-      "user",
-      user.id,
-      null,
       request
     );
 
@@ -380,7 +579,9 @@ async function handleApi(request, env) {
     const user = await authenticate(request, env);
 
     if (!user) {
-      return json({ error: "Non connecté." }, 401);
+      return json({
+        error: "Non connecté."
+      }, 401);
     }
 
     return json({
@@ -400,7 +601,9 @@ async function handleApi(request, env) {
     const user = await authenticate(request, env);
 
     if (!user) {
-      return json({ error: "Non connecté." }, 401);
+      return json({
+        error: "Non connecté."
+      }, 401);
     }
 
     const body = await readBody(request);
@@ -408,6 +611,7 @@ async function handleApi(request, env) {
     if (
       !body ||
       typeof body.currentPassword !== "string" ||
+      body.currentPassword.length > 200 ||
       !validPassword(body.newPassword)
     ) {
       return json({
@@ -416,11 +620,16 @@ async function handleApi(request, env) {
     }
 
     const account = await env.DB.prepare(`
-      SELECT * FROM users WHERE id = ?
+      SELECT *
+      FROM users
+      WHERE id = ?
+        AND is_active = 1
     `).bind(user.user_id).first();
 
     if (!account) {
-      return json({ error: "Compte introuvable." }, 404);
+      return json({
+        error: "Compte introuvable."
+      }, 404);
     }
 
     const currentHash = await passwordHash(
@@ -441,34 +650,43 @@ async function handleApi(request, env) {
     }
 
     const newSalt = toBase64(randomBytes(16));
-    const newHash = await passwordHash(body.newPassword, newSalt);
-
-    await env.DB.prepare(`
-      UPDATE users
-      SET password_hash = ?,
-          password_salt = ?,
-          must_change_password = 0,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).bind(
-      newHash,
-      newSalt,
-      user.user_id
-    ).run();
-
-    await env.DB.prepare(`
-      DELETE FROM sessions WHERE user_id = ?
-    `).bind(user.user_id).run();
-
-    await audit(
-      env.DB,
-      user.user_id,
-      "PASSWORD_CHANGED",
-      "user",
-      user.user_id,
-      null,
-      request
+    const newHash = await passwordHash(
+      body.newPassword,
+      newSalt
     );
+
+    // Modification, invalidation des sessions et audit atomiques.
+    await env.DB.batch([
+      env.DB.prepare(`
+        UPDATE users
+        SET password_hash = ?,
+            password_salt = ?,
+            must_change_password = 0,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+          AND is_active = 1
+      `).bind(newHash, newSalt, user.user_id),
+
+      env.DB.prepare(`
+        DELETE FROM sessions
+        WHERE user_id = ?
+      `).bind(user.user_id),
+
+      env.DB.prepare(`
+        INSERT INTO audit_logs (
+          user_id,
+          action,
+          entity_type,
+          entity_id,
+          ip_address
+        )
+        VALUES (?, 'PASSWORD_CHANGED', 'user', ?, ?)
+      `).bind(
+        user.user_id,
+        user.user_id,
+        getClientIp(request)
+      )
+    ]);
 
     return json({
       ok: true,
@@ -486,34 +704,44 @@ async function handleApi(request, env) {
       const tokenHash = await sha256(token);
 
       const session = await env.DB.prepare(`
-        SELECT user_id FROM sessions
+        SELECT user_id
+        FROM sessions
         WHERE token_hash = ?
       `).bind(tokenHash).first();
 
-      await env.DB.prepare(`
-        DELETE FROM sessions
-        WHERE token_hash = ?
-      `).bind(tokenHash).run();
-
       if (session) {
-        await audit(
-          env.DB,
-          session.user_id,
-          "LOGOUT",
-          "user",
-          session.user_id,
-          null,
-          request
-        );
+        await env.DB.batch([
+          env.DB.prepare(`
+            DELETE FROM sessions
+            WHERE token_hash = ?
+          `).bind(tokenHash),
+
+          env.DB.prepare(`
+            INSERT INTO audit_logs (
+              user_id,
+              action,
+              entity_type,
+              entity_id,
+              ip_address
+            )
+            VALUES (?, 'LOGOUT', 'user', ?, ?)
+          `).bind(
+            session.user_id,
+            session.user_id,
+            getClientIp(request)
+          )
+        ]);
       }
     }
 
-    return json({ ok: true }, 200, {
+    return json({
+      ok: true
+    }, 200, {
       "Set-Cookie": cookieHeader("", 0)
     });
   }
 
-  // Toutes les routes suivantes nécessitent une authentification.
+  // Toutes les autres routes nécessitent une authentification.
   if (!path.startsWith("/api/")) {
     return null;
   }
@@ -523,11 +751,15 @@ async function handleApi(request, env) {
     const adminUser = await authenticate(request, env);
 
     if (!adminUser) {
-      return json({ error: "Non connecté." }, 401);
+      return json({
+        error: "Non connecté."
+      }, 401);
     }
 
     if (adminUser.role !== "admin") {
-      return json({ error: "Accès réservé à l'administration." }, 403);
+      return json({
+        error: "Accès réservé à l'administration."
+      }, 403);
     }
 
     if (adminUser.must_change_password) {
@@ -536,34 +768,29 @@ async function handleApi(request, env) {
         mustChangePassword: true
       }, 403);
     }
-    // Gestion des sessions académiques.
+
     if (path.startsWith("/api/admin/sessions")) {
       return handleSessions(request, env, adminUser);
     }
 
-    // Résultats et publication.
     if (path.startsWith("/api/admin/results")) {
       return handleResults(request, env, adminUser);
     }
 
-    // Demandes de correction des notes.
     if (path.startsWith("/api/admin/correction-requests")) {
       return handleCorrections(request, env, adminUser);
     }
 
-    // Suivi de progression des saisies.
     if (path === "/api/admin/progress") {
       return handleProgress(request, env, adminUser);
     }
-    
-    // Prolongation exceptionnelle.
+
     if (
       /^\/api\/admin\/assignments\/\d+\/extension$/.test(path)
     ) {
       return handleDeadlines(request, env, adminUser);
     }
 
-    // Gestion des matières et attributions.
     if (
       path === "/api/admin/academics" ||
       path.startsWith("/api/admin/subjects") ||
@@ -572,22 +799,21 @@ async function handleApi(request, env) {
       return handleAcademics(request, env, adminUser);
     }
 
-    // Gestion des candidats.
     if (path.startsWith("/api/admin/candidates")) {
       return handleCandidates(request, env, adminUser);
     }
 
-    // Gestion des délais.
     if (path.startsWith("/api/admin/deadlines")) {
       return handleDeadlines(request, env, adminUser);
     }
 
-    // Gestion des enseignants.
     if (path.startsWith("/api/admin/teachers")) {
       return handleAdmin(request, env, adminUser);
     }
 
-    return json({ error: "Route administrative introuvable." }, 404);
+    return json({
+      error: "Route administrative introuvable."
+    }, 404);
   }
 
   // Routes enseignant.
@@ -595,11 +821,15 @@ async function handleApi(request, env) {
     const teacherUser = await authenticate(request, env);
 
     if (!teacherUser) {
-      return json({ error: "Non connecté." }, 401);
+      return json({
+        error: "Non connecté."
+      }, 401);
     }
 
     if (teacherUser.role !== "teacher") {
-      return json({ error: "Accès réservé aux enseignants." }, 403);
+      return json({
+        error: "Accès réservé aux enseignants."
+      }, 403);
     }
 
     if (teacherUser.must_change_password) {
@@ -609,18 +839,20 @@ async function handleApi(request, env) {
       }, 403);
     }
 
-        if (path.startsWith("/api/teacher/correction-requests")) {
+    if (path.startsWith("/api/teacher/correction-requests")) {
       return handleCorrections(request, env, teacherUser);
     }
 
     return handleTeacher(request, env, teacherUser);
   }
 
-  // Authentification des autres routes API.
+  // Autres routes API authentifiées.
   const user = await authenticate(request, env);
 
   if (!user) {
-    return json({ error: "Non connecté." }, 401);
+    return json({
+      error: "Non connecté."
+    }, 401);
   }
 
   if (
@@ -635,7 +867,9 @@ async function handleApi(request, env) {
     }, 403);
   }
 
-  return json({ error: "Route API non disponible." }, 404);
+  return json({
+    error: "Route API non disponible."
+  }, 404);
 }
 
 export default {
@@ -647,7 +881,7 @@ export default {
         return new Response(null, {
           status: 204,
           headers: {
-            "Allow": "GET, POST, PATCH, OPTIONS",
+            "Allow": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
             "Cache-Control": "no-store"
           }
         });
@@ -660,7 +894,10 @@ export default {
           return response;
         }
 
-        return json({ error: "Route introuvable." }, 404);
+        return json({
+          error: "Route introuvable."
+        }, 404);
+
       } catch (error) {
         console.error("API error:", error);
 

@@ -1,0 +1,196 @@
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+export async function handleProgress(request, env, user) {
+  if (user.role !== "admin") {
+    return json({ error: "Accès interdit." }, 403);
+  }
+
+  if (request.method !== "GET") {
+    return null;
+  }
+
+  const url = new URL(request.url);
+
+  if (url.pathname !== "/api/admin/progress") {
+    return null;
+  }
+
+  const sessionParam = url.searchParams.get("sessionId");
+  const examParam = url.searchParams.get("examId");
+  const classParam = url.searchParams.get("classId");
+
+  for (const value of [sessionParam, examParam, classParam]) {
+    if (value !== null && (
+      !/^\d+$/.test(value) || Number(value) <= 0
+    )) {
+      return json({ error: "Filtre invalide." }, 400);
+    }
+  }
+
+  let query = `
+    SELECT
+      a.id AS assignment_id,
+      a.session_id,
+      ac.name AS session_name,
+      a.exam_id,
+      e.name AS exam_name,
+      a.class_id,
+      c.name AS class_name,
+      a.subject_id,
+      s.name AS subject_name,
+      a.coefficient,
+      u.id AS teacher_id,
+      u.full_name AS teacher_name,
+      COUNT(DISTINCT ca.id) AS expected_marks,
+      COUNT(DISTINCT m.id) AS entered_marks,
+      d.opens_at,
+      d.closes_at,
+      d.is_active AS deadline_active,
+      (
+        SELECT de.new_closing_at
+        FROM deadline_extensions de
+        WHERE de.assignment_id = a.id
+        ORDER BY de.created_at DESC, de.id DESC
+        LIMIT 1
+      ) AS extension_closing_at
+    FROM assignments a
+    JOIN academic_sessions ac ON ac.id = a.session_id
+    JOIN exams e ON e.id = a.exam_id
+    JOIN school_classes c ON c.id = a.class_id
+    JOIN subjects s ON s.id = a.subject_id
+    JOIN users u ON u.id = a.teacher_id
+    LEFT JOIN deadlines d
+      ON d.session_id = a.session_id
+      AND d.exam_id = a.exam_id
+      AND d.class_id = a.class_id
+    LEFT JOIN candidates ca
+      ON ca.session_id = a.session_id
+      AND ca.class_id = a.class_id
+      AND ca.is_active = 1
+    LEFT JOIN marks m
+      ON m.assignment_id = a.id
+      AND m.candidate_id = ca.id
+    WHERE 1 = 1
+  `;
+
+  const bindings = [];
+
+  if (sessionParam !== null) {
+    query += " AND a.session_id = ?";
+    bindings.push(Number(sessionParam));
+  }
+
+  if (examParam !== null) {
+    query += " AND a.exam_id = ?";
+    bindings.push(Number(examParam));
+  }
+
+  if (classParam !== null) {
+    query += " AND a.class_id = ?";
+    bindings.push(Number(classParam));
+  }
+
+  query += `
+    GROUP BY
+      a.id,
+      a.session_id,
+      ac.name,
+      a.exam_id,
+      e.name,
+      a.class_id,
+      c.name,
+      a.subject_id,
+      s.name,
+      a.coefficient,
+      u.id,
+      u.full_name,
+      d.opens_at,
+      d.closes_at,
+      d.is_active
+    ORDER BY
+      ac.name DESC,
+      e.name,
+      c.name,
+      s.name,
+      u.full_name
+  `;
+
+  const result = await env.DB.prepare(query)
+    .bind(...bindings)
+    .all();
+
+  const now = Date.now();
+
+  const assignments = (result.results || []).map(item => {
+    const expected = Number(item.expected_marks);
+    const entered = Number(item.entered_marks);
+    const percentage = expected > 0
+      ? Math.round((entered / expected) * 10000) / 100
+      : 0;
+
+    const effectiveClosing = item.extension_closing_at || item.closes_at;
+    const openingTime = item.opens_at
+      ? new Date(item.opens_at).getTime()
+      : null;
+    const closingTime = effectiveClosing
+      ? new Date(effectiveClosing).getTime()
+      : null;
+
+    let deadlineStatus = "non_configurée";
+
+    if (item.deadline_active !== null && item.deadline_active !== 0) {
+      if (!Number.isFinite(openingTime) || !Number.isFinite(closingTime)) {
+        deadlineStatus = "dates_invalides";
+      } else if (now < openingTime) {
+        deadlineStatus = "à_venir";
+      } else if (now <= closingTime) {
+        deadlineStatus = "ouverte";
+      } else {
+        deadlineStatus = "fermée";
+      }
+    }
+
+    return {
+      ...item,
+      expected_marks: expected,
+      entered_marks: entered,
+      missing_marks: Math.max(0, expected - entered),
+      progress_percentage: percentage,
+      deadline_status: deadlineStatus,
+      effective_closing_at: effectiveClosing
+    };
+  });
+
+  const totals = assignments.reduce((acc, item) => {
+    acc.assignments += 1;
+    acc.expected_marks += item.expected_marks;
+    acc.entered_marks += item.entered_marks;
+    acc.missing_marks += item.missing_marks;
+    return acc;
+  }, {
+    assignments: 0,
+    expected_marks: 0,
+    entered_marks: 0,
+    missing_marks: 0
+  });
+
+  totals.progress_percentage = totals.expected_marks > 0
+    ? Math.round(
+        (totals.entered_marks / totals.expected_marks) * 10000
+      ) / 100
+    : 0;
+
+  return json({
+    totals,
+    assignments
+  });
+}

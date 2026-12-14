@@ -83,6 +83,7 @@ async function calculateResults(env, sessionId, examId, classId) {
     FROM candidates
     WHERE session_id = ?
       AND class_id = ?
+      AND is_active = 1
     ORDER BY table_number
   `).bind(sessionId, classId).all();
 

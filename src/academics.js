@@ -191,7 +191,7 @@ export async function handleAcademics(request, env, user) {
       !Number.isSafeInteger(classId) || classId <= 0 ||
       !Number.isSafeInteger(subjectId) || subjectId <= 0 ||
       !Number.isSafeInteger(teacherId) || teacherId <= 0 ||
-      !Number.isFinite(coefficient) || coefficient <= 0 || coefficient > 100
+      !Number.isFinite(coefficient) || coefficient <= 0
     ) {
       return response({ error: "Données d'attribution invalides." }, 400);
     }

@@ -1,4 +1,8 @@
 import { handleAdmin } from "./admin.js";
+import { handleAcademics } from "./academics.js";
+import { handleCandidates } from "./candidates.js";
+import { handleDeadlines } from "./deadlines.js";
+import { handleTeacher } from "./teacher.js";
 const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
 const PASSWORD_ITERATIONS = 120000;
@@ -415,7 +419,58 @@ async function handleApi(request, env) {
   // Toutes les autres routes API nécessitent une session.
   if (path.startsWith("/api/")) {
         if (path.startsWith("/api/admin/")) {
-      const adminUser = await authenticate(request, env);
+    const adminUser = await authenticate(request, env);
+
+    if (!adminUser) {
+      return json({ error: "Non connecté." }, 401);
+    }
+
+    if (adminUser.must_change_password) {
+      return json({
+        error: "Vous devez changer votre mot de passe.",
+        mustChangePassword: true
+      }, 403);
+    }
+
+    if (
+      path === "/api/admin/academics" ||
+      path.startsWith("/api/admin/subjects") ||
+      path.startsWith("/api/admin/assignments")
+    ) {
+      if (path.match(/^\/api\/admin\/assignments\/\d+\/extension$/)) {
+        return handleDeadlines(request, env, adminUser);
+      }
+
+      return handleAcademics(request, env, adminUser);
+    }
+
+    if (path.startsWith("/api/admin/candidates")) {
+      return handleCandidates(request, env, adminUser);
+    }
+
+    if (path.startsWith("/api/admin/deadlines")) {
+      return handleDeadlines(request, env, adminUser);
+    }
+
+    return handleAdmin(request, env, adminUser);
+  }
+
+  if (path.startsWith("/api/teacher/")) {
+    const teacherUser = await authenticate(request, env);
+
+    if (!teacherUser) {
+      return json({ error: "Non connecté." }, 401);
+    }
+
+    if (teacherUser.must_change_password) {
+      return json({
+        error: "Vous devez changer votre mot de passe.",
+        mustChangePassword: true
+      }, 403);
+    }
+
+    return handleTeacher(request, env, teacherUser);
+  }
 
       if (!adminUser) {
         return json({ error: "Non connecté." }, 401);

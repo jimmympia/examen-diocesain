@@ -82,7 +82,7 @@ export async function handleSessions(request, env, user) {
   // =====================================================
   // 2. CRÉER UNE SESSION
   // =====================================================
-
+   
   if (method === "POST" && path === "/api/admin/sessions") {
     const body = await readBody(request);
 
@@ -218,31 +218,30 @@ export async function handleSessions(request, env, user) {
       });
     }
 
+  
     try {
       const result = await env.DB.batch([
-        // 1. Ne désactiver l'ancienne session que si
-        // la session demandée existe et est encore inactive.
+        // 1. Basculer directement vers la session demandée.
+        // Une seule instruction SQL modifie les états.
         env.DB.prepare(`
           UPDATE academic_sessions
-          SET is_active = 0
-          WHERE is_active = 1
+          SET is_active = CASE
+            WHEN id = ? THEN 1
+            ELSE 0
+          END
+          WHERE (is_active = 1 OR id = ?)
             AND EXISTS (
               SELECT 1
               FROM academic_sessions
               WHERE id = ?
-                AND is_active = 0
             )
-        `).bind(numericSessionId),
+        `).bind(
+          numericSessionId,
+          numericSessionId,
+          numericSessionId
+        ),
 
-        // 2. Activer la session demandée.
-        env.DB.prepare(`
-          UPDATE academic_sessions
-          SET is_active = 1
-          WHERE id = ?
-            AND is_active = 0
-        `).bind(numericSessionId),
-
-        // 3. Enregistrer l'activation dans le journal.
+        // 2. Enregistrer l'activation dans le journal.
         env.DB.prepare(`
           INSERT INTO audit_logs (
             user_id,
@@ -274,15 +273,16 @@ export async function handleSessions(request, env, user) {
 
       if (
         !result ||
-        result.length !== 3 ||
-        Number(result[2]?.meta?.changes || 0) !== 1
+        result.length !== 2 ||
+        Number(result[0]?.meta?.changes || 0) < 1 ||
+        Number(result[1]?.meta?.changes || 0) !== 1
       ) {
         return json({
           error: "L'activation et son journal n'ont pas pu être confirmés."
         }, 409);
       }
 
-      // Vérification de l'état réellement enregistré.
+      // 3. Vérifier l'état réellement enregistré.
       const activatedSession = await env.DB.prepare(`
         SELECT id, is_active
         FROM academic_sessions
@@ -314,6 +314,7 @@ export async function handleSessions(request, env, user) {
         error: "Impossible d'activer cette session."
       }, 500);
     }
+
 
     return json({
       success: true,

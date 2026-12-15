@@ -30,7 +30,9 @@ export async function handleProgress(request, env, user) {
 
   for (const value of [sessionParam, examParam, classParam]) {
     if (value !== null && (
-      !/^\d+$/.test(value) || Number(value) <= 0
+      !/^\d+$/.test(value) ||
+      !Number.isSafeInteger(Number(value)) ||
+      Number(value) <= 0
     )) {
       return json({ error: "Filtre invalide." }, 400);
     }
@@ -133,22 +135,31 @@ export async function handleProgress(request, env, user) {
   const assignments = (result.results || []).map(item => {
     const expected = Number(item.expected_marks);
     const entered = Number(item.entered_marks);
+
     const percentage = expected > 0
       ? Math.round((entered / expected) * 10000) / 100
       : 0;
 
-    const effectiveClosing = item.extension_closing_at || item.closes_at;
+    const effectiveClosing =
+      item.extension_closing_at || item.closes_at;
+
     const openingTime = item.opens_at
       ? new Date(item.opens_at).getTime()
       : null;
+
     const closingTime = effectiveClosing
       ? new Date(effectiveClosing).getTime()
       : null;
 
     let deadlineStatus = "non_configurée";
 
-    if (item.deadline_active !== null && item.deadline_active !== 0) {
-      if (!Number.isFinite(openingTime) || !Number.isFinite(closingTime)) {
+    if (item.deadline_active !== null) {
+      if (Number(item.deadline_active) !== 1) {
+        deadlineStatus = "désactivée";
+      } else if (
+        !Number.isFinite(openingTime) ||
+        !Number.isFinite(closingTime)
+      ) {
         deadlineStatus = "dates_invalides";
       } else if (now < openingTime) {
         deadlineStatus = "à_venir";

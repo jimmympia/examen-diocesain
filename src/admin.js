@@ -58,10 +58,6 @@ function validUsername(username) {
     /^[a-zA-Z0-9._-]{3,40}$/.test(username);
 }
 
-function getClientIp(request) {
-  return request.headers.get("CF-Connecting-IP") || null;
-}
-
 function validTeacherName(name) {
   return typeof name === "string" &&
     name.trim().length >= 2 &&
@@ -72,9 +68,23 @@ function validId(value) {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+function getClientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || null;
+}
+
 async function readBody(request) {
   try {
-    return await request.json();
+    const body = await request.json();
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return null;
+    }
+
+    return body;
   } catch {
     return null;
   }
@@ -85,13 +95,23 @@ export async function handleAdmin(request, env, user) {
   const path = url.pathname;
   const db = env.DB;
 
-  if (user.role !== "admin") {
+  const adminId = Number(user.id ?? user.user_id);
+
+  if (
+    user.role !== "admin" ||
+    !Number.isSafeInteger(adminId) ||
+    adminId <= 0
+  ) {
     return jsonResponse({
       error: "Accès réservé à l'administrateur."
     }, 403);
   }
 
-  // Liste des enseignants.
+  // =====================================================
+  // LISTE DES ENSEIGNANTS
+  // GET /api/admin/teachers
+  // =====================================================
+
   if (
     path === "/api/admin/teachers" &&
     request.method === "GET"
@@ -114,7 +134,11 @@ export async function handleAdmin(request, env, user) {
     });
   }
 
-  // Création d'un enseignant.
+  // =====================================================
+  // CRÉATION D'UN ENSEIGNANT
+  // POST /api/admin/teachers
+  // =====================================================
+
   if (
     path === "/api/admin/teachers" &&
     request.method === "POST"
@@ -181,7 +205,7 @@ export async function handleAdmin(request, env, user) {
           WHERE username = ? COLLATE NOCASE
             AND role = 'teacher'
         `).bind(
-          user.user_id,
+          adminId,
           JSON.stringify({
             username,
             fullName
@@ -194,24 +218,33 @@ export async function handleAdmin(request, env, user) {
       const teacherId = results[0]?.meta?.last_row_id;
 
       return jsonResponse({
-        ok: true,
+        success: true,
         message: "Enseignant créé. Mot de passe initial : 123456.",
         teacherId
       }, 201);
 
     } catch (error) {
-      if (String(error.message).includes("UNIQUE")) {
+      const message = String(error?.message || "");
+
+      if (message.includes("UNIQUE")) {
         return jsonResponse({
           error: "Cet identifiant existe déjà."
         }, 409);
       }
 
       console.error("Teacher creation error:", error);
-      throw error;
+
+      return jsonResponse({
+        error: "Erreur lors de la création de l'enseignant."
+      }, 500);
     }
   }
 
-  // Activation ou désactivation.
+  // =====================================================
+  // ACTIVATION OU DÉSACTIVATION
+  // PATCH /api/admin/teachers/:id/status
+  // =====================================================
+
   const statusMatch = path.match(
     /^\/api\/admin\/teachers\/(\d+)\/status$/
   );
@@ -246,7 +279,19 @@ export async function handleAdmin(request, env, user) {
       }, 404);
     }
 
-    const action = body.active
+    const previousStatus = Number(teacher.is_active) === 1;
+    const newStatus = body.active;
+
+    if (previousStatus === newStatus) {
+      return jsonResponse({
+        success: true,
+        message: newStatus
+          ? "Cet enseignant est déjà actif."
+          : "Cet enseignant est déjà désactivé."
+      });
+    }
+
+    const action = newStatus
       ? "TEACHER_ACTIVATED"
       : "TEACHER_DEACTIVATED";
 
@@ -257,13 +302,15 @@ export async function handleAdmin(request, env, user) {
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
           AND role = 'teacher'
+          AND is_active = ?
       `).bind(
-        body.active ? 1 : 0,
-        teacherId
+        newStatus ? 1 : 0,
+        teacherId,
+        previousStatus ? 1 : 0
       )
     ];
 
-    if (!body.active) {
+    if (!newStatus) {
       statements.push(
         db.prepare(`
           DELETE FROM sessions
@@ -284,28 +331,47 @@ export async function handleAdmin(request, env, user) {
         )
         VALUES (?, ?, 'user', ?, ?, ?)
       `).bind(
-        user.user_id,
+        adminId,
         action,
         teacherId,
         JSON.stringify({
-          previousStatus: Boolean(teacher.is_active),
-          newStatus: body.active
+          previousStatus,
+          newStatus
         }),
         getClientIp(request)
       )
     );
 
-    await db.batch(statements);
+    try {
+      const results = await db.batch(statements);
+      const updated = Number(results[0]?.meta?.changes || 0);
+
+      if (updated !== 1) {
+        return jsonResponse({
+          error: "Le statut de l'enseignant a changé. Rechargez la liste avant de réessayer."
+        }, 409);
+      }
+    } catch (error) {
+      console.error("Teacher status error:", error);
+
+      return jsonResponse({
+        error: "Impossible de modifier le statut de l'enseignant."
+      }, 500);
+    }
 
     return jsonResponse({
-      ok: true,
-      message: body.active
+      success: true,
+      message: newStatus
         ? "Enseignant activé."
         : "Enseignant désactivé."
     });
   }
 
-  // Réinitialisation du mot de passe.
+  // =====================================================
+  // RÉINITIALISATION DU MOT DE PASSE
+  // POST /api/admin/teachers/:id/reset-password
+  // =====================================================
+
   const resetMatch = path.match(
     /^\/api\/admin\/teachers\/(\d+)\/reset-password$/
   );
@@ -342,49 +408,66 @@ export async function handleAdmin(request, env, user) {
       salt
     );
 
-    await db.batch([
-      db.prepare(`
-        UPDATE users
-        SET password_hash = ?,
-            password_salt = ?,
-            must_change_password = 1,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND role = 'teacher'
-      `).bind(
-        passwordHash,
-        salt,
-        teacherId
-      ),
+    try {
+      const results = await db.batch([
+        db.prepare(`
+          UPDATE users
+          SET password_hash = ?,
+              password_salt = ?,
+              must_change_password = 1,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+            AND role = 'teacher'
+        `).bind(
+          passwordHash,
+          salt,
+          teacherId
+        ),
 
-      db.prepare(`
-        DELETE FROM sessions
-        WHERE user_id = ?
-      `).bind(teacherId),
+        db.prepare(`
+          DELETE FROM sessions
+          WHERE user_id = ?
+        `).bind(teacherId),
 
-      db.prepare(`
-        INSERT INTO audit_logs (
-          user_id,
-          action,
-          entity_type,
-          entity_id,
-          details,
-          ip_address
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          VALUES (?, 'TEACHER_PASSWORD_RESET', 'user', ?, ?, ?)
+        `).bind(
+          adminId,
+          teacherId,
+          JSON.stringify({
+            username: teacher.username,
+            mustChangePassword: true
+          }),
+          getClientIp(request)
         )
-        VALUES (?, 'TEACHER_PASSWORD_RESET', 'user', ?, ?, ?)
-      `).bind(
-        user.user_id,
-        teacherId,
-        JSON.stringify({
-          username: teacher.username,
-          mustChangePassword: true
-        }),
-        getClientIp(request)
-      )
-    ]);
+      ]);
+
+      const updated = Number(results[0]?.meta?.changes || 0);
+
+      if (updated !== 1) {
+        return jsonResponse({
+          error: "La réinitialisation n'a pas pu être confirmée. Vérifiez le compte enseignant."
+        }, 409);
+      }
+
+    } catch (error) {
+      console.error("Teacher password reset error:", error);
+
+      return jsonResponse({
+        error: "Impossible de réinitialiser le mot de passe."
+      }, 500);
+    }
 
     return jsonResponse({
-      ok: true,
+      success: true,
       message: "Mot de passe réinitialisé à 123456. L'enseignant devra le changer à sa prochaine connexion."
     });
   }

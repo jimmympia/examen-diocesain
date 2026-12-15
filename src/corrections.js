@@ -38,16 +38,27 @@ function validScore(value) {
 }
 
 function getIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unknown";
+  return request.headers.get("CF-Connecting-IP") || "unavailable";
 }
 
 function nowISO() {
   return new Date().toISOString();
 }
 
+// Accepte uniquement un objet JSON valide.
 async function readBody(request) {
   try {
-    return await request.json();
+    const body = await request.json();
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return null;
+    }
+
+    return body;
   } catch {
     return null;
   }
@@ -77,8 +88,11 @@ export async function handleCorrections(request, env, user) {
   ) {
     const body = await readBody(request);
 
+    if (!body) {
+      return json({ error: "Corps de requête invalide." }, 400);
+    }
+
     if (
-      !body ||
       !validId(body.markId) ||
       !validScore(body.proposedScore) ||
       typeof body.reason !== "string" ||
@@ -183,6 +197,7 @@ export async function handleCorrections(request, env, user) {
           AND a.teacher_id = ?
           AND s.is_active = 1
           AND sub.is_active = 1
+          AND u.role = 'teacher'
           AND u.is_active = 1
         RETURNING id
       `).bind(

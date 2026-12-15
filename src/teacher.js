@@ -10,7 +10,12 @@ function json(data, status = 200) {
 }
 
 function validId(value) {
-  return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+  return (
+    (typeof value === "number" || typeof value === "string") &&
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
 }
 
 function validScore(value) {
@@ -36,6 +41,24 @@ function nowISO() {
   return new Date().toISOString();
 }
 
+async function readBody(request) {
+  try {
+    const body = await request.json();
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return null;
+    }
+
+    return body;
+  } catch {
+    return null;
+  }
+}
+
 export async function handleTeacher(request, env, user) {
   const userId = Number(user.id ?? user.user_id);
 
@@ -44,12 +67,10 @@ export async function handleTeacher(request, env, user) {
     !Number.isSafeInteger(userId) ||
     userId <= 0
   ) {
-    return json({ error: "Accès réservé aux enseignants." }, 403);
+    return json({
+      error: "Accès réservé aux enseignants."
+    }, 403);
   }
-
-  const method = request.method;
-  const url = new URL(request.url);
-  const pathname = url.pathname;
 
   // Vérification complémentaire du compte enseignant.
   const activeTeacher = await env.DB.prepare(`
@@ -61,15 +82,24 @@ export async function handleTeacher(request, env, user) {
   `).bind(userId).first();
 
   if (!activeTeacher) {
-    return json({ error: "Compte enseignant inactif ou inexistant." }, 403);
+    return json({
+      error: "Compte enseignant inactif ou inexistant."
+    }, 403);
   }
+
+  const method = request.method;
+  const url = new URL(request.url);
+  const pathname = url.pathname;
 
   // ==========================================================
   // LISTE DES ATTRIBUTIONS DE L'ENSEIGNANT
   // GET /api/teacher/assignments
   // ==========================================================
 
-  if (method === "GET" && pathname === "/api/teacher/assignments") {
+  if (
+    method === "GET" &&
+    pathname === "/api/teacher/assignments"
+  ) {
     const result = await env.DB.prepare(`
       SELECT
         a.id AS assignment_id,
@@ -117,11 +147,13 @@ export async function handleTeacher(request, env, user) {
     `).bind(userId).all();
 
     const assignments = (result.results || []).map(item => {
+      const extension = item.extension_closing_at;
+      const initialClosing = item.closes_at;
+
       const effectiveClosingAt =
-        item.extension_closing_at &&
-        item.extension_closing_at > item.closes_at
-          ? item.extension_closing_at
-          : item.closes_at;
+        extension && initialClosing && extension > initialClosing
+          ? extension
+          : initialClosing;
 
       return {
         ...item,
@@ -141,11 +173,16 @@ export async function handleTeacher(request, env, user) {
     /^\/api\/teacher\/assignments\/(\d+)\/candidates$/
   );
 
-  if (method === "GET" && candidatesMatch) {
-    const assignmentId = Number(candidatesMatch[1]);
+  if (
+    method === "GET" &&
+    candidatesMatch
+  ) {
+    const assignmentId = candidatesMatch[1];
 
     if (!validId(assignmentId)) {
-      return json({ error: "Attribution invalide." }, 400);
+      return json({
+        error: "Attribution invalide."
+      }, 400);
     }
 
     const assignment = await env.DB.prepare(`
@@ -180,18 +217,23 @@ export async function handleTeacher(request, env, user) {
         AND sub.is_active = 1
         AND u.role = 'teacher'
         AND u.is_active = 1
-    `).bind(assignmentId, userId).first();
+    `).bind(Number(assignmentId), userId).first();
 
     if (!assignment) {
-      return json({ error: "Attribution introuvable ou non autorisée." }, 404);
+      return json({
+        error: "Attribution introuvable ou non autorisée."
+      }, 404);
     }
 
-    const effectiveClosingAt =
-      assignment.extension_closing_at &&
-      assignment.extension_closing_at > assignment.closes_at
-        ? assignment.extension_closing_at
-        : assignment.closes_at;
+    const extension = assignment.extension_closing_at;
+    const initialClosing = assignment.closes_at;
 
+    const effectiveClosingAt =
+      extension && initialClosing && extension > initialClosing
+        ? extension
+        : initialClosing;
+
+    // Attention : aucun nom ni prénom n'est transmis à l'enseignant.
     const candidates = await env.DB.prepare(`
       SELECT
         c.id AS candidate_id,
@@ -211,7 +253,7 @@ export async function handleTeacher(request, env, user) {
         AND c.is_active = 1
       ORDER BY c.table_number
     `).bind(
-      assignmentId,
+      Number(assignmentId),
       assignment.session_id,
       assignment.class_id
     ).all();
@@ -232,36 +274,34 @@ export async function handleTeacher(request, env, user) {
   // POST /api/teacher/marks
   // ==========================================================
 
-  if (method === "POST" && pathname === "/api/teacher/marks") {
-    let body;
+  if (
+    method === "POST" &&
+    pathname === "/api/teacher/marks"
+  ) {
+    const body = await readBody(request);
 
-    try {
-      body = await request.json();
-    } catch {
-      return json({ error: "Corps de requête invalide." }, 400);
+    if (!body) {
+      return json({
+        error: "Corps de requête invalide."
+      }, 400);
     }
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-  return json({ error: "Corps de requête invalide." }, 400);
-    }
-
-    const assignmentId = Number(body.assignmentId);
-    const candidateId = Number(body.candidateId);
-    const scoreText = String(body.score ?? "").trim();
 
     if (
-      !validId(assignmentId) ||
-      !validId(candidateId) ||
-      !validScore(scoreText)
+      !validId(body.assignmentId) ||
+      !validId(body.candidateId) ||
+      !validScore(body.score)
     ) {
       return json({
         error: "Attribution, candidat ou note invalide."
       }, 400);
     }
 
-    const score = Number(scoreText);
+    const assignmentId = Number(body.assignmentId);
+    const candidateId = Number(body.candidateId);
+    const score = Number(String(body.score).trim());
     const timestamp = nowISO();
 
-    // Vérifier que l'attribution appartient toujours à cet enseignant.
+    // Vérifier que l'attribution appartient à cet enseignant.
     const assignment = await env.DB.prepare(`
       SELECT
         a.id,
@@ -310,8 +350,8 @@ export async function handleTeacher(request, env, user) {
       }, 404);
     }
 
-    // Une note déjà enregistrée ne peut jamais être modifiée
-    // par l'enseignant.
+    // Une note déjà enregistrée ne peut pas être modifiée
+    // directement par l'enseignant.
     const existingMark = await env.DB.prepare(`
       SELECT id
       FROM marks
@@ -325,8 +365,8 @@ export async function handleTeacher(request, env, user) {
       }, 409);
     }
 
-    // Insertion conditionnelle : le serveur revérifie le délai,
-    // l'enseignant, l'attribution et le candidat au moment de l'écriture.
+    // L'insertion revérifie toutes les conditions au moment
+    // de l'écriture, y compris le délai et les prolongations.
     const insertStatement = env.DB.prepare(`
       INSERT INTO marks (
         assignment_id,
@@ -370,20 +410,20 @@ export async function handleTeacher(request, env, user) {
         AND u.is_active = 1
         AND d.opens_at <= ?
         AND (
-  CASE
-    WHEN (
-      SELECT MAX(de.new_closing_at)
-      FROM deadline_extensions de
-      WHERE de.assignment_id = a.id
-    ) > d.closes_at
-    THEN (
-      SELECT MAX(de.new_closing_at)
-      FROM deadline_extensions de
-      WHERE de.assignment_id = a.id
-    )
-    ELSE d.closes_at
-  END
-) >= ?
+          CASE
+            WHEN (
+              SELECT MAX(de.new_closing_at)
+              FROM deadline_extensions de
+              WHERE de.assignment_id = a.id
+            ) > d.closes_at
+            THEN (
+              SELECT MAX(de.new_closing_at)
+              FROM deadline_extensions de
+              WHERE de.assignment_id = a.id
+            )
+            ELSE d.closes_at
+          END
+        ) >= ?
         AND NOT EXISTS (
           SELECT 1
           FROM marks existing
@@ -402,11 +442,8 @@ export async function handleTeacher(request, env, user) {
       timestamp
     );
 
-   
-    
     try {
       const result = await insertStatement.run();
-
       const inserted = Number(result.meta?.changes || 0);
 
       if (inserted !== 1) {
@@ -415,16 +452,19 @@ export async function handleTeacher(request, env, user) {
         }, 409);
       }
 
+      // La migration 0009 journalise automatiquement
+      // cette insertion dans audit_logs.
       return json({
-        ok: true,
+        success: true,
         message: "Note enregistrée et verrouillée."
       }, 201);
+
     } catch (error) {
-      const message = String(error?.message || "");
+      const message = String(error?.message || "").toLowerCase();
 
       if (
-        message.includes("UNIQUE constraint failed") ||
-        message.includes("UNIQUE")
+        message.includes("unique constraint") ||
+        message.includes("unique")
       ) {
         return json({
           error: "Une note existe déjà pour ce candidat."
@@ -437,5 +477,7 @@ export async function handleTeacher(request, env, user) {
     }
   }
 
-  return json({ error: "Route enseignant introuvable." }, 404);
+  return json({
+    error: "Route enseignant introuvable."
+  }, 404);
 }

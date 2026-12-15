@@ -22,13 +22,12 @@ function validId(value) {
   return Number(value);
 }
 
-
 function round2(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
 function getIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unknown";
+  return request.headers.get("CF-Connecting-IP") || "unavailable";
 }
 
 function parseMarks(value) {
@@ -38,6 +37,20 @@ function parseMarks(value) {
   } catch {
     return [];
   }
+}
+
+function readBody(request) {
+  return request.json().then(body => {
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return null;
+    }
+
+    return body;
+  }).catch(() => null);
 }
 
 async function calculateResults(env, sessionId, examId, classId) {
@@ -60,6 +73,28 @@ async function calculateResults(env, sessionId, examId, classId) {
   if (!assignments.length) {
     return {
       error: "Aucune matière n'est attribuée à cette classe."
+    };
+  }
+
+  const totalCoefficient = assignments.reduce(
+    (sum, assignment) => {
+      const coefficient = Number(assignment.coefficient);
+
+      if (!Number.isFinite(coefficient) || coefficient <= 0) {
+        return NaN;
+      }
+
+      return sum + coefficient;
+    },
+    0
+  );
+
+  if (
+    !Number.isFinite(totalCoefficient) ||
+    totalCoefficient <= 0
+  ) {
+    return {
+      error: "Les coefficients des matières sont invalides."
     };
   }
 
@@ -110,11 +145,6 @@ async function calculateResults(env, sessionId, examId, classId) {
     });
   }
 
-  const totalCoefficient = assignments.reduce(
-    (sum, assignment) => sum + Number(assignment.coefficient),
-    0
-  );
-
   const results = candidates.map(candidate => {
     const candidateMarks =
       marksByCandidate.get(candidate.id) || [];
@@ -141,10 +171,9 @@ async function calculateResults(env, sessionId, examId, classId) {
     let average = null;
     let decision = "NON CLASSÉ";
 
-    if (missingCount === 0 && totalCoefficient > 0) {
+    if (missingCount === 0) {
       const weightedTotal = detailedMarks.reduce(
-        (sum, mark) =>
-          sum + mark.score * mark.coefficient,
+        (sum, mark) => sum + mark.score * mark.coefficient,
         0
       );
 
@@ -168,7 +197,13 @@ async function calculateResults(env, sessionId, examId, classId) {
 
   const classified = results
     .filter(result => result.average !== null)
-    .sort((a, b) => b.average - a.average);
+    .sort((a, b) => {
+      if (b.average !== a.average) {
+        return b.average - a.average;
+      }
+
+      return a.tableNumber - b.tableNumber;
+    });
 
   let previousAverage = null;
   let currentRank = 0;
@@ -239,6 +274,7 @@ async function getLatestPublication(
     WHERE session_id = ?
       AND exam_id = ?
       AND class_id = ?
+      AND is_finalized = 1
     ORDER BY publication_number DESC
     LIMIT 1
   `).bind(sessionId, examId, classId).first();
@@ -249,20 +285,35 @@ export async function handleResults(request, env, user) {
   const path = url.pathname;
 
   if (user.role !== "admin") {
-    return json({ error: "Accès réservé à l'administration." }, 403);
+    return json({
+      error: "Accès réservé à l'administration."
+    }, 403);
+  }
+
+  const adminId = validId(user.id ?? user.user_id);
+
+  if (!adminId) {
+    return json({
+      error: "Identifiant administrateur invalide."
+    }, 403);
   }
 
   // =====================================================
-  // CONSULTATION DES RESULTATS
+  // 1. CONSULTATION DES RESULTATS
   // =====================================================
 
-  if (request.method === "GET" && path === "/api/admin/results") {
+  if (
+    request.method === "GET" &&
+    path === "/api/admin/results"
+  ) {
     const sessionId = validId(url.searchParams.get("sessionId"));
     const examId = validId(url.searchParams.get("examId"));
     const classId = validId(url.searchParams.get("classId"));
 
     if (!sessionId || !examId || !classId) {
-      return json({ error: "Paramètres de recherche invalides." }, 400);
+      return json({
+        error: "Paramètres de recherche invalides."
+      }, 400);
     }
 
     const academicClass = await env.DB.prepare(`
@@ -284,7 +335,9 @@ export async function handleResults(request, env, user) {
     `).bind(sessionId, classId, examId).first();
 
     if (!academicClass) {
-      return json({ error: "Classe, examen ou session introuvable." }, 404);
+      return json({
+        error: "Classe, examen ou session introuvable."
+      }, 404);
     }
 
     const latest = await getLatestPublication(
@@ -294,7 +347,6 @@ export async function handleResults(request, env, user) {
       classId
     );
 
-    // Après publication, afficher exclusivement les résultats figés.
     if (latest) {
       const snapshotsResult = await env.DB.prepare(`
         SELECT *
@@ -305,9 +357,6 @@ export async function handleResults(request, env, user) {
           rank,
           table_number
       `).bind(latest.id).all();
-
-      const results = (snapshotsResult.results || [])
-        .map(resultFromSnapshot);
 
       return json({
         academicClass,
@@ -328,11 +377,11 @@ export async function handleResults(request, env, user) {
           reason: latest.reason,
           isSnapshot: true
         },
-        results
+        results: (snapshotsResult.results || [])
+          .map(resultFromSnapshot)
       });
     }
 
-    // Avant la première publication, afficher un calcul provisoire.
     const calculated = await calculateResults(
       env,
       sessionId,
@@ -341,7 +390,9 @@ export async function handleResults(request, env, user) {
     );
 
     if (calculated.error) {
-      return json({ error: calculated.error }, 400);
+      return json({
+        error: calculated.error
+      }, 400);
     }
 
     return json({
@@ -353,7 +404,7 @@ export async function handleResults(request, env, user) {
   }
 
   // =====================================================
-  // HISTORIQUE DES PUBLICATIONS
+  // 2. HISTORIQUE DES PUBLICATIONS
   // =====================================================
 
   if (
@@ -365,7 +416,9 @@ export async function handleResults(request, env, user) {
     const classId = validId(url.searchParams.get("classId"));
 
     if (!sessionId || !examId || !classId) {
-      return json({ error: "Paramètres de recherche invalides." }, 400);
+      return json({
+        error: "Paramètres de recherche invalides."
+      }, 400);
     }
 
     const historyResult = await env.DB.prepare(`
@@ -387,6 +440,7 @@ export async function handleResults(request, env, user) {
       WHERE h.session_id = ?
         AND h.exam_id = ?
         AND h.class_id = ?
+        AND h.is_finalized = 1
       ORDER BY h.publication_number DESC
     `).bind(sessionId, examId, classId).all();
 
@@ -396,7 +450,7 @@ export async function handleResults(request, env, user) {
   }
 
   // =====================================================
-  // CONSULTATION D'UNE ANCIENNE PUBLICATION
+  // 3. CONSULTATION D'UNE ANCIENNE PUBLICATION
   // =====================================================
 
   const historyMatch = path.match(
@@ -407,7 +461,9 @@ export async function handleResults(request, env, user) {
     const publicationId = validId(historyMatch[1]);
 
     if (!publicationId) {
-      return json({ error: "Publication invalide." }, 400);
+      return json({
+        error: "Publication invalide."
+      }, 400);
     }
 
     const publication = await env.DB.prepare(`
@@ -424,10 +480,13 @@ export async function handleResults(request, env, user) {
       JOIN exams e ON e.id = h.exam_id
       JOIN school_classes c ON c.id = h.class_id
       WHERE h.id = ?
+        AND h.is_finalized = 1
     `).bind(publicationId).first();
 
     if (!publication) {
-      return json({ error: "Publication introuvable." }, 404);
+      return json({
+        error: "Publication introuvable."
+      }, 404);
     }
 
     const snapshotsResult = await env.DB.prepare(`
@@ -442,48 +501,51 @@ export async function handleResults(request, env, user) {
 
     return json({
       publication,
-      results: (snapshotsResult.results || []).map(resultFromSnapshot)
+      results: (snapshotsResult.results || [])
+        .map(resultFromSnapshot)
     });
   }
 
   // =====================================================
-  // PUBLICATION OU REPUBLICATION
+  // 4. PUBLICATION OU REPUBLICATION
   // =====================================================
 
   if (
     request.method === "POST" &&
     path === "/api/admin/results/publish"
   ) {
-    let body;
+    const body = await readBody(request);
 
-    try {
-      body = await request.json();
-    } catch {
-      return json({ error: "Corps de requête invalide." }, 400);
-    }
-        if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return json({ error: "Corps de requête invalide." }, 400);
+    if (!body) {
+      return json({
+        error: "Corps de requête invalide."
+      }, 400);
     }
 
     const sessionId = validId(body.sessionId);
     const examId = validId(body.examId);
     const classId = validId(body.classId);
+
     const reason = typeof body.reason === "string"
       ? body.reason.trim()
       : "";
 
     if (!sessionId || !examId || !classId) {
-      return json({ error: "Paramètres de publication invalides." }, 400);
+      return json({
+        error: "Paramètres de publication invalides."
+      }, 400);
     }
 
     if (reason.length < 3 || reason.length > 500) {
       return json({
-        error: "Le motif de publication doit contenir entre 3 et 500 caractères."
+        error: "Le motif doit contenir entre 3 et 500 caractères."
       }, 400);
     }
 
     const academicClass = await env.DB.prepare(`
-      SELECT c.id
+      SELECT
+        c.id,
+        s.is_active
       FROM school_classes c
       JOIN exams e ON e.id = c.exam_id
       JOIN academic_sessions s ON s.id = ?
@@ -492,7 +554,15 @@ export async function handleResults(request, env, user) {
     `).bind(sessionId, classId, examId).first();
 
     if (!academicClass) {
-      return json({ error: "Classe, examen ou session introuvable." }, 404);
+      return json({
+        error: "Classe, examen ou session introuvable."
+      }, 404);
+    }
+
+    if (Number(academicClass.is_active) !== 1) {
+      return json({
+        error: "Seule la session académique active peut être publiée."
+      }, 400);
     }
 
     const calculated = await calculateResults(
@@ -503,7 +573,15 @@ export async function handleResults(request, env, user) {
     );
 
     if (calculated.error) {
-      return json({ error: calculated.error }, 400);
+      return json({
+        error: calculated.error
+      }, 400);
+    }
+
+    if (calculated.results.length === 0) {
+      return json({
+        error: "Impossible de publier les résultats : aucun candidat actif dans cette classe."
+      }, 400);
     }
 
     const latest = await getLatestPublication(
@@ -518,10 +596,9 @@ export async function handleResults(request, env, user) {
       : 1;
 
     const summary = calculated.summary;
-
     const statements = [];
 
-    // 1. Créer une nouvelle version historique.
+    // 1. Créer la nouvelle publication.
     statements.push(
       env.DB.prepare(`
         INSERT INTO result_publication_history (
@@ -545,7 +622,7 @@ export async function handleResults(request, env, user) {
         examId,
         classId,
         publicationNumber,
-        user.id,
+        adminId,
         reason,
         summary.totalCandidates,
         summary.classified,
@@ -557,7 +634,7 @@ export async function handleResults(request, env, user) {
       )
     );
 
-    // 2. Enregistrer chaque candidat dans cette version.
+    // 2. Enregistrer les instantanés de tous les candidats.
     for (const result of calculated.results) {
       statements.push(
         env.DB.prepare(`
@@ -591,6 +668,7 @@ export async function handleResults(request, env, user) {
             AND h.exam_id = ?
             AND h.class_id = ?
             AND h.publication_number = ?
+            AND h.is_finalized = 0
         `).bind(
           result.candidateId,
           result.tableNumber,
@@ -610,7 +688,7 @@ export async function handleResults(request, env, user) {
       );
     }
 
-    // 3. Mettre à jour le pointeur vers la publication actuelle.
+    // 3. Mettre à jour le pointeur de publication actuelle.
     statements.push(
       env.DB.prepare(`
         INSERT INTO result_publications (
@@ -625,7 +703,12 @@ export async function handleResults(request, env, user) {
         DO UPDATE SET
           published_by = excluded.published_by,
           published_at = excluded.published_at
-      `).bind(sessionId, examId, classId, user.id)
+      `).bind(
+        sessionId,
+        examId,
+        classId,
+        adminId
+      )
     );
 
     // 4. Enregistrer l'opération dans le journal d'audit.
@@ -639,11 +722,28 @@ export async function handleResults(request, env, user) {
           details,
           ip_address
         )
-        VALUES (?, ?, 'result', ?, ?, ?)
+        VALUES (
+          ?,
+          ?,
+          'result',
+          (
+            SELECT id
+            FROM result_publication_history
+            WHERE session_id = ?
+              AND exam_id = ?
+              AND class_id = ?
+              AND publication_number = ?
+          ),
+          ?,
+          ?
+        )
       `).bind(
-        user.id,
+        adminId,
         latest ? "RESULTS_REPUBLISHED" : "RESULTS_PUBLISHED",
-        `${sessionId}:${examId}:${classId}`,
+        sessionId,
+        examId,
+        classId,
+        publicationNumber,
         JSON.stringify({
           publicationNumber,
           reason,
@@ -653,14 +753,35 @@ export async function handleResults(request, env, user) {
       )
     );
 
+    // 5. Finaliser la publication après les instantanés.
+    statements.push(
+      env.DB.prepare(`
+        UPDATE result_publication_history
+        SET is_finalized = 1
+        WHERE session_id = ?
+          AND exam_id = ?
+          AND class_id = ?
+          AND publication_number = ?
+          AND is_finalized = 0
+      `).bind(
+        sessionId,
+        examId,
+        classId,
+        publicationNumber
+      )
+    );
+
     try {
       await env.DB.batch(statements);
     } catch (error) {
+      const message = String(error?.message || "").toLowerCase();
+
       if (
-        String(error?.message || "").toLowerCase().includes("unique")
+        message.includes("unique") ||
+        message.includes("constraint")
       ) {
         return json({
-          error: "Une publication concurrente a été détectée. Rechargez les résultats avant de recommencer."
+          error: "La publication a rencontré un conflit ou une erreur d'intégrité. Rechargez les résultats avant de recommencer."
         }, 409);
       }
 
@@ -679,5 +800,7 @@ export async function handleResults(request, env, user) {
     });
   }
 
-  return json({ error: "Route des résultats introuvable." }, 404);
+  return json({
+    error: "Route des résultats introuvable."
+  }, 404);
 }

@@ -197,7 +197,6 @@ async function authenticate(request, env) {
 
   if (!token) return null;
 
-  // Nettoyage des sessions expirées.
   await env.DB.prepare(`
     DELETE FROM sessions
     WHERE julianday(expires_at) <= julianday('now')
@@ -332,7 +331,6 @@ async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
 
-  // Protection contre les requêtes intersites.
   if (isMutation(request) && !checkRequestOrigin(request)) {
     return json({
       error: "Origine de requête non autorisée."
@@ -390,11 +388,18 @@ async function handleApi(request, env) {
       }, 403);
     }
 
+    const username = typeof body.username === "string"
+      ? body.username.trim()
+      : "";
+
+    const fullName = typeof body.fullName === "string"
+      ? body.fullName.trim()
+      : "";
+
     if (
-      !validUsername(body.username) ||
-      typeof body.fullName !== "string" ||
-      body.fullName.trim().length < 2 ||
-      body.fullName.trim().length > 100 ||
+      !validUsername(username) ||
+      fullName.length < 2 ||
+      fullName.length > 100 ||
       !validPassword(body.password)
     ) {
       return json({
@@ -406,9 +411,6 @@ async function handleApi(request, env) {
     const hash = await passwordHash(body.password, salt);
 
     try {
-      const username = body.username.trim();
-      const fullName = body.fullName.trim();
-
       const existing = await env.DB.prepare(`
         SELECT id
         FROM users
@@ -422,8 +424,6 @@ async function handleApi(request, env) {
         }, 409);
       }
 
-      // La contrainte unique de la migration 0004
-      // protège également contre deux initialisations simultanées.
       await env.DB.batch([
         env.DB.prepare(`
           INSERT INTO users (
@@ -466,7 +466,7 @@ async function handleApi(request, env) {
       }, 201);
 
     } catch (error) {
-      if (String(error.message).includes("UNIQUE")) {
+      if (String(error.message).toLowerCase().includes("unique")) {
         return json({
           error: "Un compte administrateur ou cet identifiant existe déjà."
         }, 409);
@@ -655,18 +655,29 @@ async function handleApi(request, env) {
       newSalt
     );
 
-    // Modification, invalidation des sessions et audit atomiques.
-    await env.DB.batch([
-      env.DB.prepare(`
-        UPDATE users
-        SET password_hash = ?,
-            password_salt = ?,
-            must_change_password = 0,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND is_active = 1
-      `).bind(newHash, newSalt, user.user_id),
+    const update = await env.DB.prepare(`
+      UPDATE users
+      SET password_hash = ?,
+          password_salt = ?,
+          must_change_password = 0,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+        AND is_active = 1
+        AND password_hash = ?
+    `).bind(
+      newHash,
+      newSalt,
+      user.user_id,
+      account.password_hash
+    ).run();
 
+    if (update.meta.changes !== 1) {
+      return json({
+        error: "Le mot de passe n'a pas pu être modifié. Réessaie."
+      }, 409);
+    }
+
+    await env.DB.batch([
       env.DB.prepare(`
         DELETE FROM sessions
         WHERE user_id = ?

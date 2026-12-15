@@ -21,9 +21,23 @@ async function readBody(request) {
   }
 }
 
+function validId(value) {
+  return (
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
+}
+
 export async function handleSessions(request, env, user) {
   if (user.role !== "admin") {
     return json({ error: "Accès interdit." }, 403);
+  }
+
+  const userId = Number(user.id ?? user.user_id);
+
+  if (!validId(userId)) {
+    return json({ error: "Utilisateur invalide." }, 401);
   }
 
   const url = new URL(request.url);
@@ -57,7 +71,11 @@ export async function handleSessions(request, env, user) {
   if (method === "POST" && path === "/api/admin/sessions") {
     const body = await readBody(request);
 
-    const name = typeof body?.name === "string"
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "Corps de requête invalide." }, 400);
+    }
+
+    const name = typeof body.name === "string"
       ? body.name.trim()
       : "";
 
@@ -92,7 +110,7 @@ export async function handleSessions(request, env, user) {
           FROM academic_sessions
           WHERE name = ?
         `).bind(
-          user.id,
+          userId,
           JSON.stringify({ name }),
           getIp(request),
           name
@@ -141,19 +159,21 @@ export async function handleSessions(request, env, user) {
   );
 
   if (method === "POST" && activateMatch) {
-    const sessionId = Number(activateMatch[1]);
+    const sessionId = activateMatch[1];
 
-    if (!Number.isSafeInteger(sessionId) || sessionId <= 0) {
+    if (!validId(sessionId)) {
       return json({
         error: "Identifiant de session invalide."
       }, 400);
     }
 
+    const numericSessionId = Number(sessionId);
+
     const session = await env.DB.prepare(`
       SELECT id, name, is_active
       FROM academic_sessions
       WHERE id = ?
-    `).bind(sessionId).first();
+    `).bind(numericSessionId).first();
 
     if (!session) {
       return json({
@@ -161,28 +181,27 @@ export async function handleSessions(request, env, user) {
       }, 404);
     }
 
-    if (session.is_active === 1) {
+    if (Number(session.is_active) === 1) {
       return json({
         success: true,
         message: "Cette session est déjà active."
       });
     }
 
-    const previous = await env.DB.prepare(`
-      SELECT id, name
-      FROM academic_sessions
-      WHERE is_active = 1
-      LIMIT 1
-    `).first();
-
     try {
       const result = await env.DB.batch([
-        // Désactiver la session précédente.
+        // Désactiver l'ancienne session uniquement
+        // si la session demandée existe toujours.
         env.DB.prepare(`
           UPDATE academic_sessions
           SET is_active = 0
           WHERE is_active = 1
-        `),
+            AND EXISTS (
+              SELECT 1
+              FROM academic_sessions
+              WHERE id = ?
+            )
+        `).bind(numericSessionId),
 
         // Activer la session demandée.
         env.DB.prepare(`
@@ -190,7 +209,7 @@ export async function handleSessions(request, env, user) {
           SET is_active = 1
           WHERE id = ?
             AND is_active = 0
-        `).bind(sessionId),
+        `).bind(numericSessionId),
 
         // Journaliser l'activation.
         env.DB.prepare(`
@@ -207,13 +226,12 @@ export async function handleSessions(request, env, user) {
           WHERE id = ?
             AND is_active = 1
         `).bind(
-          user.id,
+          userId,
           JSON.stringify({
-            activated: session.name,
-            previous: previous || null
+            activated: session.name
           }),
           getIp(request),
-          sessionId
+          numericSessionId
         )
       ]);
 

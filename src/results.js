@@ -40,20 +40,6 @@ function parseMarks(value) {
   }
 }
 
-async function audit(env, user, action, entityId, details, request) {
-  await env.DB.prepare(`
-    INSERT INTO audit_logs
-      (user_id, action, entity_type, entity_id, details, ip_address)
-    VALUES (?, ?, 'result', ?, ?, ?)
-  `).bind(
-    user.id,
-    action,
-    entityId ? String(entityId) : null,
-    JSON.stringify(details),
-    getIp(request)
-  ).run();
-}
-
 async function calculateResults(env, sessionId, examId, classId) {
   const assignmentsResult = await env.DB.prepare(`
     SELECT

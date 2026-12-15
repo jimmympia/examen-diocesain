@@ -10,23 +10,38 @@ function json(data, status = 200) {
 }
 
 function getIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unknown";
+  return request.headers.get("CF-Connecting-IP") || "unavailable";
 }
 
 async function readBody(request) {
   try {
-    return await request.json();
+    const body = await request.json();
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return null;
+    }
+
+    return body;
   } catch {
     return null;
   }
 }
 
 function validId(value) {
-  return (
-    /^\d+$/.test(String(value)) &&
-    Number.isSafeInteger(Number(value)) &&
-    Number(value) > 0
-  );
+  if (
+    (typeof value !== "number" && typeof value !== "string") ||
+    !/^\d+$/.test(String(value)) ||
+    !Number.isSafeInteger(Number(value)) ||
+    Number(value) <= 0
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 export async function handleSessions(request, env, user) {
@@ -45,7 +60,7 @@ export async function handleSessions(request, env, user) {
   const method = request.method;
 
   // =====================================================
-  // CONSULTER LES SESSIONS
+  // 1. CONSULTER LES SESSIONS
   // =====================================================
 
   if (method === "GET" && path === "/api/admin/sessions") {
@@ -65,14 +80,16 @@ export async function handleSessions(request, env, user) {
   }
 
   // =====================================================
-  // CRÉER UNE SESSION
+  // 2. CRÉER UNE SESSION
   // =====================================================
 
   if (method === "POST" && path === "/api/admin/sessions") {
     const body = await readBody(request);
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return json({ error: "Corps de requête invalide." }, 400);
+    if (!body) {
+      return json({
+        error: "Corps de requête invalide."
+      }, 400);
     }
 
     const name = typeof body.name === "string"
@@ -93,18 +110,27 @@ export async function handleSessions(request, env, user) {
     try {
       const result = await env.DB.batch([
         env.DB.prepare(`
-          INSERT INTO academic_sessions (name, is_active)
+          INSERT INTO academic_sessions (
+            name,
+            is_active
+          )
           VALUES (?, 0)
         `).bind(name),
 
         env.DB.prepare(`
-          INSERT INTO audit_logs
-            (user_id, action, entity_type, entity_id, details, ip_address)
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
           SELECT
             ?,
             'ACADEMIC_SESSION_CREATED',
             'academic_session',
-            CAST(id AS TEXT),
+            id,
             ?,
             ?
           FROM academic_sessions
@@ -118,8 +144,8 @@ export async function handleSessions(request, env, user) {
       ]);
 
       if (
-        !result[0].meta.changes ||
-        !result[1].meta.changes
+        Number(result[0]?.meta?.changes || 0) !== 1 ||
+        Number(result[1]?.meta?.changes || 0) !== 1
       ) {
         return json({
           error: "La création de la session n'a pas pu être confirmée."
@@ -151,7 +177,7 @@ export async function handleSessions(request, env, user) {
   }
 
   // =====================================================
-  // ACTIVER UNE SESSION
+  // 3. ACTIVER UNE SESSION
   // =====================================================
 
   const activateMatch = path.match(
@@ -159,18 +185,21 @@ export async function handleSessions(request, env, user) {
   );
 
   if (method === "POST" && activateMatch) {
-    const sessionId = activateMatch[1];
+    const numericSessionId = validId(activateMatch[1])
+      ? Number(activateMatch[1])
+      : null;
 
-    if (!validId(sessionId)) {
+    if (!numericSessionId) {
       return json({
         error: "Identifiant de session invalide."
       }, 400);
     }
 
-    const numericSessionId = Number(sessionId);
-
     const session = await env.DB.prepare(`
-      SELECT id, name, is_active
+      SELECT
+        id,
+        name,
+        is_active
       FROM academic_sessions
       WHERE id = ?
     `).bind(numericSessionId).first();
@@ -190,20 +219,14 @@ export async function handleSessions(request, env, user) {
 
     try {
       const result = await env.DB.batch([
-        // Désactiver l'ancienne session uniquement
-        // si la session demandée existe toujours.
+        // 1. Désactiver la session actuellement active.
         env.DB.prepare(`
           UPDATE academic_sessions
           SET is_active = 0
           WHERE is_active = 1
-            AND EXISTS (
-              SELECT 1
-              FROM academic_sessions
-              WHERE id = ?
-            )
-        `).bind(numericSessionId),
+        `),
 
-        // Activer la session demandée.
+        // 2. Activer la session demandée.
         env.DB.prepare(`
           UPDATE academic_sessions
           SET is_active = 1
@@ -211,15 +234,21 @@ export async function handleSessions(request, env, user) {
             AND is_active = 0
         `).bind(numericSessionId),
 
-        // Journaliser l'activation.
+        // 3. Enregistrer l'activation dans le journal.
         env.DB.prepare(`
-          INSERT INTO audit_logs
-            (user_id, action, entity_type, entity_id, details, ip_address)
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
           SELECT
             ?,
             'ACADEMIC_SESSION_ACTIVATED',
             'academic_session',
-            CAST(id AS TEXT),
+            id,
             ?,
             ?
           FROM academic_sessions
@@ -236,18 +265,29 @@ export async function handleSessions(request, env, user) {
       ]);
 
       if (
-        !result[1].meta.changes ||
-        !result[2].meta.changes
+        Number(result[1]?.meta?.changes || 0) !== 1 ||
+        Number(result[2]?.meta?.changes || 0) !== 1
       ) {
         return json({
           error: "L'activation n'a pas pu être confirmée. Actualisez la liste des sessions."
         }, 409);
       }
 
-    } catch {
+    } catch (error) {
+      const message = String(error?.message || "").toLowerCase();
+
+      if (
+        message.includes("unique") ||
+        message.includes("constraint")
+      ) {
+        return json({
+          error: "Une activation concurrente ou une contrainte de base de données a empêché cette opération."
+        }, 409);
+      }
+
       return json({
-        error: "Impossible d'activer cette session. Une autre activation a peut-être eu lieu simultanément."
-      }, 409);
+        error: "Impossible d'activer cette session."
+      }, 500);
     }
 
     return json({

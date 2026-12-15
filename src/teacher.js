@@ -240,6 +240,9 @@ export async function handleTeacher(request, env, user) {
     } catch {
       return json({ error: "Corps de requête invalide." }, 400);
     }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+  return json({ error: "Corps de requête invalide." }, 400);
+    }
 
     const assignmentId = Number(body.assignmentId);
     const candidateId = Number(body.candidateId);
@@ -366,14 +369,21 @@ export async function handleTeacher(request, env, user) {
         AND u.role = 'teacher'
         AND u.is_active = 1
         AND d.opens_at <= ?
-        AND COALESCE(
-          (
-            SELECT MAX(de.new_closing_at)
-            FROM deadline_extensions de
-            WHERE de.assignment_id = a.id
-          ),
-          d.closes_at
-        ) >= ?
+        AND (
+  CASE
+    WHEN (
+      SELECT MAX(de.new_closing_at)
+      FROM deadline_extensions de
+      WHERE de.assignment_id = a.id
+    ) > d.closes_at
+    THEN (
+      SELECT MAX(de.new_closing_at)
+      FROM deadline_extensions de
+      WHERE de.assignment_id = a.id
+    )
+    ELSE d.closes_at
+  END
+) >= ?
         AND NOT EXISTS (
           SELECT 1
           FROM marks existing

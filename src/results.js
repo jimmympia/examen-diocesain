@@ -461,9 +461,9 @@ export async function handleResults(request, env, user) {
     } catch {
       return json({ error: "Corps de requête invalide." }, 400);
     }
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-  return json({ error: "Corps de requête invalide." }, 400);
-}
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "Corps de requête invalide." }, 400);
+    }
 
     const sessionId = validId(body.sessionId);
     const examId = validId(body.examId);

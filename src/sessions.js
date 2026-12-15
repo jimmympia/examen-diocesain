@@ -176,6 +176,7 @@ export async function handleSessions(request, env, user) {
     }
   }
 
+
   // =====================================================
   // 3. ACTIVER UNE SESSION
   // =====================================================
@@ -219,12 +220,19 @@ export async function handleSessions(request, env, user) {
 
     try {
       const result = await env.DB.batch([
-        // 1. Désactiver la session actuellement active.
+        // 1. Ne désactiver l'ancienne session que si
+        // la session demandée existe et est encore inactive.
         env.DB.prepare(`
           UPDATE academic_sessions
           SET is_active = 0
           WHERE is_active = 1
-        `),
+            AND EXISTS (
+              SELECT 1
+              FROM academic_sessions
+              WHERE id = ?
+                AND is_active = 0
+            )
+        `).bind(numericSessionId),
 
         // 2. Activer la session demandée.
         env.DB.prepare(`
@@ -265,11 +273,28 @@ export async function handleSessions(request, env, user) {
       ]);
 
       if (
-        Number(result[1]?.meta?.changes || 0) !== 1 ||
+        !result ||
+        result.length !== 3 ||
         Number(result[2]?.meta?.changes || 0) !== 1
       ) {
         return json({
-          error: "L'activation n'a pas pu être confirmée. Actualisez la liste des sessions."
+          error: "L'activation et son journal n'ont pas pu être confirmés."
+        }, 409);
+      }
+
+      // Vérification de l'état réellement enregistré.
+      const activatedSession = await env.DB.prepare(`
+        SELECT id, is_active
+        FROM academic_sessions
+        WHERE id = ?
+      `).bind(numericSessionId).first();
+
+      if (
+        !activatedSession ||
+        Number(activatedSession.is_active) !== 1
+      ) {
+        return json({
+          error: "La session n'a pas pu être activée. Actualisez la liste."
         }, 409);
       }
 
@@ -295,6 +320,8 @@ export async function handleSessions(request, env, user) {
       message: `La session ${session.name} est maintenant active.`
     });
   }
+
+
 
   return null;
 }

@@ -835,6 +835,20 @@ async function loadTeacherCandidates(assignmentId) {
   }
 }
 
+document.querySelectorAll("[data-view]").forEach(button => {
+  button.addEventListener("click", () => {
+    const viewId = button.dataset.view;
+
+    if (adminViews[viewId]) {
+      openAdminView(viewId);
+      return;
+    }
+
+    if (teacherViews[viewId]) {
+      openTeacherView(viewId);
+    }
+  });
+});
 
 async function initialize() {
   showPanel("loading");

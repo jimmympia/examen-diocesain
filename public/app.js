@@ -88,8 +88,12 @@ const fieldLabels = {
   session_name: "Session",
   examName: "Examen",
   exam_name: "Examen",
+  examCode: "Code examen",
+  exam_code: "Code examen",
   className: "Classe",
   class_name: "Classe",
+  classCode: "Code classe",
+  class_code: "Code classe",
   subjectName: "Matière",
   subject_name: "Matière",
   teacherName: "Enseignant",
@@ -100,6 +104,10 @@ const fieldLabels = {
   tableNumber: "Numéro de table",
   table_number: "Numéro de table",
   score: "Note",
+  oldScore: "Ancienne note",
+  old_score: "Ancienne note",
+  proposedScore: "Note proposée",
+  proposed_score: "Note proposée",
   entered: "Saisie effectuée",
   locked: "Verrouillée",
   status: "Statut",
@@ -118,8 +126,25 @@ const fieldLabels = {
   sex: "Sexe",
   createdAt: "Date de création",
   created_at: "Date de création",
-  isActive: "Actif",
-  is_active: "Actif",
+  reviewedAt: "Date de traitement",
+  reviewed_at: "Date de traitement",
+  reviewerName: "Validateur",
+  reviewer_name: "Validateur",
+  requestedByName: "Enseignant demandeur",
+  requested_by_name: "Enseignant demandeur",
+  reason: "Motif",
+  reviewReason: "Motif du traitement",
+  review_reason: "Motif du traitement",
+  totalAssignments: "Attributions",
+  total_assignments: "Attributions",
+  totalCandidates: "Candidats",
+  total_candidates: "Candidats",
+  totalExpected: "Notes attendues",
+  total_expected: "Notes attendues",
+  totalEntered: "Notes saisies",
+  total_entered: "Notes saisies",
+  overallPercentage: "Progression globale",
+  overall_percentage: "Progression globale",
   mustChangePassword: "Changement de mot de passe requis"
 };
 
@@ -296,7 +321,7 @@ function renderTable(container, rows, emptyMessage) {
 
   if (!columns.length) {
     container.innerHTML =
-      `<p class="empty-state">Aucune information affichable.</p>`;
+      '<p class="empty-state">Aucune information affichable.</p>';
     return;
   }
 
@@ -354,10 +379,6 @@ function renderSummary(container, data) {
   `;
 }
 
-/*
- * Affiche toutes les collections présentes dans une réponse API.
- * Exemple : sessions, exams et classes dans /api/admin/academics.
- */
 function renderData(container, data, emptyMessage) {
   if (!container) return;
 
@@ -404,7 +425,12 @@ function renderData(container, data, emptyMessage) {
 
   for (const [key, rows] of sections) {
     const temporaryContainer = document.createElement("div");
-    renderTable(temporaryContainer, rows, `Aucun élément : ${getFieldLabel(key)}.`);
+
+    renderTable(
+      temporaryContainer,
+      rows,
+      `Aucun élément : ${getFieldLabel(key)}.`
+    );
 
     html += `
       <section class="data-section">
@@ -415,7 +441,9 @@ function renderData(container, data, emptyMessage) {
   }
 
   if (!html) {
-    html = `<p class="empty-state">${escapeHtml(emptyMessage || "Aucune donnée disponible.")}</p>`;
+    html = `<p class="empty-state">${escapeHtml(
+      emptyMessage || "Aucune donnée disponible."
+    )}</p>`;
   }
 
   container.innerHTML = html;
@@ -451,16 +479,14 @@ function setActiveNavigation(viewId) {
   });
 }
 
-
 function showDashboardForRole(user) {
   const admin = user.role === "admin";
 
   document.getElementById("adminDashboard")
     ?.classList.toggle("hidden", !admin);
 
-  // L'espace enseignant est accessible aux deux rôles.
   document.getElementById("teacherDashboard")
-  ?.classList.remove("hidden");
+    ?.classList.remove("hidden");
 
   document.getElementById("adminNavigation")
     ?.classList.toggle("hidden", !admin);
@@ -485,7 +511,6 @@ function showDashboardForRole(user) {
   }
 }
 
-
 function displayUser(user) {
   currentUser = user;
 
@@ -509,6 +534,10 @@ function handleExpiredSession(error) {
   return true;
 }
 
+/* =========================================================
+   TABLEAU DE BORD ADMINISTRATEUR
+   ========================================================= */
+
 async function openAdminView(viewId) {
   const view = adminViews[viewId];
 
@@ -524,17 +553,44 @@ async function openAdminView(viewId) {
     '<p class="loading-state">Chargement des données…</p>';
 
   try {
+    if (viewId === "resultsView") {
+      await renderAdminResults(target);
+      return;
+    }
+
     const data = await api(view.endpoint);
 
     if (viewId === "adminOverview") {
-      const rows = extractRows(data);
+      const totals = data.totals || {};
+      const assignments = data.assignments || [];
 
-      if (rows.length) {
-        renderTable(target, rows, "Aucune progression disponible.");
-      } else {
-        renderData(target, data, "Aucune progression disponible.");
-      }
+      target.innerHTML = `
+        <section class="data-section">
+          <h3>Indicateurs généraux</h3>
+          <div id="adminProgressTotals"></div>
+        </section>
+        <section class="data-section">
+          <h3>Progression par attribution</h3>
+          <div id="adminProgressAssignments"></div>
+        </section>
+      `;
 
+      renderSummary(
+        document.getElementById("adminProgressTotals"),
+        totals
+      );
+
+      renderTable(
+        document.getElementById("adminProgressAssignments"),
+        assignments,
+        "Aucune attribution disponible."
+      );
+
+      return;
+    }
+
+    if (viewId === "correctionsView") {
+      renderAdminCorrectionRequests(target, data.requests || []);
       return;
     }
 
@@ -546,6 +602,263 @@ async function openAdminView(viewId) {
     showMessage(`Impossible de charger « ${view.title} ».`, true);
   }
 }
+
+/* =========================================================
+   RÉSULTATS : FILTRES SESSION / EXAMEN / CLASSE
+   ========================================================= */
+
+async function renderAdminResults(target) {
+  const data = await api("/api/admin/academics");
+
+  const sessions = data.sessions || [];
+  const exams = data.exams || [];
+  const classes = data.classes || [];
+
+  if (!sessions.length || !exams.length || !classes.length) {
+    target.innerHTML =
+      '<p class="empty-state">Les sessions, examens ou classes ne sont pas encore configurés.</p>';
+    return;
+  }
+
+  target.innerHTML = `
+    <form id="adminResultsFilter" class="data-section">
+      <h3>Consulter les résultats</h3>
+
+      <div class="field-group">
+        <label for="resultsSession">Session académique</label>
+        <select id="resultsSession" name="sessionId" required>
+          ${sessions.map(session => `
+            <option value="${escapeHtml(session.id)}">
+              ${escapeHtml(session.name)}
+              ${Number(session.is_active) === 1 ? " (active)" : ""}
+            </option>
+          `).join("")}
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="resultsExam">Examen</label>
+        <select id="resultsExam" name="examId" required>
+          ${exams.map(exam => `
+            <option value="${escapeHtml(exam.id)}">
+              ${escapeHtml(exam.name || exam.code)}
+            </option>
+          `).join("")}
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="resultsClass">Classe</label>
+        <select id="resultsClass" name="classId" required></select>
+      </div>
+
+      <button type="submit">Afficher les résultats</button>
+    </form>
+
+    <div id="adminResultsData" aria-live="polite">
+      <p class="help">Sélectionne une session, un examen et une classe.</p>
+    </div>
+  `;
+
+  const examSelect = document.getElementById("resultsExam");
+  const classSelect = document.getElementById("resultsClass");
+
+  function updateClasses() {
+    const examId = Number(examSelect.value);
+
+    const filtered = classes.filter(schoolClass =>
+      Number(schoolClass.exam_id) === examId
+    );
+
+    classSelect.innerHTML = filtered.map(schoolClass => `
+      <option value="${escapeHtml(schoolClass.id)}">
+        ${escapeHtml(schoolClass.name || schoolClass.code)}
+      </option>
+    `).join("");
+
+    classSelect.disabled = filtered.length === 0;
+  }
+
+  examSelect.addEventListener("change", updateClasses);
+  updateClasses();
+
+  document.getElementById("adminResultsFilter").addEventListener(
+    "submit",
+    async event => {
+      event.preventDefault();
+
+      const resultsTarget = document.getElementById("adminResultsData");
+
+      if (!classSelect.value) {
+        resultsTarget.innerHTML =
+          '<p class="empty-state">Aucune classe disponible pour cet examen.</p>';
+        return;
+      }
+
+      const sessionId = sessionSelectValue();
+      const examId = examSelect.value;
+      const classId = classSelect.value;
+
+      resultsTarget.innerHTML =
+        '<p class="loading-state">Calcul et chargement des résultats…</p>';
+
+      try {
+        const params = new URLSearchParams({
+          sessionId,
+          examId,
+          classId
+        });
+
+        const result = await api(
+          `/api/admin/results?${params.toString()}`
+        );
+
+        renderData(
+          resultsTarget,
+          result,
+          "Aucun résultat disponible pour cette sélection."
+        );
+      } catch (error) {
+        if (handleExpiredSession(error)) return;
+
+        resultsTarget.textContent = error.message;
+      }
+    }
+  );
+
+  function sessionSelectValue() {
+    return document.getElementById("resultsSession").value;
+  }
+}
+
+/* =========================================================
+   GESTION ADMINISTRATEUR DES DEMANDES DE CORRECTION
+   ========================================================= */
+
+function renderAdminCorrectionRequests(target, requests) {
+  if (!requests.length) {
+    renderTable(target, [], "Aucune demande de correction.");
+    return;
+  }
+
+  const rowsHtml = requests.map(request => {
+    const id = request.id;
+    const status = String(request.status || "").toLowerCase();
+    const pending = status === "pending";
+
+    return `
+      <tr>
+        <td>${escapeHtml(id)}</td>
+        <td>${escapeHtml(request.requested_by_name || request.teacher_name || "—")}</td>
+        <td>${escapeHtml(request.session_name || "—")}</td>
+        <td>${escapeHtml(request.exam_name || request.exam_code || "—")}</td>
+        <td>${escapeHtml(request.class_name || request.class_code || "—")}</td>
+        <td>${escapeHtml(request.subject_name || "—")}</td>
+        <td>${escapeHtml(request.table_number || "—")}</td>
+        <td>${escapeHtml(formatValue(request.old_score ?? request.oldScore))}</td>
+        <td>${escapeHtml(formatValue(request.proposed_score ?? request.proposedScore))}</td>
+        <td>${escapeHtml(request.reason || "—")}</td>
+        <td>${escapeHtml(request.status || "—")}</td>
+        <td>
+          ${pending ? `
+            <form class="correction-review-form"
+                  data-request-id="${escapeHtml(id)}">
+              <label>
+                Motif en cas de rejet
+                <textarea name="reviewReason"
+                          minlength="5"
+                          maxlength="500"
+                          placeholder="Motif obligatoire si rejet"></textarea>
+              </label>
+              <div class="action-buttons">
+                <button type="button"
+                        data-review-decision="approved">
+                  Approuver
+                </button>
+                <button type="button"
+                        data-review-decision="rejected">
+                  Rejeter
+                </button>
+              </div>
+            </form>
+          ` : "Déjà traitée"}
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  target.innerHTML = `
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Demandeur</th>
+            <th>Session</th>
+            <th>Examen</th>
+            <th>Classe</th>
+            <th>Matière</th>
+            <th>Table</th>
+            <th>Ancienne note</th>
+            <th>Note proposée</th>
+            <th>Motif</th>
+            <th>Statut</th>
+            <th>Traitement</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <p class="table-count">${requests.length} demande(s)</p>
+  `;
+
+  target.onclick = async event => {
+    const button = event.target.closest("[data-review-decision]");
+    if (!button) return;
+
+    const form = button.closest(".correction-review-form");
+    const requestId = Number(form?.dataset.requestId);
+    const decision = button.dataset.reviewDecision;
+    const reviewReason = form?.querySelector('[name="reviewReason"]')?.value.trim() || "";
+
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      showMessage("Identifiant de demande invalide.", true);
+      return;
+    }
+
+    if (decision === "rejected" && reviewReason.length < 5) {
+      showMessage("Le motif du rejet doit contenir au moins 5 caractères.", true);
+      return;
+    }
+
+    button.disabled = true;
+
+    try {
+      const result = await api(
+        `/api/admin/correction-requests/${requestId}/review`,
+        {
+          method: "POST",
+          body: {
+            decision,
+            reason: reviewReason
+          }
+        }
+      );
+
+      showMessage(result.message || "Demande traitée.");
+      await openAdminView("correctionsView");
+    } catch (error) {
+      if (handleExpiredSession(error)) return;
+
+      showMessage(error.message, true);
+      button.disabled = false;
+    }
+  };
+}
+
+/* =========================================================
+   ESPACE ENSEIGNANT
+   ========================================================= */
 
 async function loadTeacherAssignments() {
   const data = await api("/api/teacher/assignments");
@@ -581,9 +894,9 @@ async function openTeacherView(viewId) {
   const view = teacherViews[viewId];
 
   if (
-  !view ||
-  !["teacher", "admin"].includes(currentUser?.role)
-) return;
+    !view ||
+    !["teacher", "admin"].includes(currentUser?.role)
+  ) return;
 
   clearMessage();
   setActiveNavigation(viewId);
@@ -613,12 +926,7 @@ async function openTeacherView(viewId) {
     }
 
     if (viewId === "teacherCorrectionsView") {
-      target.innerHTML = `
-        <p class="help">
-          L'affichage de l'historique des demandes de correction
-          sera raccordé dans le prochain lot.
-        </p>
-      `;
+      await renderTeacherCorrections(target);
     }
   } catch (error) {
     if (handleExpiredSession(error)) return;
@@ -679,7 +987,6 @@ async function renderTeacherMarksView(target) {
   }
 }
 
-
 async function loadTeacherCandidates(assignmentId) {
   const target = document.getElementById("teacherCandidateList");
 
@@ -709,6 +1016,7 @@ async function loadTeacherCandidates(assignmentId) {
 
     const candidatesHtml = rows.map(row => {
       const candidateId = row.candidate_id;
+      const markId = row.mark_id;
       const tableNumber = row.table_number ?? "—";
       const entered = Number(row.mark_entered) === 1;
       const locked = Number(row.mark_locked) === 1;
@@ -747,6 +1055,33 @@ async function loadTeacherCandidates(assignmentId) {
               : "En attente"
             }
           </td>
+          <td>
+            ${entered && markId ? `
+              <details>
+                <summary>Demander une correction</summary>
+                <form class="mark-correction-form"
+                      data-mark-id="${escapeHtml(markId)}">
+                  <label>
+                    Nouvelle note / 20
+                    <input type="number"
+                           name="proposedScore"
+                           min="0"
+                           max="20"
+                           step="0.01"
+                           required>
+                  </label>
+                  <label>
+                    Motif de la correction
+                    <textarea name="reason"
+                              minlength="5"
+                              maxlength="500"
+                              required></textarea>
+                  </label>
+                  <button type="submit">Envoyer la demande</button>
+                </form>
+              </details>
+            ` : "—"}
+          </td>
         </tr>
       `;
     }).join("");
@@ -770,6 +1105,7 @@ async function loadTeacherCandidates(assignmentId) {
                 <th>Numéro de table</th>
                 <th>Note / 20</th>
                 <th>État</th>
+                <th>Correction</th>
               </tr>
             </thead>
             <tbody>${candidatesHtml}</tbody>
@@ -779,14 +1115,20 @@ async function loadTeacherCandidates(assignmentId) {
     `;
 
     target.onsubmit = async event => {
-      const form = event.target.closest(".mark-entry-form");
+      const markForm = event.target.closest(".mark-entry-form");
+      const correctionForm = event.target.closest(".mark-correction-form");
 
-      if (!form) return;
+      if (!markForm && !correctionForm) return;
 
       event.preventDefault();
 
-      const candidateId = Number(form.dataset.candidateId);
-      const scoreInput = form.querySelector('[name="score"]');
+      if (correctionForm) {
+        await submitTeacherCorrection(correctionForm);
+        return;
+      }
+
+      const candidateId = Number(markForm.dataset.candidateId);
+      const scoreInput = markForm.querySelector('[name="score"]');
       const score = scoreInput.value;
 
       if (
@@ -801,7 +1143,7 @@ async function loadTeacherCandidates(assignmentId) {
         return;
       }
 
-      const button = form.querySelector('button[type="submit"]');
+      const button = markForm.querySelector('button[type="submit"]');
       button.disabled = true;
 
       try {
@@ -819,7 +1161,6 @@ async function loadTeacherCandidates(assignmentId) {
         );
 
         await loadTeacherCandidates(assignmentId);
-
       } catch (error) {
         if (handleExpiredSession(error)) return;
 
@@ -827,13 +1168,84 @@ async function loadTeacherCandidates(assignmentId) {
         button.disabled = false;
       }
     };
-
   } catch (error) {
     if (handleExpiredSession(error)) return;
 
     target.textContent = error.message;
   }
 }
+
+async function submitTeacherCorrection(form) {
+  const markId = Number(form.dataset.markId);
+  const proposedScore = form.querySelector('[name="proposedScore"]').value;
+  const reason = form.querySelector('[name="reason"]').value.trim();
+  const button = form.querySelector('button[type="submit"]');
+
+  if (
+    !Number.isSafeInteger(markId) ||
+    markId <= 0 ||
+    proposedScore === "" ||
+    !Number.isFinite(Number(proposedScore)) ||
+    Number(proposedScore) < 0 ||
+    Number(proposedScore) > 20 ||
+    reason.length < 5 ||
+    reason.length > 500
+  ) {
+    showMessage(
+      "Vérifie la note proposée et le motif (5 à 500 caractères).",
+      true
+    );
+    return;
+  }
+
+  button.disabled = true;
+
+  try {
+    const result = await api("/api/teacher/correction-requests", {
+      method: "POST",
+      body: {
+        markId,
+        proposedScore: Number(proposedScore),
+        reason
+      }
+    });
+
+    showMessage(result.message || "Demande de correction envoyée.");
+
+    form.reset();
+
+    await renderTeacherCorrections(
+      document.getElementById("teacherCorrectionsContent")
+    );
+  } catch (error) {
+    if (handleExpiredSession(error)) return;
+
+    showMessage(error.message, true);
+    button.disabled = false;
+  }
+}
+
+/* =========================================================
+   HISTORIQUE DES DEMANDES DE CORRECTION ENSEIGNANT
+   ========================================================= */
+
+async function renderTeacherCorrections(target) {
+  if (!target) return;
+
+  const data = await api("/api/teacher/correction-requests");
+
+  const requests = data.requests || [];
+
+  renderData(
+    target,
+    requests,
+    "Tu n'as encore soumis aucune demande de correction."
+  );
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
 
 document.querySelectorAll("[data-view]").forEach(button => {
   button.addEventListener("click", () => {
@@ -849,6 +1261,10 @@ document.querySelectorAll("[data-view]").forEach(button => {
     }
   });
 });
+
+/* =========================================================
+   INITIALISATION
+   ========================================================= */
 
 async function initialize() {
   showPanel("loading");
@@ -903,6 +1319,10 @@ async function initialize() {
   }
 }
 
+/* =========================================================
+   CRÉATION DU PREMIER ADMINISTRATEUR
+   ========================================================= */
+
 document.getElementById("setupForm").addEventListener("submit", async event => {
   event.preventDefault();
   clearMessage();
@@ -933,6 +1353,10 @@ document.getElementById("setupForm").addEventListener("submit", async event => {
   }
 });
 
+/* =========================================================
+   CONNEXION
+   ========================================================= */
+
 document.getElementById("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
   clearMessage();
@@ -959,6 +1383,10 @@ document.getElementById("loginForm").addEventListener("submit", async event => {
     if (button) button.disabled = false;
   }
 });
+
+/* =========================================================
+   CHANGEMENT DE MOT DE PASSE
+   ========================================================= */
 
 document.getElementById("passwordForm").addEventListener("submit", async event => {
   event.preventDefault();
@@ -993,6 +1421,10 @@ document.getElementById("passwordForm").addEventListener("submit", async event =
     if (button) button.disabled = false;
   }
 });
+
+/* =========================================================
+   DÉCONNEXION
+   ========================================================= */
 
 document.getElementById("logoutButton").addEventListener("click", async () => {
   const button = document.getElementById("logoutButton");

@@ -40,17 +40,23 @@ function getClientIp(request) {
   return request.headers.get("CF-Connecting-IP") || null;
 }
 
-function randomTableNumber() {
-  const limit = Math.floor(0x100000000 / 10000) * 10000;
-
-  while (true) {
-    const values = new Uint32Array(1);
-    crypto.getRandomValues(values);
-
-    if (values[0] < limit) {
-      return String(values[0] % 10000).padStart(4, "0");
-    }
+function randomTableNumber(availableNumbers) {
+  if (!Array.isArray(availableNumbers) || availableNumbers.length === 0) {
+    return null;
   }
+
+  const values = new Uint32Array(1);
+  const limit = Math.floor(0x100000000 / availableNumbers.length) *
+    availableNumbers.length;
+
+  let value;
+
+  do {
+    crypto.getRandomValues(values);
+    value = values[0];
+  } while (value >= limit);
+
+  return availableNumbers[value % availableNumbers.length];
 }
 
 export async function handleCandidates(request, env, user) {
@@ -63,7 +69,9 @@ export async function handleCandidates(request, env, user) {
   const userId = Number(user.id ?? user.user_id);
 
   if (!validId(userId)) {
-    return json({ error: "Utilisateur invalide." }, 401);
+    return json({
+      error: "Utilisateur invalide."
+    }, 401);
   }
 
   const url = new URL(request.url);
@@ -71,7 +79,10 @@ export async function handleCandidates(request, env, user) {
   const db = env.DB;
   const ipAddress = getClientIp(request);
 
-  // Liste des candidats.
+  // =====================================================
+  // 1. CONSULTER LES CANDIDATS
+  // =====================================================
+
   if (path === "/api/admin/candidates" && request.method === "GET") {
     const sessionId = url.searchParams.get("sessionId");
 
@@ -120,7 +131,10 @@ export async function handleCandidates(request, env, user) {
     });
   }
 
-  // Création d'un candidat.
+  // =====================================================
+  // 2. CRÉER UN CANDIDAT
+  // =====================================================
+
   if (path === "/api/admin/candidates" && request.method === "POST") {
     const body = await readBody(request);
 
@@ -163,6 +177,7 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
+    // Vérifier la session active.
     const session = await db.prepare(`
       SELECT id
       FROM academic_sessions
@@ -175,6 +190,7 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
+    // Vérifier la classe.
     const schoolClass = await db.prepare(`
       SELECT c.id, c.exam_id
       FROM school_classes c
@@ -188,8 +204,7 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
-    // Signale les homonymes possibles sans bloquer
-    // automatiquement une inscription légitime.
+    // Vérifier les homonymes possibles.
     const duplicate = await db.prepare(`
       SELECT id, class_id, table_number
       FROM candidates
@@ -214,23 +229,50 @@ export async function handleCandidates(request, env, user) {
       }, 409);
     }
 
-    // Vérification de la capacité théorique de la session.
-    const count = await db.prepare(`
-      SELECT COUNT(*) AS total
+    // =================================================
+    // 3. RECHERCHER LES NUMÉROS DISPONIBLES
+    // =================================================
+
+    const usedResult = await db.prepare(`
+      SELECT table_number
       FROM candidates
       WHERE session_id = ?
-    `).bind(sessionId).first();
+    `).bind(sessionId).all();
 
-    if (Number(count?.total || 0) >= 10000) {
+    const usedNumbers = new Set(
+      (usedResult.results || []).map(row => row.table_number)
+    );
+
+    const availableNumbers = [];
+
+    for (let number = 0; number < 10000; number++) {
+      const tableNumber = String(number).padStart(4, "0");
+
+      if (!usedNumbers.has(tableNumber)) {
+        availableNumbers.push(tableNumber);
+      }
+    }
+
+    if (availableNumbers.length === 0) {
       return json({
         error: "Plus aucun numéro de table disponible pour cette session."
       }, 409);
     }
 
-    // Génération du numéro et création atomique
-    // du candidat avec son journal d'audit.
+    // =================================================
+    // 4. CRÉER LE CANDIDAT ET SON AUDIT
+    // =================================================
+
+    // Les conflits d'unicité sont possibles si deux
+    // inscriptions simultanées choisissent le même numéro.
+    // On actualise alors les numéros utilisés et on réessaie.
+
     for (let attempt = 0; attempt < 10; attempt++) {
-      const tableNumber = randomTableNumber();
+      const tableNumber = randomTableNumber(availableNumbers);
+
+      if (!tableNumber) {
+        break;
+      }
 
       try {
         const details = {
@@ -291,9 +333,10 @@ export async function handleCandidates(request, env, user) {
         ]);
 
         if (
+          !results ||
           results.length !== 2 ||
-          results[0].meta.changes !== 1 ||
-          results[1].meta.changes !== 1
+          Number(results[0]?.meta?.changes || 0) !== 1 ||
+          Number(results[1]?.meta?.changes || 0) !== 1
         ) {
           return json({
             error: "La création du candidat n'a pas pu être confirmée."
@@ -317,18 +360,32 @@ export async function handleCandidates(request, env, user) {
         }, 201);
 
       } catch (error) {
-        const message = String(error.message || error);
+        const message = String(error?.message || error).toLowerCase();
 
         if (
-          message.includes("UNIQUE") &&
+          message.includes("unique") &&
           message.includes("candidates.session_id, candidates.table_number")
         ) {
+          // Un autre enregistrement a pris ce numéro.
+          // Retirer le numéro devenu indisponible.
+          const index = availableNumbers.indexOf(tableNumber);
+
+          if (index !== -1) {
+            availableNumbers.splice(index, 1);
+          }
+
+          if (availableNumbers.length === 0) {
+            return json({
+              error: "Plus aucun numéro de table disponible."
+            }, 409);
+          }
+
           continue;
         }
 
-        if (message.includes("UNIQUE")) {
+        if (message.includes("unique")) {
           return json({
-            error: "Une inscription identique existe déjà ou une contrainte empêche cette création."
+            error: "Une contrainte d'unicité empêche cette inscription."
           }, 409);
         }
 

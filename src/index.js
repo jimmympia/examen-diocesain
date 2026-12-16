@@ -129,7 +129,15 @@ async function readBody(request) {
   }
 }
 
+// Mot de passe du premier administrateur.
 function validPassword(password) {
+  return typeof password === "string" &&
+    password.length >= 12 &&
+    password.length <= 200;
+}
+
+// Nouveau mot de passe après connexion ou réinitialisation.
+function validNewPassword(password) {
   return typeof password === "string" &&
     password.length >= 6 &&
     password.length <= 200;
@@ -612,10 +620,10 @@ async function handleApi(request, env) {
       !body ||
       typeof body.currentPassword !== "string" ||
       body.currentPassword.length > 200 ||
-      !validPassword(body.newPassword)
+      !validNewPassword(body.newPassword)
     ) {
       return json({
-        error: "Mot de passe invalide. Le nouveau mot de passe doit contenir au moins 12 caractères."
+        error: "Mot de passe invalide. Le nouveau mot de passe doit contenir au moins 6 caractères."
       }, 400);
     }
 
@@ -838,10 +846,10 @@ async function handleApi(request, env) {
     }
 
     if (!["teacher", "admin"].includes(teacherUser.role)) {
-  return json({
-    error: "Accès réservé aux enseignants et aux administrateurs."
-  }, 403);
-}
+      return json({
+        error: "Accès réservé aux enseignants et aux administrateurs."
+      }, 403);
+    }
 
     if (teacherUser.must_change_password) {
       return json({

@@ -6,10 +6,15 @@ on:
     branches: [main]
     paths:
       - "migrations/**"
+      - "src/**"
+      - "public/**"
       - ".github/workflows/test-migrations.yml"
+
   pull_request:
     paths:
       - "migrations/**"
+      - "src/**"
+      - "public/**"
       - ".github/workflows/test-migrations.yml"
 
 jobs:
@@ -19,7 +24,8 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
-              - name: Installer Node.js
+
+      - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -77,7 +77,7 @@ export async function handleTeacher(request, env, user) {
     SELECT id
     FROM users
     WHERE id = ?
-      AND role = 'teacher'
+      AND role IN ('teacher', 'admin')
       AND is_active = 1
   `).bind(userId).first();
 
@@ -320,7 +320,7 @@ export async function handleTeacher(request, env, user) {
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-        AND u.role = 'teacher'
+        AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
     `).bind(assignmentId, userId).first();
 

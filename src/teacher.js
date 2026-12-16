@@ -235,12 +235,13 @@ export async function handleTeacher(request, env, user) {
 
     // Attention : aucun nom ni prénom n'est transmis à l'enseignant.
     const candidates = await env.DB.prepare(`
-      SELECT
-        c.id AS candidate_id,
-        c.table_number,
-        m.score,
-        CASE
-          WHEN m.id IS NULL THEN 0
+      
+        SELECT
+  c.id AS candidate_id,
+  c.table_number,
+  m.id AS mark_id,
+  m.score,
+  CASE  WHEN m.id IS NULL THEN 0
           ELSE 1
         END AS mark_entered,
         COALESCE(m.is_locked, 0) AS mark_locked

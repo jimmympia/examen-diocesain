@@ -1210,13 +1210,10 @@ async function submitTeacherCorrection(form) {
       }
     });
 
-    showMessage(result.message || "Demande de correction envoyée.");
+  showMessage(result.message || "Demande de correction envoyée.");
 
-    form.reset();
-
-    await renderTeacherCorrections(
-      document.getElementById("teacherCorrectionsContent")
-    );
+form.reset();
+button.disabled = false;
   } catch (error) {
     if (handleExpiredSession(error)) return;
 

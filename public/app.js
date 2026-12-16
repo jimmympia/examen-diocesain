@@ -430,27 +430,29 @@ function setActiveNavigation(viewId) {
   });
 }
 
+
 function showDashboardForRole(user) {
   const admin = user.role === "admin";
 
   document.getElementById("adminDashboard")
     ?.classList.toggle("hidden", !admin);
 
+  // L'espace enseignant est accessible aux deux rôles.
   document.getElementById("teacherDashboard")
-    ?.classList.toggle("hidden", admin);
+    ?.classList.add("hidden");
 
   document.getElementById("adminNavigation")
     ?.classList.toggle("hidden", !admin);
 
   document.getElementById("teacherNavigation")
-    ?.classList.toggle("hidden", admin);
+    ?.classList.remove("hidden");
 
   const userInfo = document.getElementById("userInfo");
 
   if (userInfo) {
     userInfo.textContent =
       `${user.fullName || user.full_name || "Utilisateur"} — ` +
-      `${admin ? "Administrateur" : "Enseignant"}`;
+      `${admin ? "Administrateur et enseignant" : "Enseignant"}`;
   }
 
   showPanel("dashboardPanel");
@@ -461,6 +463,7 @@ function showDashboardForRole(user) {
     openTeacherView("teacherOverview");
   }
 }
+
 
 function displayUser(user) {
   currentUser = user;
@@ -556,7 +559,10 @@ function getAssignmentLabel(assignment) {
 async function openTeacherView(viewId) {
   const view = teacherViews[viewId];
 
-  if (!view || currentUser?.role !== "teacher") return;
+  if (
+  !view ||
+  !["teacher", "admin"].includes(currentUser?.role)
+) return;
 
   clearMessage();
   setActiveNavigation(viewId);
@@ -652,6 +658,7 @@ async function renderTeacherMarksView(target) {
   }
 }
 
+
 async function loadTeacherCandidates(assignmentId) {
   const target = document.getElementById("teacherCandidateList");
 
@@ -671,42 +678,142 @@ async function loadTeacherCandidates(assignmentId) {
       "rows"
     ]);
 
-    /*
-     * Ne jamais afficher les noms des candidats dans l'espace enseignant.
-     * Seules les informations anonymes nécessaires à la saisie sont conservées.
-     */
-    const anonymousRows = rows.map(row => ({
-      tableNumber: row.tableNumber ??
-        row.table_number ??
-        "—",
-      score: row.score ?? "Non saisie",
-      entered: row.entered ?? row.hasMark ?? false,
-      locked: row.locked ?? false
-    }));
+    const deadline = data.deadline || {};
 
-    renderTable(
-      target,
-      anonymousRows,
-      "Aucun candidat dans cette attribution."
-    );
+    if (!rows.length) {
+      target.innerHTML =
+        '<p class="empty-state">Aucun candidat dans cette attribution.</p>';
+      return;
+    }
+
+    const candidatesHtml = rows.map(row => {
+      const candidateId = row.candidate_id;
+      const tableNumber = row.table_number ?? "—";
+      const entered = Number(row.mark_entered) === 1;
+      const locked = Number(row.mark_locked) === 1;
+
+      const score = row.score === null || row.score === undefined
+        ? ""
+        : row.score;
+
+      return `
+        <tr>
+          <td>${escapeHtml(tableNumber)}</td>
+          <td>
+            ${entered
+              ? escapeHtml(score)
+              : `
+                <form class="mark-entry-form"
+                      data-candidate-id="${escapeHtml(candidateId)}">
+                  <input
+                    type="number"
+                    name="score"
+                    min="0"
+                    max="20"
+                    step="0.01"
+                    required
+                    aria-label="Note du candidat ${escapeHtml(tableNumber)}"
+                    placeholder="0 à 20"
+                  >
+                  <button type="submit">Enregistrer</button>
+                </form>
+              `
+            }
+          </td>
+          <td>
+            ${entered
+              ? (locked ? "Enregistrée et verrouillée" : "Déjà saisie")
+              : "En attente"
+            }
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    target.innerHTML = `
+      <div class="data-section">
+        <h3>Liste anonyme des candidats</h3>
+        <p class="help">
+          Les noms et prénoms des candidats ne sont jamais affichés.
+        </p>
+        <p class="help">
+          Ouverture : ${escapeHtml(deadline.opens_at || "Non renseignée")}
+          <br>
+          Clôture effective :
+          ${escapeHtml(deadline.effective_closing_at || deadline.closes_at || "Non renseignée")}
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Numéro de table</th>
+                <th>Note / 20</th>
+                <th>État</th>
+              </tr>
+            </thead>
+            <tbody>${candidatesHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    target.onsubmit = async event => {
+      const form = event.target.closest(".mark-entry-form");
+
+      if (!form) return;
+
+      event.preventDefault();
+
+      const candidateId = Number(form.dataset.candidateId);
+      const scoreInput = form.querySelector('[name="score"]');
+      const score = scoreInput.value;
+
+      if (
+        !Number.isSafeInteger(candidateId) ||
+        candidateId <= 0 ||
+        score === "" ||
+        !Number.isFinite(Number(score)) ||
+        Number(score) < 0 ||
+        Number(score) > 20
+      ) {
+        showMessage("Vérifie le numéro du candidat et la note.", true);
+        return;
+      }
+
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+
+      try {
+        const result = await api("/api/teacher/marks", {
+          method: "POST",
+          body: {
+            assignmentId: Number(assignmentId),
+            candidateId,
+            score: Number(score)
+          }
+        });
+
+        showMessage(
+          result.message || "Note enregistrée et verrouillée."
+        );
+
+        await loadTeacherCandidates(assignmentId);
+
+      } catch (error) {
+        if (handleExpiredSession(error)) return;
+
+        showMessage(error.message, true);
+        button.disabled = false;
+      }
+    };
+
   } catch (error) {
     if (handleExpiredSession(error)) return;
 
     target.textContent = error.message;
   }
 }
-
-document.querySelectorAll("#adminNavigation [data-view]").forEach(button => {
-  button.addEventListener("click", () => {
-    openAdminView(button.dataset.view);
-  });
-});
-
-document.querySelectorAll("#teacherNavigation [data-view]").forEach(button => {
-  button.addEventListener("click", () => {
-    openTeacherView(button.dataset.view);
-  });
-});
+}}
 
 async function initialize() {
   showPanel("loading");

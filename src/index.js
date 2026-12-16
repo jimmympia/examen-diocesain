@@ -141,7 +141,7 @@ function validUsername(username) {
 }
 
 function getClientIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unknown";
+  return request.headers.get("CF-Connecting-IP") || null;
 }
 
 async function audit(

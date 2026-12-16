@@ -63,10 +63,10 @@ export async function handleTeacher(request, env, user) {
   const userId = Number(user.id ?? user.user_id);
 
   if (
-    user.role !== "teacher" ||
-    !Number.isSafeInteger(userId) ||
-    userId <= 0
-  ) {
+  !["teacher", "admin"].includes(user.role) ||
+  !Number.isSafeInteger(userId) ||
+  userId <= 0
+) {
     return json({
       error: "Accès réservé aux enseignants."
     }, 403);
@@ -141,7 +141,7 @@ export async function handleTeacher(request, env, user) {
       WHERE a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-        AND u.role = 'teacher'
+        AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
       ORDER BY e.id, c.id, sub.name
     `).bind(userId).all();
@@ -215,7 +215,7 @@ export async function handleTeacher(request, env, user) {
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-        AND u.role = 'teacher'
+        AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
     `).bind(Number(assignmentId), userId).first();
 
@@ -406,7 +406,7 @@ export async function handleTeacher(request, env, user) {
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-        AND u.role = 'teacher'
+        AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
         AND d.opens_at <= ?
         AND (

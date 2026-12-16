@@ -219,110 +219,104 @@ export async function handleSessions(request, env, user) {
     }
 
   
-    try {
-      const result = await env.DB.batch([
-        // 1. Basculer directement vers la session demandée.
-        // Une seule instruction SQL modifie les états.
-        env.DB.prepare(`
-          UPDATE academic_sessions
-          SET is_active = CASE
-            WHEN id = ? THEN 1
-            ELSE 0
-          END
-          WHERE (is_active = 1 OR id = ?)
-            AND EXISTS (
-              SELECT 1
-              FROM academic_sessions
-              WHERE id = ?
-            )
-        `).bind(
-          numericSessionId,
-          numericSessionId,
-          numericSessionId
-        ),
+try {
+  const result = await env.DB.batch([
+    // 1. Désactiver l'ancienne session active.
+    env.DB.prepare(`
+      UPDATE academic_sessions
+      SET is_active = 0
+      WHERE is_active = 1
+        AND id != ?
+    `).bind(numericSessionId),
 
-        // 2. Enregistrer l'activation dans le journal.
-        env.DB.prepare(`
-          INSERT INTO audit_logs (
-            user_id,
-            action,
-            entity_type,
-            entity_id,
-            details,
-            ip_address
-          )
-          SELECT
-            ?,
-            'ACADEMIC_SESSION_ACTIVATED',
-            'academic_session',
-            id,
-            ?,
-            ?
-          FROM academic_sessions
-          WHERE id = ?
-            AND is_active = 1
-        `).bind(
-          userId,
-          JSON.stringify({
-            activated: session.name
-          }),
-          getIp(request),
-          numericSessionId
-        )
-      ]);
+    // 2. Activer la session demandée.
+    env.DB.prepare(`
+      UPDATE academic_sessions
+      SET is_active = 1
+      WHERE id = ?
+        AND is_active = 0
+    `).bind(numericSessionId),
 
-      if (
-        !result ||
-        result.length !== 2 ||
-        Number(result[0]?.meta?.changes || 0) < 1 ||
-        Number(result[1]?.meta?.changes || 0) !== 1
-      ) {
-        return json({
-          error: "L'activation et son journal n'ont pas pu être confirmés."
-        }, 409);
-      }
+    // 3. Enregistrer l'audit.
+    env.DB.prepare(`
+      INSERT INTO audit_logs (
+        user_id,
+        action,
+        entity_type,
+        entity_id,
+        details,
+        ip_address
+      )
+      SELECT
+        ?,
+        'ACADEMIC_SESSION_ACTIVATED',
+        'academic_session',
+        id,
+        ?,
+        ?
+      FROM academic_sessions
+      WHERE id = ?
+        AND is_active = 1
+    `).bind(
+      userId,
+      JSON.stringify({
+        activated: session.name
+      }),
+      function getIp(request) {
+  return request.headers.get("CF-Connecting-IP") || null;
+}
+      numericSessionId
+    )
+  ]);
 
-      // 3. Vérifier l'état réellement enregistré.
-      const activatedSession = await env.DB.prepare(`
-        SELECT id, is_active
-        FROM academic_sessions
-        WHERE id = ?
-      `).bind(numericSessionId).first();
+  if (
+    !result ||
+    result.length !== 3 ||
+    Number(result[1]?.meta?.changes || 0) !== 1 ||
+    Number(result[2]?.meta?.changes || 0) !== 1
+  ) {
+    return json({
+      error: "L'activation et son journal n'ont pas pu être confirmés."
+    }, 409);
+  }
 
-      if (
-        !activatedSession ||
-        Number(activatedSession.is_active) !== 1
-      ) {
-        return json({
-          error: "La session n'a pas pu être activée. Actualisez la liste."
-        }, 409);
-      }
+  const activatedSession = await env.DB.prepare(`
+    SELECT id, is_active
+    FROM academic_sessions
+    WHERE id = ?
+  `).bind(numericSessionId).first();
 
-    } catch (error) {
-      const message = String(error?.message || "").toLowerCase();
+  if (
+    !activatedSession ||
+    Number(activatedSession.is_active) !== 1
+  ) {
+    return json({
+      error: "La session n'a pas pu être activée. Actualisez la liste."
+    }, 409);
+  }
 
-      if (
-        message.includes("unique") ||
-        message.includes("constraint")
-      ) {
-        return json({
-          error: "Une activation concurrente ou une contrainte de base de données a empêché cette opération."
-        }, 409);
-      }
+} catch (error) {
+  const message = String(error?.message || "").toLowerCase();
 
-      return json({
-        error: "Impossible d'activer cette session."
-      }, 500);
-    }
+  if (
+    message.includes("unique") ||
+    message.includes("constraint")
+  ) {
+    return json({
+      error: "Une activation concurrente ou une contrainte de base de données a empêché cette opération."
+    }, 409);
+  }
 
+  return json({
+    error: "Impossible d'activer cette session."
+  }, 500);
+}
 
     return json({
       success: true,
       message: `La session ${session.name} est maintenant active.`
     });
   }
-
-
 
   return null;
 }

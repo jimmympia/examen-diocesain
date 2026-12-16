@@ -439,7 +439,7 @@ function showDashboardForRole(user) {
 
   // L'espace enseignant est accessible aux deux rôles.
   document.getElementById("teacherDashboard")
-    ?.classList.add("hidden");
+  ?.classList.remove("hidden");
 
   document.getElementById("adminNavigation")
     ?.classList.toggle("hidden", !admin);
@@ -813,7 +813,7 @@ async function loadTeacherCandidates(assignmentId) {
     target.textContent = error.message;
   }
 }
-}}
+}
 
 async function initialize() {
   showPanel("loading");

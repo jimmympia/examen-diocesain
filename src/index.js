@@ -131,7 +131,7 @@ async function readBody(request) {
 
 function validPassword(password) {
   return typeof password === "string" &&
-    password.length >= 12 &&
+    password.length >= 6 &&
     password.length <= 200;
 }
 

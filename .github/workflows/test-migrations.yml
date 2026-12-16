@@ -19,6 +19,19 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
+              - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Vérifier la syntaxe JavaScript
+        run: |
+          set -e
+
+          for file in src/*.js public/*.js; do
+            echo "Vérification : $file"
+            node --input-type=module --check < "$file"
+          done
 
       - name: Installer Python
         uses: actions/setup-python@v5

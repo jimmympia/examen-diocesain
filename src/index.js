@@ -837,11 +837,11 @@ async function handleApi(request, env) {
       }, 401);
     }
 
-    if (teacherUser.role !== "teacher") {
-      return json({
-        error: "Accès réservé aux enseignants."
-      }, 403);
-    }
+    if (!["teacher", "admin"].includes(teacherUser.role)) {
+  return json({
+    error: "Accès réservé aux enseignants et aux administrateurs."
+  }, 403);
+}
 
     if (teacherUser.must_change_password) {
       return json({

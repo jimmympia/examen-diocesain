@@ -13,73 +13,71 @@ on:
       - ".github/workflows/test-migrations.yml"
 
 jobs:
-  test:
+  test-migrations:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Installer Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: "3.12"
 
-      - name: Test all migrations
+      - name: Tester les migrations SQLite
         run: |
           python - <<'PY'
           import sqlite3
-          import pathlib
-          import sys
+          from pathlib import Path
 
-          migration_dir = pathlib.Path("migrations")
+          migration_dir = Path("migrations")
           files = sorted(migration_dir.glob("*.sql"))
 
-          prefixes = [f"{n:04d}_" for n in range(1, 15)]
-
-          if len(files) != 14:
-              sys.exit(
-                  f"ERREUR : 14 migrations attendues, "
+          expected = 15
+          if len(files) != expected:
+              raise SystemExit(
+                  f"ERREUR : {expected} migrations attendues, "
                   f"{len(files)} trouvées."
               )
 
-          for index, prefix in enumerate(prefixes):
-              if not files[index].name.startswith(prefix):
-                  sys.exit(
-                      f"ERREUR : migration attendue "
-                      f"avec le préfixe {prefix}, "
-                      f"mais trouvée : {files[index].name}"
+          for number, path in enumerate(files, start=1):
+              prefix = f"{number:04d}_"
+              if not path.name.startswith(prefix):
+                  raise SystemExit(
+                      f"ERREUR : migration manquante ou mal nommée : "
+                      f"{prefix}..."
                   )
 
           db = sqlite3.connect(":memory:")
           db.execute("PRAGMA foreign_keys = ON")
 
-          for file in files:
-              print(f"Application : {file.name}")
-
+          for path in files:
+              print(f"Application : {path.name}")
               try:
-                  db.executescript(file.read_text(encoding="utf-8"))
+                  db.executescript(path.read_text(encoding="utf-8"))
               except Exception as error:
-                  sys.exit(
-                      f"ERREUR dans {file.name} : {error}"
+                  raise SystemExit(
+                      f"ÉCHEC dans {path.name} : {error}"
                   )
-
-          integrity = db.execute(
-              "PRAGMA integrity_check"
-          ).fetchone()[0]
-
-          if integrity != "ok":
-              sys.exit(
-                  f"ERREUR d'intégrité SQLite : {integrity}"
-              )
 
           foreign_keys = db.execute(
               "PRAGMA foreign_key_check"
           ).fetchall()
 
           if foreign_keys:
-              sys.exit(
-                  f"ERREUR de clés étrangères : {foreign_keys}"
+              raise SystemExit(
+                  f"ERREUR : contraintes étrangères violées : "
+                  f"{foreign_keys}"
+              )
+
+          integrity = db.execute(
+              "PRAGMA integrity_check"
+          ).fetchone()[0]
+
+          if integrity != "ok":
+              raise SystemExit(
+                  f"ERREUR d'intégrité SQLite : {integrity}"
               )
 
           exams = db.execute(
@@ -91,21 +89,19 @@ jobs:
           ).fetchone()[0]
 
           if exams != 3:
-              sys.exit(
+              raise SystemExit(
                   f"ERREUR : 3 examens attendus, {exams} trouvés."
               )
 
           if classes != 10:
-              sys.exit(
-                  f"ERREUR : 10 classes attendues, "
-                  f"{classes} trouvées."
+              raise SystemExit(
+                  f"ERREUR : 10 classes attendues, {classes} trouvées."
               )
 
-          print("SUCCÈS : les 14 migrations ont été appliquées.")
-          print("SUCCÈS : intégrité SQLite vérifiée.")
-          print("SUCCÈS : clés étrangères vérifiées.")
-          print(f"Examens : {exams}")
-          print(f"Classes : {classes}")
-
-          db.close()
+          print("Toutes les migrations ont été appliquées.")
+          print("Vérification des clés étrangères : OK")
+          print("Intégrité SQLite : OK")
+          print("Examens : 3")
+          print("Classes : 10")
+          print("SUCCÈS")
           PY

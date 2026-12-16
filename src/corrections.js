@@ -242,6 +242,80 @@ export async function handleCorrections(request, env, user) {
     }
   }
 
+  
+  // =====================================================
+  // LISTE DES DEMANDES PERSONNELLES DE L'ENSEIGNANT
+  // =====================================================
+
+  if (
+    ["teacher", "admin"].includes(user.role) &&
+    method === "GET" &&
+    path === "/api/teacher/correction-requests"
+  ) {
+    const status = url.searchParams.get("status");
+
+    if (
+      status &&
+      !["pending", "approved", "rejected"].includes(status)
+    ) {
+      return json({ error: "Statut invalide." }, 400);
+    }
+
+    let query = `
+      SELECT
+        cr.id,
+        cr.mark_id,
+        cr.old_score,
+        cr.proposed_score,
+        cr.reason,
+        cr.rejection_reason,
+        cr.status,
+        cr.created_at,
+        cr.reviewed_at,
+        reviewer.full_name AS reviewer_name,
+        ac.name AS session_name,
+        e.name AS exam_name,
+        c.name AS class_name,
+        s.name AS subject_name,
+        ca.table_number
+      FROM mark_correction_requests cr
+      INNER JOIN marks m
+        ON m.id = cr.mark_id
+      INNER JOIN assignments a
+        ON a.id = m.assignment_id
+      INNER JOIN academic_sessions ac
+        ON ac.id = a.session_id
+      INNER JOIN exams e
+        ON e.id = a.exam_id
+      INNER JOIN school_classes c
+        ON c.id = a.class_id
+      INNER JOIN subjects s
+        ON s.id = a.subject_id
+      INNER JOIN candidates ca
+        ON ca.id = m.candidate_id
+      LEFT JOIN users reviewer
+        ON reviewer.id = cr.reviewed_by
+      WHERE cr.requested_by = ?
+    `;
+
+    const bindings = [userId];
+
+    if (status) {
+      query += " AND cr.status = ?";
+      bindings.push(status);
+    }
+
+    query += " ORDER BY cr.created_at DESC, cr.id DESC";
+
+    const result = await env.DB.prepare(query)
+      .bind(...bindings)
+      .all();
+
+    return json({
+      requests: result.results || []
+    });
+  }
+
   // =====================================================
   // LISTE DES DEMANDES POUR L'ADMINISTRATEUR
   // =====================================================

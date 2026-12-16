@@ -262,9 +262,7 @@ try {
       JSON.stringify({
         activated: session.name
       }),
-      function getIp(request) {
-  return request.headers.get("CF-Connecting-IP") || null;
-}
+      getIp(request),
       numericSessionId
     )
   ]);

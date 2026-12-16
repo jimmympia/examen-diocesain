@@ -813,7 +813,7 @@ async function loadTeacherCandidates(assignmentId) {
     target.textContent = error.message;
   }
 }
-}
+
 
 async function initialize() {
   showPanel("loading");

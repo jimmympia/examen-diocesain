@@ -37,21 +37,20 @@ async function readBody(request) {
 }
 
 function getClientIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unavailable";
+  return request.headers.get("CF-Connecting-IP") || null;
 }
 
 function randomTableNumber() {
-  const values = new Uint32Array(1);
-  crypto.getRandomValues(values);
-
-  // Rejet des valeurs hors de la plage multiple de 10 000.
   const limit = Math.floor(0x100000000 / 10000) * 10000;
 
-  if (values[0] >= limit) {
-    return randomTableNumber();
-  }
+  while (true) {
+    const values = new Uint32Array(1);
+    crypto.getRandomValues(values);
 
-  return String(values[0] % 10000).padStart(4, "0");
+    if (values[0] < limit) {
+      return String(values[0] % 10000).padStart(4, "0");
+    }
+  }
 }
 
 export async function handleCandidates(request, env, user) {

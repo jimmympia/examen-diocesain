@@ -422,11 +422,32 @@ function renderData(container, data, emptyMessage) {
 }
 
 function setActiveNavigation(viewId) {
+  const isAdminView = Boolean(adminViews[viewId]);
+
   document.querySelectorAll("[data-view]").forEach(button => {
     const active = button.dataset.view === viewId;
 
     button.classList.toggle("active", active);
-    button.setAttribute("aria-current", active ? "page" : "false");
+
+    if (active) {
+      button.setAttribute("aria-current", "page");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  });
+
+  document.querySelectorAll(".dashboard-view").forEach(view => {
+    view.classList.toggle(
+      "hidden",
+      !isAdminView || view.id !== viewId
+    );
+  });
+
+  document.querySelectorAll(".teacher-view").forEach(view => {
+    view.classList.toggle(
+      "hidden",
+      isAdminView || view.id !== viewId
+    );
   });
 }
 

@@ -118,15 +118,16 @@ export async function handleAdmin(request, env, user) {
   ) {
     const result = await db.prepare(`
       SELECT
-        id,
-        username,
-        full_name,
-        is_active,
-        must_change_password,
-        created_at
-      FROM users
-      WHERE role = 'teacher'
-      ORDER BY full_name COLLATE NOCASE
+  id,
+  username,
+  full_name,
+  role,
+  is_active,
+  must_change_password,
+  created_at
+FROM users
+WHERE role IN ('teacher', 'admin')
+ORDER BY full_name COLLATE NOCASE
     `).all();
 
     return jsonResponse({

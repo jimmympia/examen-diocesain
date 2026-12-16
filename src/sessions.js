@@ -10,7 +10,7 @@ function json(data, status = 200) {
 }
 
 function getIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unavailable";
+  return request.headers.get("CF-Connecting-IP") || null;
 }
 
 async function readBody(request) {

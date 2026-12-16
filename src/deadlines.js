@@ -1,3 +1,4 @@
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -79,13 +80,22 @@ export async function handleDeadlines(request, env, user) {
   if (path === "/api/admin/deadlines" && request.method === "GET") {
     const result = await db.prepare(`
       SELECT
-        d.*,
+        d.id,
+        d.session_id,
+        d.exam_id,
+        d.class_id,
+        d.opens_at,
+        d.closes_at,
+        d.is_active,
+        d.updated_at,
         s.name AS session_name,
         e.name AS exam_name,
         c.name AS class_name
       FROM deadlines d
-      JOIN academic_sessions s ON s.id = d.session_id
-      JOIN exams e ON e.id = d.exam_id
+      JOIN academic_sessions s
+        ON s.id = d.session_id
+      JOIN exams e
+        ON e.id = d.exam_id
       JOIN school_classes c
         ON c.id = d.class_id
        AND c.exam_id = d.exam_id
@@ -146,10 +156,12 @@ export async function handleDeadlines(request, env, user) {
     const opensAt = openDate.toISOString();
     const closesAt = closeDate.toISOString();
 
+    // Vérifier que la session est active.
     const session = await db.prepare(`
       SELECT id
       FROM academic_sessions
-      WHERE id = ? AND is_active = 1
+      WHERE id = ?
+        AND is_active = 1
     `).bind(sessionId).first();
 
     if (!session) {
@@ -158,10 +170,12 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
+    // Vérifier que la classe appartient à l'examen.
     const schoolClass = await db.prepare(`
       SELECT id
       FROM school_classes
-      WHERE id = ? AND exam_id = ?
+      WHERE id = ?
+        AND exam_id = ?
     `).bind(classId, examId).first();
 
     if (!schoolClass) {
@@ -170,6 +184,7 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
+    // Vérifier qu'une attribution existe pour cette classe.
     const assignment = await db.prepare(`
       SELECT id
       FROM assignments
@@ -185,151 +200,64 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    const existing = await db.prepare(`
-      SELECT id, opens_at, closes_at
-      FROM deadlines
-      WHERE session_id = ?
-        AND exam_id = ?
-        AND class_id = ?
-    `).bind(sessionId, examId, classId).first();
+    // La migration 0015 génère automatiquement :
+    // - l'historique du délai ;
+    // - la trace d'audit ;
+    // uniquement lorsqu'une création ou modification effective intervient.
 
-    const action = existing
-      ? "DEADLINE_UPDATED"
-      : "DEADLINE_CREATED";
+    const deadlineStatement = db.prepare(`
+      INSERT INTO deadlines (
+        session_id,
+        exam_id,
+        class_id,
+        opens_at,
+        closes_at,
+        is_active,
+        updated_at,
+        change_reason,
+        changed_by,
+        change_ip_address
+      )
+      VALUES (
+        ?, ?, ?, ?, ?, 1,
+        CURRENT_TIMESTAMP,
+        ?, ?, ?
+      )
+      ON CONFLICT(session_id, exam_id, class_id)
+      DO UPDATE SET
+        opens_at = excluded.opens_at,
+        closes_at = excluded.closes_at,
+        is_active = 1,
+        updated_at = CURRENT_TIMESTAMP,
+        change_reason = excluded.change_reason,
+        changed_by = excluded.changed_by,
+        change_ip_address = excluded.change_ip_address
+    `).bind(
+      sessionId,
+      examId,
+      classId,
+      opensAt,
+      closesAt,
+      reason,
+      userId,
+      ipAddress
+    );
 
-    const details = {
-      oldOpensAt: existing?.opens_at || null,
-      oldClosesAt: existing?.closes_at || null,
-      newOpensAt: opensAt,
-      newClosesAt: closesAt,
-      reason
-    };
+    const result = await deadlineStatement.run();
 
-    try {
-      const results = await db.batch([
-        // Création ou mise à jour du délai.
-        db.prepare(`
-          INSERT INTO deadlines (
-            session_id,
-            exam_id,
-            class_id,
-            opens_at,
-            closes_at,
-            is_active,
-            updated_at
-          )
-          VALUES (?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)
-          ON CONFLICT(session_id, exam_id, class_id)
-          DO UPDATE SET
-            opens_at = excluded.opens_at,
-            closes_at = excluded.closes_at,
-            is_active = 1,
-            updated_at = CURRENT_TIMESTAMP
-        `).bind(
-          sessionId,
-          examId,
-          classId,
-          opensAt,
-          closesAt
-        ),
-
-        // Enregistrement de l'historique.
-        db.prepare(`
-          INSERT INTO deadline_history (
-            deadline_id,
-            session_id,
-            exam_id,
-            class_id,
-            old_opens_at,
-            old_closes_at,
-            new_opens_at,
-            new_closes_at,
-            reason,
-            changed_by
-          )
-          SELECT
-            id,
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            ?
-          FROM deadlines
-          WHERE session_id = ?
-            AND exam_id = ?
-            AND class_id = ?
-        `).bind(
-          sessionId,
-          examId,
-          classId,
-          existing?.opens_at || null,
-          existing?.closes_at || null,
-          opensAt,
-          closesAt,
-          reason,
-          userId,
-          sessionId,
-          examId,
-          classId
-        ),
-
-        // Journal d'audit avec l'identifiant réel du délai.
-        db.prepare(`
-          INSERT INTO audit_logs (
-            user_id,
-            action,
-            entity_type,
-            entity_id,
-            details,
-            ip_address
-          )
-          SELECT
-            ?,
-            ?,
-            'deadline',
-            id,
-            ?,
-            ?
-          FROM deadlines
-          WHERE session_id = ?
-            AND exam_id = ?
-            AND class_id = ?
-        `).bind(
-          userId,
-          action,
-          JSON.stringify(details),
-          ipAddress,
-          sessionId,
-          examId,
-          classId
-        )
-      ]);
-
-      if (
-        results.length !== 3 ||
-        results[0].meta.changes !== 1 ||
-        results[1].meta.changes !== 1 ||
-        results[2].meta.changes !== 1
-      ) {
-        return json({
-          error: "La création du délai et de son historique n'a pas pu être confirmée."
-        }, 500);
-      }
-
+    if (
+      !result.success ||
+      result.meta.changes !== 1
+    ) {
       return json({
-        success: true,
-        message: existing
-          ? "Délai modifié et historique enregistré."
-          : "Délai créé et historique enregistré."
-      });
-
-    } catch (error) {
-      throw error;
+        error: "La création ou la modification du délai n'a pas pu être confirmée."
+      }, 500);
     }
+
+    return json({
+      success: true,
+      message: "Délai enregistré. L'historique et l'audit sont générés automatiquement en cas de modification effective."
+    });
   }
 
   // =====================================================
@@ -430,8 +358,8 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    // Le contrôle de la date actuelle est également effectué
-    // dans la requête SQL, au moment de l'insertion.
+    // La requête SQL revérifie les conditions au moment
+    // de l'insertion pour éviter une prolongation devenue invalide.
     const extensionStatement = db.prepare(`
       INSERT INTO deadline_extensions (
         assignment_id,
@@ -474,8 +402,9 @@ export async function handleDeadlines(request, env, user) {
       newClosingAt
     );
 
-    // La migration 0014 crée automatiquement l'audit
-    // après l'insertion effective de la prolongation.
+    // La migration 0014 génère automatiquement
+    // une trace d'audit liée à l'identifiant exact
+    // de la prolongation créée.
     const result = await extensionStatement.run();
 
     if (

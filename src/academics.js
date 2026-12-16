@@ -345,9 +345,9 @@ export async function handleAcademics(request, env, user) {
       db.prepare(`
         SELECT id
         FROM users
-        WHERE id = ?
-          AND role = 'teacher'
-          AND is_active = 1
+      WHERE id = ?
+  AND role IN ('teacher', 'admin')
+  AND is_active = 1
       `).bind(teacherId).first()
     ]);
 

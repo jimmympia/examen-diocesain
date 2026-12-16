@@ -1,4 +1,3 @@
-
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -37,7 +36,7 @@ async function readBody(request) {
 }
 
 function getClientIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unavailable";
+  return request.headers.get("CF-Connecting-IP") || null;
 }
 
 function parseDate(value) {
@@ -431,13 +430,6 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    const extensionDetails = {
-      assignmentId,
-      newClosingAt,
-      previousClosingAt: currentClosingAt.toISOString(),
-      reason
-    };
-
     // Le contrôle de la date actuelle est également effectué
     // dans la requête SQL, au moment de l'insertion.
     const extensionStatement = db.prepare(`
@@ -482,48 +474,13 @@ export async function handleDeadlines(request, env, user) {
       newClosingAt
     );
 
-    const extensionAuditStatement = db.prepare(`
-      INSERT INTO audit_logs (
-        user_id,
-        action,
-        entity_type,
-        entity_id,
-        details,
-        ip_address
-      )
-      SELECT
-        ?,
-        'DEADLINE_EXTENSION_GRANTED',
-        'assignment',
-        ?,
-        ?,
-        ?
-      WHERE EXISTS (
-        SELECT 1
-        FROM deadline_extensions
-        WHERE assignment_id = ?
-          AND new_closing_at = ?
-          AND granted_by = ?
-      )
-    `).bind(
-      userId,
-      assignmentId,
-      JSON.stringify(extensionDetails),
-      ipAddress,
-      assignmentId,
-      newClosingAt,
-      userId
-    );
-
-    const results = await db.batch([
-      extensionStatement,
-      extensionAuditStatement
-    ]);
+    // La migration 0014 crée automatiquement l'audit
+    // après l'insertion effective de la prolongation.
+    const result = await extensionStatement.run();
 
     if (
-      results.length !== 2 ||
-      results[0].meta.changes !== 1 ||
-      results[1].meta.changes !== 1
+      !result.success ||
+      result.meta.changes !== 1
     ) {
       return json({
         error: "La prolongation n'a pas pu être enregistrée. Vérifiez que le délai est toujours actif et que la nouvelle date est postérieure à la fermeture actuelle."

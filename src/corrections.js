@@ -82,10 +82,10 @@ export async function handleCorrections(request, env, user) {
   // =====================================================
 
   if (
-    user.role === "teacher" &&
-    method === "POST" &&
-    path === "/api/teacher/correction-requests"
-  ) {
+  ["teacher", "admin"].includes(user.role) &&
+  method === "POST" &&
+  path === "/api/teacher/correction-requests"
+) {
     const body = await readBody(request);
 
     if (!body) {
@@ -197,7 +197,7 @@ export async function handleCorrections(request, env, user) {
           AND a.teacher_id = ?
           AND s.is_active = 1
           AND sub.is_active = 1
-          AND u.role = 'teacher'
+          AND u.role IN ('teacher', 'admin')
           AND u.is_active = 1
         RETURNING id
       `).bind(

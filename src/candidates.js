@@ -9,6 +9,8 @@ function json(data, status = 200) {
   });
 }
 
+const MAX_JSON_BODY_SIZE = 16 * 1024;
+
 function validId(value) {
   if (
     (typeof value !== "number" && typeof value !== "string") ||
@@ -24,7 +26,52 @@ function validId(value) {
 
 async function readBody(request) {
   try {
-    const body = await request.json();
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+
+    if (contentLength > MAX_JSON_BODY_SIZE) {
+      return null;
+    }
+
+    if (!request.body) {
+      return null;
+    }
+
+    const reader = request.body.getReader();
+    const chunks = [];
+    let totalSize = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          break;
+        }
+
+        totalSize += value.byteLength;
+
+        if (totalSize > MAX_JSON_BODY_SIZE) {
+          await reader.cancel();
+          return null;
+        }
+
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const combined = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const body = JSON.parse(
+      new TextDecoder().decode(combined)
+    );
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return null;
@@ -40,14 +87,21 @@ function getClientIp(request) {
   return request.headers.get("CF-Connecting-IP") || null;
 }
 
+function normalizeName(value) {
+  return value
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 function randomTableNumber(availableNumbers) {
   if (!Array.isArray(availableNumbers) || availableNumbers.length === 0) {
     return null;
   }
 
   const values = new Uint32Array(1);
-  const limit = Math.floor(0x100000000 / availableNumbers.length) *
-    availableNumbers.length;
+  const limit = Math.floor(
+    0x100000000 / availableNumbers.length
+  ) * availableNumbers.length;
 
   let value;
 
@@ -83,7 +137,10 @@ export async function handleCandidates(request, env, user) {
   // 1. CONSULTER LES CANDIDATS
   // =====================================================
 
-  if (path === "/api/admin/candidates" && request.method === "GET") {
+  if (
+    path === "/api/admin/candidates" &&
+    request.method === "GET"
+  ) {
     const sessionId = url.searchParams.get("sessionId");
 
     let query = `
@@ -124,7 +181,9 @@ export async function handleCandidates(request, env, user) {
         c.first_name COLLATE NOCASE
     `;
 
-    const result = await db.prepare(query).bind(...params).all();
+    const result = await db.prepare(query)
+      .bind(...params)
+      .all();
 
     return json({
       candidates: result.results || []
@@ -135,12 +194,15 @@ export async function handleCandidates(request, env, user) {
   // 2. CRÉER UN CANDIDAT
   // =====================================================
 
-  if (path === "/api/admin/candidates" && request.method === "POST") {
+  if (
+    path === "/api/admin/candidates" &&
+    request.method === "POST"
+  ) {
     const body = await readBody(request);
 
     if (!body) {
       return json({
-        error: "Données JSON invalides."
+        error: "Données JSON invalides ou trop volumineuses."
       }, 400);
     }
 
@@ -154,11 +216,11 @@ export async function handleCandidates(request, env, user) {
     const classId = Number(body.classId);
 
     const lastName = typeof body.lastName === "string"
-      ? body.lastName.trim()
+      ? normalizeName(body.lastName)
       : "";
 
     const firstName = typeof body.firstName === "string"
-      ? body.firstName.trim()
+      ? normalizeName(body.firstName)
       : "";
 
     const sex = typeof body.sex === "string"
@@ -177,11 +239,15 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
-    // Vérifier la session active.
+    // =================================================
+    // 3. VÉRIFIER LA SESSION ACTIVE
+    // =================================================
+
     const session = await db.prepare(`
       SELECT id
       FROM academic_sessions
-      WHERE id = ? AND is_active = 1
+      WHERE id = ?
+        AND is_active = 1
     `).bind(sessionId).first();
 
     if (!session) {
@@ -190,9 +256,14 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
-    // Vérifier la classe.
+    // =================================================
+    // 4. VÉRIFIER LA CLASSE
+    // =================================================
+
     const schoolClass = await db.prepare(`
-      SELECT c.id, c.exam_id
+      SELECT
+        c.id,
+        c.exam_id
       FROM school_classes c
       JOIN exams e ON e.id = c.exam_id
       WHERE c.id = ?
@@ -204,9 +275,15 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
-    // Vérifier les homonymes possibles.
+    // =================================================
+    // 5. DÉTECTER LES HOMONYMES
+    // =================================================
+
     const duplicate = await db.prepare(`
-      SELECT id, class_id, table_number
+      SELECT
+        id,
+        class_id,
+        table_number
       FROM candidates
       WHERE session_id = ?
         AND last_name = ? COLLATE NOCASE
@@ -230,7 +307,7 @@ export async function handleCandidates(request, env, user) {
     }
 
     // =================================================
-    // 3. RECHERCHER LES NUMÉROS DISPONIBLES
+    // 6. RECHERCHER LES NUMÉROS DISPONIBLES
     // =================================================
 
     const usedResult = await db.prepare(`
@@ -260,12 +337,8 @@ export async function handleCandidates(request, env, user) {
     }
 
     // =================================================
-    // 4. CRÉER LE CANDIDAT ET SON AUDIT
+    // 7. CRÉER LE CANDIDAT ET SON AUDIT
     // =================================================
-
-    // Les conflits d'unicité sont possibles si deux
-    // inscriptions simultanées choisissent le même numéro.
-    // On actualise alors les numéros utilisés et on réessaie.
 
     for (let attempt = 0; attempt < 10; attempt++) {
       const tableNumber = randomTableNumber(availableNumbers);
@@ -323,6 +396,7 @@ export async function handleCandidates(request, env, user) {
             FROM candidates
             WHERE session_id = ?
               AND table_number = ?
+              AND changes() = 1
           `).bind(
             userId,
             JSON.stringify(details),
@@ -360,14 +434,16 @@ export async function handleCandidates(request, env, user) {
         }, 201);
 
       } catch (error) {
-        const message = String(error?.message || error).toLowerCase();
+        const message = String(
+          error?.message || error
+        ).toLowerCase();
 
-        if (
+        const tableNumberConflict =
           message.includes("unique") &&
-          message.includes("candidates.session_id, candidates.table_number")
-        ) {
-          // Un autre enregistrement a pris ce numéro.
-          // Retirer le numéro devenu indisponible.
+          message.includes("candidates.session_id") &&
+          message.includes("candidates.table_number");
+
+        if (tableNumberConflict) {
           const index = availableNumbers.indexOf(tableNumber);
 
           if (index !== -1) {

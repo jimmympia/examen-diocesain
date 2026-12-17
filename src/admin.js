@@ -1,5 +1,6 @@
 
 const PASSWORD_ITERATIONS = 120000;
+const MAX_JSON_BODY_SIZE = 16 * 1024;
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -74,7 +75,51 @@ function getClientIp(request) {
 
 async function readBody(request) {
   try {
-    const body = await request.json();
+    const contentLength = request.headers.get("Content-Length");
+
+    if (contentLength !== null) {
+      if (
+        !/^\d+$/.test(contentLength) ||
+        Number(contentLength) > MAX_JSON_BODY_SIZE
+      ) {
+        return null;
+      }
+    }
+
+    if (!request.body) return null;
+
+    const reader = request.body.getReader();
+    const chunks = [];
+    let totalSize = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_JSON_BODY_SIZE) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
+    }
+
+    const bytes = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const text = new TextDecoder("utf-8", {
+      fatal: true
+    }).decode(bytes);
+
+    const body = JSON.parse(text);
 
     if (
       !body ||
@@ -85,6 +130,7 @@ async function readBody(request) {
     }
 
     return body;
+
   } catch {
     return null;
   }
@@ -118,16 +164,16 @@ export async function handleAdmin(request, env, user) {
   ) {
     const result = await db.prepare(`
       SELECT
-  id,
-  username,
-  full_name,
-  role,
-  is_active,
-  must_change_password,
-  created_at
-FROM users
-WHERE role IN ('teacher', 'admin')
-ORDER BY full_name COLLATE NOCASE
+        id,
+        username,
+        full_name,
+        role,
+        is_active,
+        must_change_password,
+        created_at
+      FROM users
+      WHERE role IN ('teacher', 'admin')
+      ORDER BY full_name COLLATE NOCASE
     `).all();
 
     return jsonResponse({
@@ -161,6 +207,7 @@ ORDER BY full_name COLLATE NOCASE
 
     const initialPassword = "123456";
     const salt = toBase64(randomBytes(16));
+
     const passwordHash = await hashPassword(
       initialPassword,
       salt
@@ -216,7 +263,27 @@ ORDER BY full_name COLLATE NOCASE
         )
       ]);
 
-      const teacherId = results[0]?.meta?.last_row_id;
+      const teacherId = Number(
+        results[0]?.meta?.last_row_id
+      );
+
+      const inserted = Number(
+        results[0]?.meta?.changes || 0
+      );
+
+      const audited = Number(
+        results[1]?.meta?.changes || 0
+      );
+
+      if (
+        inserted !== 1 ||
+        audited !== 1 ||
+        !validId(teacherId)
+      ) {
+        throw new Error(
+          "Création ou journalisation non confirmée."
+        );
+      }
 
       return jsonResponse({
         success: true,
@@ -225,9 +292,14 @@ ORDER BY full_name COLLATE NOCASE
       }, 201);
 
     } catch (error) {
-      const message = String(error?.message || "");
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
 
-      if (message.includes("UNIQUE")) {
+      if (
+        message.includes("unique") ||
+        message.includes("constraint")
+      ) {
         return jsonResponse({
           error: "Cet identifiant existe déjà."
         }, 409);
@@ -280,7 +352,9 @@ ORDER BY full_name COLLATE NOCASE
       }, 404);
     }
 
-    const previousStatus = Number(teacher.is_active) === 1;
+    const previousStatus =
+      Number(teacher.is_active) === 1;
+
     const newStatus = body.active;
 
     if (previousStatus === newStatus) {
@@ -308,19 +382,9 @@ ORDER BY full_name COLLATE NOCASE
         newStatus ? 1 : 0,
         teacherId,
         previousStatus ? 1 : 0
-      )
-    ];
+      ),
 
-    if (!newStatus) {
-      statements.push(
-        db.prepare(`
-          DELETE FROM sessions
-          WHERE user_id = ?
-        `).bind(teacherId)
-      );
-    }
-
-    statements.push(
+      // changes() vérifie le résultat de l'UPDATE précédent.
       db.prepare(`
         INSERT INTO audit_logs (
           user_id,
@@ -330,7 +394,14 @@ ORDER BY full_name COLLATE NOCASE
           details,
           ip_address
         )
-        VALUES (?, ?, 'user', ?, ?, ?)
+        SELECT
+          ?,
+          ?,
+          'user',
+          ?,
+          ?,
+          ?
+        WHERE changes() = 1
       `).bind(
         adminId,
         action,
@@ -341,17 +412,35 @@ ORDER BY full_name COLLATE NOCASE
         }),
         getClientIp(request)
       )
-    );
+    ];
+
+    // La suppression des sessions intervient après l'audit.
+    if (!newStatus) {
+      statements.push(
+        db.prepare(`
+          DELETE FROM sessions
+          WHERE user_id = ?
+        `).bind(teacherId)
+      );
+    }
 
     try {
       const results = await db.batch(statements);
-      const updated = Number(results[0]?.meta?.changes || 0);
 
-      if (updated !== 1) {
+      const updated = Number(
+        results[0]?.meta?.changes || 0
+      );
+
+      const audited = Number(
+        results[1]?.meta?.changes || 0
+      );
+
+      if (updated !== 1 || audited !== 1) {
         return jsonResponse({
           error: "Le statut de l'enseignant a changé. Rechargez la liste avant de réessayer."
         }, 409);
       }
+
     } catch (error) {
       console.error("Teacher status error:", error);
 
@@ -404,6 +493,7 @@ ORDER BY full_name COLLATE NOCASE
 
     const resetPassword = "123456";
     const salt = toBase64(randomBytes(16));
+
     const passwordHash = await hashPassword(
       resetPassword,
       salt
@@ -425,11 +515,7 @@ ORDER BY full_name COLLATE NOCASE
           teacherId
         ),
 
-        db.prepare(`
-          DELETE FROM sessions
-          WHERE user_id = ?
-        `).bind(teacherId),
-
+        // L'audit est ajouté uniquement si l'UPDATE a réussi.
         db.prepare(`
           INSERT INTO audit_logs (
             user_id,
@@ -439,7 +525,14 @@ ORDER BY full_name COLLATE NOCASE
             details,
             ip_address
           )
-          VALUES (?, 'TEACHER_PASSWORD_RESET', 'user', ?, ?, ?)
+          SELECT
+            ?,
+            'TEACHER_PASSWORD_RESET',
+            'user',
+            ?,
+            ?,
+            ?
+          WHERE changes() = 1
         `).bind(
           adminId,
           teacherId,
@@ -448,12 +541,24 @@ ORDER BY full_name COLLATE NOCASE
             mustChangePassword: true
           }),
           getClientIp(request)
-        )
+        ),
+
+        // Invalidation des sessions après la modification.
+        db.prepare(`
+          DELETE FROM sessions
+          WHERE user_id = ?
+        `).bind(teacherId)
       ]);
 
-      const updated = Number(results[0]?.meta?.changes || 0);
+      const updated = Number(
+        results[0]?.meta?.changes || 0
+      );
 
-      if (updated !== 1) {
+      const audited = Number(
+        results[1]?.meta?.changes || 0
+      );
+
+      if (updated !== 1 || audited !== 1) {
         return jsonResponse({
           error: "La réinitialisation n'a pas pu être confirmée. Vérifiez le compte enseignant."
         }, 409);

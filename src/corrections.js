@@ -9,6 +9,8 @@ function json(data, status = 200) {
   });
 }
 
+const MAX_JSON_BODY_SIZE = 16 * 1024;
+
 function validId(value) {
   return (
     (typeof value === "number" || typeof value === "string") &&
@@ -45,10 +47,56 @@ function nowISO() {
   return new Date().toISOString();
 }
 
-// Accepte uniquement un objet JSON valide.
+// Lecture JSON avec une limite stricte de 16 Ko.
 async function readBody(request) {
+  const contentLength = Number(
+    request.headers.get("Content-Length") || 0
+  );
+
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_JSON_BODY_SIZE
+  ) {
+    return null;
+  }
+
+  if (!request.body) {
+    return null;
+  }
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalSize = 0;
+
   try {
-    const body = await request.json();
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_JSON_BODY_SIZE) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
+    }
+
+    const combined = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const text = new TextDecoder("utf-8", {
+      fatal: true
+    }).decode(combined);
+
+    const body = JSON.parse(text);
 
     if (
       !body ||
@@ -61,6 +109,12 @@ async function readBody(request) {
     return body;
   } catch {
     return null;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Le lecteur peut déjà avoir été libéré.
+    }
   }
 }
 
@@ -68,28 +122,32 @@ export async function handleCorrections(request, env, user) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
-  const userId = Number(user.id ?? user.user_id);
 
-  if (
-    !Number.isSafeInteger(userId) ||
-    userId <= 0
-  ) {
-    return json({ error: "Session utilisateur invalide." }, 401);
+  const rawUserId = user.id ?? user.user_id;
+
+  if (!validId(rawUserId)) {
+    return json({
+      error: "Session utilisateur invalide."
+    }, 401);
   }
 
+  const userId = Number(rawUserId);
+
   // =====================================================
-  // DEMANDE DE CORRECTION PAR UN ENSEIGNANT
+  // DEMANDE DE CORRECTION PAR UN ENSEIGNANT OU ADMIN
   // =====================================================
 
   if (
-  ["teacher", "admin"].includes(user.role) &&
-  method === "POST" &&
-  path === "/api/teacher/correction-requests"
-) {
+    ["teacher", "admin"].includes(user.role) &&
+    method === "POST" &&
+    path === "/api/teacher/correction-requests"
+  ) {
     const body = await readBody(request);
 
     if (!body) {
-      return json({ error: "Corps de requête invalide." }, 400);
+      return json({
+        error: "Corps de requête invalide ou trop volumineux."
+      }, 400);
     }
 
     if (
@@ -225,7 +283,9 @@ export async function handleCorrections(request, env, user) {
       }, 201);
 
     } catch (error) {
-      const message = String(error?.message || "").toLowerCase();
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
 
       if (
         message.includes("unique") ||
@@ -242,9 +302,8 @@ export async function handleCorrections(request, env, user) {
     }
   }
 
-  
   // =====================================================
-  // LISTE DES DEMANDES PERSONNELLES DE L'ENSEIGNANT
+  // LISTE DES DEMANDES PERSONNELLES
   // =====================================================
 
   if (
@@ -258,7 +317,9 @@ export async function handleCorrections(request, env, user) {
       status &&
       !["pending", "approved", "rejected"].includes(status)
     ) {
-      return json({ error: "Statut invalide." }, 400);
+      return json({
+        error: "Statut invalide."
+      }, 400);
     }
 
     let query = `
@@ -331,7 +392,9 @@ export async function handleCorrections(request, env, user) {
       status &&
       !["pending", "approved", "rejected"].includes(status)
     ) {
-      return json({ error: "Statut invalide." }, 400);
+      return json({
+        error: "Statut invalide."
+      }, 400);
     }
 
     let query = `
@@ -406,11 +469,18 @@ export async function handleCorrections(request, env, user) {
     method === "POST" &&
     reviewMatch
   ) {
-    const requestId = Number(reviewMatch[1]);
+    const requestIdRaw = reviewMatch[1];
+
+    if (!validId(requestIdRaw)) {
+      return json({
+        error: "Identifiant de demande invalide."
+      }, 400);
+    }
+
+    const requestId = Number(requestIdRaw);
     const body = await readBody(request);
 
     if (
-      !validId(requestId) ||
       !body ||
       !["approved", "rejected"].includes(body.decision)
     ) {
@@ -537,10 +607,18 @@ export async function handleCorrections(request, env, user) {
           )
         ]);
 
-        const markUpdated = Number(result[0]?.meta?.changes || 0);
-        const requestUpdated = Number(result[1]?.meta?.changes || 0);
+        const markUpdated = Number(
+          result[0]?.meta?.changes || 0
+        );
 
-        if (markUpdated !== 1 || requestUpdated !== 1) {
+        const requestUpdated = Number(
+          result[1]?.meta?.changes || 0
+        );
+
+        if (
+          markUpdated !== 1 ||
+          requestUpdated !== 1
+        ) {
           return json({
             error: "La correction n'a pas pu être confirmée. Vérifiez l'état de la demande avant toute nouvelle tentative."
           }, 409);
@@ -593,7 +671,9 @@ export async function handleCorrections(request, env, user) {
         oldScore
       ).run();
 
-      const requestUpdated = Number(result.meta?.changes || 0);
+      const requestUpdated = Number(
+        result.meta?.changes || 0
+      );
 
       if (requestUpdated !== 1) {
         return json({

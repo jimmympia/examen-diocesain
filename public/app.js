@@ -594,6 +594,11 @@ async function openAdminView(viewId) {
       return;
     }
 
+    if (viewId === "teachersView") {
+      renderAdminTeachers(target, data.teachers || []);
+      return;
+    }
+
     renderData(target, data);
   } catch (error) {
     if (handleExpiredSession(error)) return;
@@ -601,6 +606,261 @@ async function openAdminView(viewId) {
     target.textContent = error.message;
     showMessage(`Impossible de charger « ${view.title} ».`, true);
   }
+}
+
+/* =========================================================
+   GESTION ADMINISTRATEUR DES ENSEIGNANTS
+   ========================================================= */
+
+function renderAdminTeachers(target, teachers) {
+  if (!target) return;
+
+  target.innerHTML = `
+    <section class="data-section">
+      <h3>Créer un compte enseignant</h3>
+
+      <p class="help">
+        Le compte sera créé avec le mot de passe temporaire
+        <strong>123456</strong>. L'enseignant devra le changer
+        dès sa première connexion.
+      </p>
+
+      <form id="createTeacherForm">
+        <div class="field-group">
+          <label for="newTeacherName">Nom complet</label>
+          <input
+            type="text"
+            id="newTeacherName"
+            name="fullName"
+            minlength="2"
+            maxlength="100"
+            autocomplete="name"
+            required
+          >
+        </div>
+
+        <div class="field-group">
+          <label for="newTeacherUsername">Identifiant de connexion</label>
+          <input
+            type="text"
+            id="newTeacherUsername"
+            name="username"
+            minlength="3"
+            maxlength="40"
+            pattern="[a-zA-Z0-9._-]{3,40}"
+            autocomplete="off"
+            required
+          >
+          <p class="help">
+            3 à 40 caractères : lettres, chiffres, point,
+            tiret ou tiret bas.
+          </p>
+        </div>
+
+        <button type="submit">Créer l'enseignant</button>
+      </form>
+    </section>
+
+    <section class="data-section">
+      <h3>Comptes enseignants</h3>
+      <div id="teachersList"></div>
+    </section>
+  `;
+
+  const list = document.getElementById("teachersList");
+
+  if (!teachers.length) {
+    list.innerHTML =
+      '<p class="empty-state">Aucun compte enseignant enregistré.</p>';
+  } else {
+    const rows = teachers.map(teacher => {
+      const id = Number(teacher.id);
+      const role = String(teacher.role || "");
+      const isAdmin = role === "admin";
+      const isActive = Number(teacher.is_active) === 1;
+      const mustChange = Number(teacher.must_change_password) === 1;
+
+      return `
+        <tr>
+          <td>${escapeHtml(teacher.full_name || "—")}</td>
+          <td>${escapeHtml(teacher.username || "—")}</td>
+          <td>${escapeHtml(role === "admin" ? "Administrateur" : "Enseignant")}</td>
+          <td>${isActive ? "Actif" : "Désactivé"}</td>
+          <td>${mustChange ? "Oui" : "Non"}</td>
+          <td>
+            ${
+              isAdmin
+                ? '<span class="help">Compte administrateur protégé</span>'
+                : `
+                  <div class="action-buttons">
+                    <button
+                      type="button"
+                      data-teacher-action="status"
+                      data-teacher-id="${escapeHtml(id)}"
+                      data-active="${isActive ? "false" : "true"}"
+                    >
+                      ${isActive ? "Désactiver" : "Activer"}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-teacher-action="reset"
+                      data-teacher-id="${escapeHtml(id)}"
+                    >
+                      Réinitialiser le mot de passe
+                    </button>
+                  </div>
+                `
+            }
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    list.innerHTML = `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nom complet</th>
+              <th>Identifiant</th>
+              <th>Rôle</th>
+              <th>État du compte</th>
+              <th>Changement de mot de passe requis</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <p class="table-count">${teachers.length} compte(s)</p>
+    `;
+  }
+
+  const createForm = document.getElementById("createTeacherForm");
+
+  createForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    clearMessage();
+
+    const button = createForm.querySelector('[type="submit"]');
+    button.disabled = true;
+
+    const fullName = createForm.elements.fullName.value.trim();
+    const username = createForm.elements.username.value.trim();
+
+    if (
+      fullName.length < 2 ||
+      fullName.length > 100 ||
+      !/^[a-zA-Z0-9._-]{3,40}$/.test(username)
+    ) {
+      showMessage("Vérifie le nom complet et l'identifiant.", true);
+      button.disabled = false;
+      return;
+    }
+
+    try {
+      const result = await api("/api/admin/teachers", {
+        method: "POST",
+        body: {
+          fullName,
+          username
+        }
+      });
+
+      createForm.reset();
+
+      showMessage(
+        result.message ||
+        "Enseignant créé. Mot de passe initial : 123456."
+      );
+
+      await openAdminView("teachersView");
+    } catch (error) {
+      if (handleExpiredSession(error)) return;
+
+      showMessage(error.message, true);
+      button.disabled = false;
+    }
+  });
+
+  list.onclick = async event => {
+    const button = event.target.closest("[data-teacher-action]");
+    if (!button) return;
+
+    const teacherId = Number(button.dataset.teacherId);
+    const action = button.dataset.teacherAction;
+
+    if (!Number.isSafeInteger(teacherId) || teacherId <= 0) {
+      showMessage("Identifiant enseignant invalide.", true);
+      return;
+    }
+
+    if (action === "status") {
+      const active = button.dataset.active === "true";
+
+      const confirmed = window.confirm(
+        active
+          ? "Confirmer l'activation de ce compte enseignant ?"
+          : "Confirmer la désactivation de ce compte ? L'enseignant sera déconnecté."
+      );
+
+      if (!confirmed) return;
+
+      button.disabled = true;
+
+      try {
+        const result = await api(
+          `/api/admin/teachers/${teacherId}/status`,
+          {
+            method: "PATCH",
+            body: { active }
+          }
+        );
+
+        showMessage(result.message || "Statut du compte modifié.");
+        await openAdminView("teachersView");
+      } catch (error) {
+        if (handleExpiredSession(error)) return;
+
+        showMessage(error.message, true);
+        button.disabled = false;
+      }
+
+      return;
+    }
+
+    if (action === "reset") {
+      const confirmed = window.confirm(
+        "Réinitialiser le mot de passe de cet enseignant à 123456 ? Il devra le changer à sa prochaine connexion et ses sessions seront invalidées."
+      );
+
+      if (!confirmed) return;
+
+      button.disabled = true;
+
+      try {
+        const result = await api(
+          `/api/admin/teachers/${teacherId}/reset-password`,
+          {
+            method: "POST"
+          }
+        );
+
+        showMessage(
+          result.message ||
+          "Mot de passe réinitialisé à 123456."
+        );
+
+        await openAdminView("teachersView");
+      } catch (error) {
+        if (handleExpiredSession(error)) return;
+
+        showMessage(error.message, true);
+        button.disabled = false;
+      }
+    }
+  };
 }
 
 /* =========================================================
@@ -695,7 +955,7 @@ async function renderAdminResults(target) {
         return;
       }
 
-      const sessionId = sessionSelectValue();
+      const sessionId = document.getElementById("resultsSession").value;
       const examId = examSelect.value;
       const classId = classSelect.value;
 
@@ -725,10 +985,6 @@ async function renderAdminResults(target) {
       }
     }
   );
-
-  function sessionSelectValue() {
-    return document.getElementById("resultsSession").value;
-  }
 }
 
 /* =========================================================
@@ -819,7 +1075,8 @@ function renderAdminCorrectionRequests(target, requests) {
     const form = button.closest(".correction-review-form");
     const requestId = Number(form?.dataset.requestId);
     const decision = button.dataset.reviewDecision;
-    const reviewReason = form?.querySelector('[name="reviewReason"]')?.value.trim() || "";
+    const reviewReason =
+      form?.querySelector('[name="reviewReason"]')?.value.trim() || "";
 
     if (!Number.isSafeInteger(requestId) || requestId <= 0) {
       showMessage("Identifiant de demande invalide.", true);
@@ -827,7 +1084,10 @@ function renderAdminCorrectionRequests(target, requests) {
     }
 
     if (decision === "rejected" && reviewReason.length < 5) {
-      showMessage("Le motif du rejet doit contenir au moins 5 caractères.", true);
+      showMessage(
+        "Le motif du rejet doit contenir au moins 5 caractères.",
+        true
+      );
       return;
     }
 
@@ -1177,8 +1437,10 @@ async function loadTeacherCandidates(assignmentId) {
 
 async function submitTeacherCorrection(form) {
   const markId = Number(form.dataset.markId);
-  const proposedScore = form.querySelector('[name="proposedScore"]').value;
-  const reason = form.querySelector('[name="reason"]').value.trim();
+  const proposedScore =
+    form.querySelector('[name="proposedScore"]').value;
+  const reason =
+    form.querySelector('[name="reason"]').value.trim();
   const button = form.querySelector('button[type="submit"]');
 
   if (
@@ -1210,10 +1472,10 @@ async function submitTeacherCorrection(form) {
       }
     });
 
-  showMessage(result.message || "Demande de correction envoyée.");
+    showMessage(result.message || "Demande de correction envoyée.");
 
-form.reset();
-button.disabled = false;
+    form.reset();
+    button.disabled = false;
   } catch (error) {
     if (handleExpiredSession(error)) return;
 
@@ -1292,8 +1554,10 @@ async function initialize() {
       displayUser(user);
       return;
     } catch (error) {
-      if (error.status !== 401 &&
-          !error.message.includes("Non connecté")) {
+      if (
+        error.status !== 401 &&
+        !error.message.includes("Non connecté")
+      ) {
         throw error;
       }
     }

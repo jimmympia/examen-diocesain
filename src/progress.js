@@ -9,9 +9,30 @@ function json(data, status = 200) {
   });
 }
 
+function validId(value) {
+  return (
+    typeof value === "string" &&
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
+}
+
+function validDate(value) {
+  if (typeof value !== "string" || !value) {
+    return null;
+  }
+
+  const timestamp = new Date(value).getTime();
+
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
 export async function handleProgress(request, env, user) {
   if (user.role !== "admin") {
-    return json({ error: "Accès interdit." }, 403);
+    return json({
+      error: "Accès interdit."
+    }, 403);
   }
 
   if (request.method !== "GET") {
@@ -24,19 +45,29 @@ export async function handleProgress(request, env, user) {
     return null;
   }
 
+  // =====================================================
+  // VALIDATION DES FILTRES
+  // =====================================================
+
   const sessionParam = url.searchParams.get("sessionId");
   const examParam = url.searchParams.get("examId");
   const classParam = url.searchParams.get("classId");
 
-  for (const value of [sessionParam, examParam, classParam]) {
-    if (value !== null && (
-      !/^\d+$/.test(value) ||
-      !Number.isSafeInteger(Number(value)) ||
-      Number(value) <= 0
-    )) {
-      return json({ error: "Filtre invalide." }, 400);
+  for (const value of [
+    sessionParam,
+    examParam,
+    classParam
+  ]) {
+    if (value !== null && !validId(value)) {
+      return json({
+        error: "Filtre invalide."
+      }, 400);
     }
   }
+
+  // =====================================================
+  // RÉCUPÉRATION DES STATISTIQUES
+  // =====================================================
 
   let query = `
     SELECT
@@ -50,37 +81,54 @@ export async function handleProgress(request, env, user) {
       a.subject_id,
       s.name AS subject_name,
       a.coefficient,
+
       u.id AS teacher_id,
       u.full_name AS teacher_name,
+
       COUNT(DISTINCT ca.id) AS expected_marks,
       COUNT(DISTINCT m.id) AS entered_marks,
+
       d.opens_at,
       d.closes_at,
       d.is_active AS deadline_active,
+
       (
-        SELECT de.new_closing_at
+        SELECT MAX(de.new_closing_at)
         FROM deadline_extensions de
         WHERE de.assignment_id = a.id
-        ORDER BY de.created_at DESC, de.id DESC
-        LIMIT 1
       ) AS extension_closing_at
+
     FROM assignments a
-    JOIN academic_sessions ac ON ac.id = a.session_id
-    JOIN exams e ON e.id = a.exam_id
-    JOIN school_classes c ON c.id = a.class_id
-    JOIN subjects s ON s.id = a.subject_id
-    JOIN users u ON u.id = a.teacher_id
+
+    INNER JOIN academic_sessions ac
+      ON ac.id = a.session_id
+
+    INNER JOIN exams e
+      ON e.id = a.exam_id
+
+    INNER JOIN school_classes c
+      ON c.id = a.class_id
+
+    INNER JOIN subjects s
+      ON s.id = a.subject_id
+
+    INNER JOIN users u
+      ON u.id = a.teacher_id
+
     LEFT JOIN deadlines d
       ON d.session_id = a.session_id
       AND d.exam_id = a.exam_id
       AND d.class_id = a.class_id
+
     LEFT JOIN candidates ca
       ON ca.session_id = a.session_id
       AND ca.class_id = a.class_id
       AND ca.is_active = 1
+
     LEFT JOIN marks m
       ON m.assignment_id = a.id
       AND m.candidate_id = ca.id
+
     WHERE 1 = 1
   `;
 
@@ -118,6 +166,7 @@ export async function handleProgress(request, env, user) {
       d.opens_at,
       d.closes_at,
       d.is_active
+
     ORDER BY
       ac.name DESC,
       e.name,
@@ -130,26 +179,39 @@ export async function handleProgress(request, env, user) {
     .bind(...bindings)
     .all();
 
+  // =====================================================
+  // CALCUL DES PROGRESSIONS ET DES DÉLAIS
+  // =====================================================
+
   const now = Date.now();
 
   const assignments = (result.results || []).map(item => {
-    const expected = Number(item.expected_marks);
-    const entered = Number(item.entered_marks);
+    const expected = Number(item.expected_marks) || 0;
+    const entered = Number(item.entered_marks) || 0;
+
+    const missing = Math.max(0, expected - entered);
 
     const percentage = expected > 0
-      ? Math.round((entered / expected) * 10000) / 100
+      ? Math.round(
+          (Math.min(entered, expected) / expected) * 10000
+        ) / 100
       : 0;
 
-    const effectiveClosing =
-      item.extension_closing_at || item.closes_at;
+    // La date de clôture effective est la plus tardive
+    // entre le délai initial et les prolongations.
+    const closingCandidates = [
+      item.closes_at,
+      item.extension_closing_at
+    ].filter(value => typeof value === "string" && value);
 
-    const openingTime = item.opens_at
-      ? new Date(item.opens_at).getTime()
+    const effectiveClosing = closingCandidates.length > 0
+      ? closingCandidates.reduce((latest, current) => {
+          return current > latest ? current : latest;
+        })
       : null;
 
-    const closingTime = effectiveClosing
-      ? new Date(effectiveClosing).getTime()
-      : null;
+    const openingTime = validDate(item.opens_at);
+    const closingTime = validDate(effectiveClosing);
 
     let deadlineStatus = "non_configurée";
 
@@ -157,8 +219,8 @@ export async function handleProgress(request, env, user) {
       if (Number(item.deadline_active) !== 1) {
         deadlineStatus = "désactivée";
       } else if (
-        !Number.isFinite(openingTime) ||
-        !Number.isFinite(closingTime)
+        openingTime === null ||
+        closingTime === null
       ) {
         deadlineStatus = "dates_invalides";
       } else if (now < openingTime) {
@@ -172,20 +234,28 @@ export async function handleProgress(request, env, user) {
 
     return {
       ...item,
+
       expected_marks: expected,
       entered_marks: entered,
-      missing_marks: Math.max(0, expected - entered),
+      missing_marks: missing,
+
       progress_percentage: percentage,
+
       deadline_status: deadlineStatus,
       effective_closing_at: effectiveClosing
     };
   });
+
+  // =====================================================
+  // TOTAUX GÉNÉRAUX
+  // =====================================================
 
   const totals = assignments.reduce((acc, item) => {
     acc.assignments += 1;
     acc.expected_marks += item.expected_marks;
     acc.entered_marks += item.entered_marks;
     acc.missing_marks += item.missing_marks;
+
     return acc;
   }, {
     assignments: 0,
@@ -196,7 +266,12 @@ export async function handleProgress(request, env, user) {
 
   totals.progress_percentage = totals.expected_marks > 0
     ? Math.round(
-        (totals.entered_marks / totals.expected_marks) * 10000
+        (
+          Math.min(
+            totals.entered_marks,
+            totals.expected_marks
+          ) / totals.expected_marks
+        ) * 10000
       ) / 100
     : 0;
 

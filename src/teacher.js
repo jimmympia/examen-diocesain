@@ -9,6 +9,8 @@ function json(data, status = 200) {
   });
 }
 
+const MAX_JSON_BODY_SIZE = 16 * 1024;
+
 function validId(value) {
   return (
     (typeof value === "number" || typeof value === "string") &&
@@ -43,7 +45,50 @@ function nowISO() {
 
 async function readBody(request) {
   try {
-    const body = await request.json();
+    const contentLength = Number(
+      request.headers.get("Content-Length") || 0
+    );
+
+    if (contentLength > MAX_JSON_BODY_SIZE || !request.body) {
+      return null;
+    }
+
+    const reader = request.body.getReader();
+    const chunks = [];
+    let totalSize = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          break;
+        }
+
+        totalSize += value.byteLength;
+
+        if (totalSize > MAX_JSON_BODY_SIZE) {
+          await reader.cancel();
+          return null;
+        }
+
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const combined = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const body = JSON.parse(
+      new TextDecoder().decode(combined)
+    );
 
     if (
       !body ||
@@ -60,20 +105,23 @@ async function readBody(request) {
 }
 
 export async function handleTeacher(request, env, user) {
-  const userId = Number(user.id ?? user.user_id);
+  const rawUserId = user.id ?? user.user_id;
 
   if (
-  !["teacher", "admin"].includes(user.role) ||
-  !Number.isSafeInteger(userId) ||
-  userId <= 0
-) {
+    !["teacher", "admin"].includes(user.role) ||
+    !validId(rawUserId)
+  ) {
     return json({
       error: "Accès réservé aux enseignants."
     }, 403);
   }
 
-  // Vérification complémentaire du compte enseignant.
-  const activeTeacher = await env.DB.prepare(`
+  const userId = Number(rawUserId);
+  const db = env.DB;
+
+  // Vérifier que le compte est toujours actif.
+
+  const activeTeacher = await db.prepare(`
     SELECT id
     FROM users
     WHERE id = ?
@@ -92,7 +140,7 @@ export async function handleTeacher(request, env, user) {
   const pathname = url.pathname;
 
   // ==========================================================
-  // LISTE DES ATTRIBUTIONS DE L'ENSEIGNANT
+  // 1. LISTE DES ATTRIBUTIONS DE L'ENSEIGNANT
   // GET /api/teacher/assignments
   // ==========================================================
 
@@ -100,7 +148,7 @@ export async function handleTeacher(request, env, user) {
     method === "GET" &&
     pathname === "/api/teacher/assignments"
   ) {
-    const result = await env.DB.prepare(`
+    const result = await db.prepare(`
       SELECT
         a.id AS assignment_id,
         a.session_id,
@@ -130,6 +178,7 @@ export async function handleTeacher(request, env, user) {
         ON e.id = a.exam_id
       INNER JOIN school_classes c
         ON c.id = a.class_id
+       AND c.exam_id = a.exam_id
       INNER JOIN subjects sub
         ON sub.id = a.subject_id
       INNER JOIN users u
@@ -143,7 +192,10 @@ export async function handleTeacher(request, env, user) {
         AND sub.is_active = 1
         AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
-      ORDER BY e.id, c.id, sub.name
+      ORDER BY
+        e.id,
+        c.id,
+        sub.name
     `).bind(userId).all();
 
     const assignments = (result.results || []).map(item => {
@@ -161,11 +213,13 @@ export async function handleTeacher(request, env, user) {
       };
     });
 
-    return json({ assignments });
+    return json({
+      assignments
+    });
   }
 
   // ==========================================================
-  // CANDIDATS ANONYMES D'UNE ATTRIBUTION
+  // 2. CANDIDATS ANONYMES D'UNE ATTRIBUTION
   // GET /api/teacher/assignments/:id/candidates
   // ==========================================================
 
@@ -185,7 +239,7 @@ export async function handleTeacher(request, env, user) {
       }, 400);
     }
 
-    const assignment = await env.DB.prepare(`
+    const assignment = await db.prepare(`
       SELECT
         a.id AS assignment_id,
         a.session_id,
@@ -203,6 +257,9 @@ export async function handleTeacher(request, env, user) {
       FROM assignments a
       INNER JOIN academic_sessions s
         ON s.id = a.session_id
+      INNER JOIN school_classes c
+        ON c.id = a.class_id
+       AND c.exam_id = a.exam_id
       INNER JOIN subjects sub
         ON sub.id = a.subject_id
       INNER JOIN users u
@@ -217,7 +274,10 @@ export async function handleTeacher(request, env, user) {
         AND sub.is_active = 1
         AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
-    `).bind(Number(assignmentId), userId).first();
+    `).bind(
+      Number(assignmentId),
+      userId
+    ).first();
 
     if (!assignment) {
       return json({
@@ -233,15 +293,16 @@ export async function handleTeacher(request, env, user) {
         ? extension
         : initialClosing;
 
-    // Attention : aucun nom ni prénom n'est transmis à l'enseignant.
-    const candidates = await env.DB.prepare(`
-      
-        SELECT
-  c.id AS candidate_id,
-  c.table_number,
-  m.id AS mark_id,
-  m.score,
-  CASE  WHEN m.id IS NULL THEN 0
+    // Aucun nom ni prénom n'est transmis à l'enseignant.
+
+    const candidates = await db.prepare(`
+      SELECT
+        c.id AS candidate_id,
+        c.table_number,
+        m.id AS mark_id,
+        m.score,
+        CASE
+          WHEN m.id IS NULL THEN 0
           ELSE 1
         END AS mark_entered,
         COALESCE(m.is_locked, 0) AS mark_locked
@@ -271,7 +332,7 @@ export async function handleTeacher(request, env, user) {
   }
 
   // ==========================================================
-  // SAISIE D'UNE NOTE
+  // 3. SAISIE D'UNE NOTE
   // POST /api/teacher/marks
   // ==========================================================
 
@@ -283,7 +344,7 @@ export async function handleTeacher(request, env, user) {
 
     if (!body) {
       return json({
-        error: "Corps de requête invalide."
+        error: "Corps de requête invalide ou trop volumineux."
       }, 400);
     }
 
@@ -302,8 +363,9 @@ export async function handleTeacher(request, env, user) {
     const score = Number(String(body.score).trim());
     const timestamp = nowISO();
 
-    // Vérifier que l'attribution appartient à cet enseignant.
-    const assignment = await env.DB.prepare(`
+    // Vérifier que l'attribution appartient à l'utilisateur.
+
+    const assignment = await db.prepare(`
       SELECT
         a.id,
         a.session_id,
@@ -323,7 +385,10 @@ export async function handleTeacher(request, env, user) {
         AND sub.is_active = 1
         AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
-    `).bind(assignmentId, userId).first();
+    `).bind(
+      assignmentId,
+      userId
+    ).first();
 
     if (!assignment) {
       return json({
@@ -331,8 +396,10 @@ export async function handleTeacher(request, env, user) {
       }, 403);
     }
 
-    // Vérifier que le candidat appartient à la bonne session et classe.
-    const candidate = await env.DB.prepare(`
+    // Vérifier que le candidat appartient à la bonne session
+    // et à la bonne classe.
+
+    const candidate = await db.prepare(`
       SELECT id
       FROM candidates
       WHERE id = ?
@@ -351,14 +418,17 @@ export async function handleTeacher(request, env, user) {
       }, 404);
     }
 
-    // Une note déjà enregistrée ne peut pas être modifiée
-    // directement par l'enseignant.
-    const existingMark = await env.DB.prepare(`
+    // Une note existante ne peut pas être modifiée directement.
+
+    const existingMark = await db.prepare(`
       SELECT id
       FROM marks
       WHERE assignment_id = ?
         AND candidate_id = ?
-    `).bind(assignmentId, candidateId).first();
+    `).bind(
+      assignmentId,
+      candidateId
+    ).first();
 
     if (existingMark) {
       return json({
@@ -366,9 +436,11 @@ export async function handleTeacher(request, env, user) {
       }, 409);
     }
 
-    // L'insertion revérifie toutes les conditions au moment
-    // de l'écriture, y compris le délai et les prolongations.
-    const insertStatement = env.DB.prepare(`
+    // L'insertion vérifie à nouveau les autorisations,
+    // la session, le candidat, le délai et les prolongations.
+    // Ces contrôles sont exécutés au moment de l'écriture.
+
+    const insertStatement = db.prepare(`
       INSERT INTO marks (
         assignment_id,
         candidate_id,
@@ -445,7 +517,10 @@ export async function handleTeacher(request, env, user) {
 
     try {
       const result = await insertStatement.run();
-      const inserted = Number(result.meta?.changes || 0);
+
+      const inserted = Number(
+        result.meta?.changes || 0
+      );
 
       if (inserted !== 1) {
         return json({
@@ -454,19 +529,19 @@ export async function handleTeacher(request, env, user) {
       }
 
       // La migration 0009 journalise automatiquement
-      // cette insertion dans audit_logs.
+      // l'insertion dans audit_logs.
+
       return json({
         success: true,
         message: "Note enregistrée et verrouillée."
       }, 201);
 
     } catch (error) {
-      const message = String(error?.message || "").toLowerCase();
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
 
-      if (
-        message.includes("unique constraint") ||
-        message.includes("unique")
-      ) {
+      if (message.includes("unique")) {
         return json({
           error: "Une note existe déjà pour ce candidat."
         }, 409);

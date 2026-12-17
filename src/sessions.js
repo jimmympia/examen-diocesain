@@ -9,13 +9,61 @@ function json(data, status = 200) {
   });
 }
 
+const MAX_JSON_BODY_SIZE = 16 * 1024;
+
 function getIp(request) {
   return request.headers.get("CF-Connecting-IP") || null;
 }
 
 async function readBody(request) {
+  const contentLength = Number(
+    request.headers.get("Content-Length") || 0
+  );
+
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_JSON_BODY_SIZE
+  ) {
+    return null;
+  }
+
+  if (!request.body) {
+    return null;
+  }
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalSize = 0;
+
   try {
-    const body = await request.json();
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_JSON_BODY_SIZE) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
+    }
+
+    const combined = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const text = new TextDecoder("utf-8", {
+      fatal: true
+    }).decode(combined);
+
+    const body = JSON.parse(text);
 
     if (
       !body ||
@@ -26,34 +74,43 @@ async function readBody(request) {
     }
 
     return body;
+
   } catch {
     return null;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Le lecteur peut déjà être libéré.
+    }
   }
 }
 
 function validId(value) {
-  if (
-    (typeof value !== "number" && typeof value !== "string") ||
-    !/^\d+$/.test(String(value)) ||
-    !Number.isSafeInteger(Number(value)) ||
-    Number(value) <= 0
-  ) {
-    return false;
-  }
-
-  return true;
+  return (
+    (typeof value === "number" || typeof value === "string") &&
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
 }
 
 export async function handleSessions(request, env, user) {
   if (user.role !== "admin") {
-    return json({ error: "Accès interdit." }, 403);
+    return json({
+      error: "Accès interdit."
+    }, 403);
   }
 
-  const userId = Number(user.id ?? user.user_id);
+  const rawUserId = user.id ?? user.user_id;
 
-  if (!validId(userId)) {
-    return json({ error: "Utilisateur invalide." }, 401);
+  if (!validId(rawUserId)) {
+    return json({
+      error: "Utilisateur invalide."
+    }, 401);
   }
+
+  const userId = Number(rawUserId);
 
   const url = new URL(request.url);
   const path = url.pathname;
@@ -63,7 +120,10 @@ export async function handleSessions(request, env, user) {
   // 1. CONSULTER LES SESSIONS
   // =====================================================
 
-  if (method === "GET" && path === "/api/admin/sessions") {
+  if (
+    method === "GET" &&
+    path === "/api/admin/sessions"
+  ) {
     const result = await env.DB.prepare(`
       SELECT
         id,
@@ -82,13 +142,16 @@ export async function handleSessions(request, env, user) {
   // =====================================================
   // 2. CRÉER UNE SESSION
   // =====================================================
-   
-  if (method === "POST" && path === "/api/admin/sessions") {
+
+  if (
+    method === "POST" &&
+    path === "/api/admin/sessions"
+  ) {
     const body = await readBody(request);
 
     if (!body) {
       return json({
-        error: "Corps de requête invalide."
+        error: "Corps de requête invalide ou trop volumineux."
       }, 400);
     }
 
@@ -144,6 +207,8 @@ export async function handleSessions(request, env, user) {
       ]);
 
       if (
+        !result ||
+        result.length !== 2 ||
         Number(result[0]?.meta?.changes || 0) !== 1 ||
         Number(result[1]?.meta?.changes || 0) !== 1
       ) {
@@ -152,14 +217,29 @@ export async function handleSessions(request, env, user) {
         }, 500);
       }
 
+      const sessionId = Number(
+        result[0]?.meta?.last_row_id
+      );
+
+      if (
+        !Number.isSafeInteger(sessionId) ||
+        sessionId <= 0
+      ) {
+        return json({
+          error: "La session a été créée, mais son identifiant n'a pas pu être confirmé."
+        }, 500);
+      }
+
       return json({
         success: true,
         message: "Session académique créée.",
-        sessionId: result[0].meta.last_row_id
+        sessionId
       }, 201);
 
     } catch (error) {
-      const message = String(error?.message || "").toLowerCase();
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
 
       if (
         message.includes("unique") ||
@@ -176,7 +256,6 @@ export async function handleSessions(request, env, user) {
     }
   }
 
-
   // =====================================================
   // 3. ACTIVER UNE SESSION
   // =====================================================
@@ -185,16 +264,19 @@ export async function handleSessions(request, env, user) {
     /^\/api\/admin\/sessions\/(\d+)\/activate$/
   );
 
-  if (method === "POST" && activateMatch) {
-    const numericSessionId = validId(activateMatch[1])
-      ? Number(activateMatch[1])
-      : null;
+  if (
+    method === "POST" &&
+    activateMatch
+  ) {
+    const rawSessionId = activateMatch[1];
 
-    if (!numericSessionId) {
+    if (!validId(rawSessionId)) {
       return json({
         error: "Identifiant de session invalide."
       }, 400);
     }
+
+    const sessionId = Number(rawSessionId);
 
     const session = await env.DB.prepare(`
       SELECT
@@ -203,7 +285,7 @@ export async function handleSessions(request, env, user) {
         is_active
       FROM academic_sessions
       WHERE id = ?
-    `).bind(numericSessionId).first();
+    `).bind(sessionId).first();
 
     if (!session) {
       return json({
@@ -218,97 +300,106 @@ export async function handleSessions(request, env, user) {
       });
     }
 
-  
-try {
-  const result = await env.DB.batch([
-    // 1. Désactiver l'ancienne session active.
-    env.DB.prepare(`
-      UPDATE academic_sessions
-      SET is_active = 0
-      WHERE is_active = 1
-        AND id != ?
-    `).bind(numericSessionId),
+    // Le batch D1 exécute les opérations ensemble.
+    // Si une opération échoue, le lot est annulé.
 
-    // 2. Activer la session demandée.
-    env.DB.prepare(`
-      UPDATE academic_sessions
-      SET is_active = 1
-      WHERE id = ?
-        AND is_active = 0
-    `).bind(numericSessionId),
+    try {
+      const result = await env.DB.batch([
 
-    // 3. Enregistrer l'audit.
-    env.DB.prepare(`
-      INSERT INTO audit_logs (
-        user_id,
-        action,
-        entity_type,
-        entity_id,
-        details,
-        ip_address
-      )
-      SELECT
-        ?,
-        'ACADEMIC_SESSION_ACTIVATED',
-        'academic_session',
-        id,
-        ?,
-        ?
-      FROM academic_sessions
-      WHERE id = ?
-        AND is_active = 1
-    `).bind(
-      userId,
-      JSON.stringify({
-        activated: session.name
-      }),
-      getIp(request),
-      numericSessionId
-    )
-  ]);
+        // 1. Désactiver l'ancienne session active.
+        env.DB.prepare(`
+          UPDATE academic_sessions
+          SET is_active = 0
+          WHERE is_active = 1
+            AND id != ?
+        `).bind(sessionId),
 
-  if (
-    !result ||
-    result.length !== 3 ||
-    Number(result[1]?.meta?.changes || 0) !== 1 ||
-    Number(result[2]?.meta?.changes || 0) !== 1
-  ) {
-    return json({
-      error: "L'activation et son journal n'ont pas pu être confirmés."
-    }, 409);
-  }
+        // 2. Activer la session demandée.
+        env.DB.prepare(`
+          UPDATE academic_sessions
+          SET is_active = 1
+          WHERE id = ?
+            AND is_active = 0
+        `).bind(sessionId),
 
-  const activatedSession = await env.DB.prepare(`
-    SELECT id, is_active
-    FROM academic_sessions
-    WHERE id = ?
-  `).bind(numericSessionId).first();
+        // 3. Enregistrer l'opération dans le journal.
+        env.DB.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            ?,
+            'ACADEMIC_SESSION_ACTIVATED',
+            'academic_session',
+            id,
+            ?,
+            ?
+          FROM academic_sessions
+          WHERE id = ?
+            AND is_active = 1
+        `).bind(
+          userId,
+          JSON.stringify({
+            activated: session.name
+          }),
+          getIp(request),
+          sessionId
+        )
+      ]);
 
-  if (
-    !activatedSession ||
-    Number(activatedSession.is_active) !== 1
-  ) {
-    return json({
-      error: "La session n'a pas pu être activée. Actualisez la liste."
-    }, 409);
-  }
+      if (
+        !result ||
+        result.length !== 3 ||
+        Number(result[1]?.meta?.changes || 0) !== 1 ||
+        Number(result[2]?.meta?.changes || 0) !== 1
+      ) {
+        return json({
+          error: "L'activation et son journal n'ont pas pu être confirmés."
+        }, 409);
+      }
 
-} catch (error) {
-  const message = String(error?.message || "").toLowerCase();
+      // 4. Vérification finale de la session activée.
+      const activatedSession = await env.DB.prepare(`
+        SELECT
+          id,
+          name,
+          is_active
+        FROM academic_sessions
+        WHERE id = ?
+      `).bind(sessionId).first();
 
-  if (
-    message.includes("unique") ||
-    message.includes("constraint")
-  ) {
-    return json({
-      error: "Une activation concurrente ou une contrainte de base de données a empêché cette opération."
-    }, 409);
-  }
+      if (
+        !activatedSession ||
+        Number(activatedSession.is_active) !== 1
+      ) {
+        return json({
+          error: "La session n'a pas pu être activée. Actualisez la liste."
+        }, 409);
+      }
 
-  return json({
-    error: "Impossible d'activer cette session."
-  }, 500);
-}
+    } catch (error) {
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
+
+      if (
+        message.includes("unique") ||
+        message.includes("constraint")
+      ) {
+        return json({
+          error: "Une activation concurrente ou une contrainte de base de données a empêché cette opération."
+        }, 409);
+      }
+
+      return json({
+        error: "Impossible d'activer cette session."
+      }, 500);
+    }
 
     return json({
       success: true,

@@ -17,6 +17,8 @@ const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_ATTEMPTS = 8;
 const LOGIN_BLOCK_MINUTES = 15;
 
+const MAX_JSON_BODY_SIZE = 16 * 1024;
+
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -121,9 +123,67 @@ function safeEqual(a, b) {
   return difference === 0;
 }
 
+// Lecture JSON limitée à 16 Ko.
 async function readBody(request) {
   try {
-    return await request.json();
+    const contentLength = request.headers.get("Content-Length");
+
+    if (contentLength !== null) {
+      if (
+        !/^\d+$/.test(contentLength) ||
+        Number(contentLength) > MAX_JSON_BODY_SIZE
+      ) {
+        return null;
+      }
+    }
+
+    if (!request.body) {
+      return null;
+    }
+
+    const reader = request.body.getReader();
+    const chunks = [];
+    let totalSize = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_JSON_BODY_SIZE) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
+    }
+
+    const bytes = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const text = new TextDecoder("utf-8", {
+      fatal: true
+    }).decode(bytes);
+
+    const body = JSON.parse(text);
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return null;
+    }
+
+    return body;
+
   } catch {
     return null;
   }
@@ -232,11 +292,22 @@ async function authenticate(request, env) {
 }
 
 async function loginRateKeys(request, username) {
-  const ip = getClientIp(request);
+  const ip = getClientIp(request) || "unknown";
 
   return [
     await sha256(`login-ip:${ip}`),
-    await sha256(`login-account:${ip}:${username.toLowerCase()}`)
+    await sha256(
+      `login-account:${ip}:${username.toLowerCase()}`
+    )
+  ];
+}
+
+// Clé distincte pour protéger l'initialisation.
+async function setupRateKeys(request) {
+  const ip = getClientIp(request) || "unknown";
+
+  return [
+    await sha256(`setup-ip:${ip}`)
   ];
 }
 
@@ -378,10 +449,23 @@ async function handleApi(request, env) {
 
   // Création du premier administrateur.
   if (path === "/api/setup" && requireMethod(request, "POST")) {
-    if (!env.SETUP_SECRET || typeof env.SETUP_SECRET !== "string") {
+    if (
+      !env.SETUP_SECRET ||
+      typeof env.SETUP_SECRET !== "string"
+    ) {
       return json({
         error: "Initialisation non configurée."
       }, 503);
+    }
+
+    const rateKeys = await setupRateKeys(request);
+
+    if (await isLoginBlocked(env.DB, rateKeys)) {
+      return json({
+        error: "Trop de tentatives d'initialisation. Réessaie dans 15 minutes."
+      }, 429, {
+        "Retry-After": String(LOGIN_BLOCK_MINUTES * 60)
+      });
     }
 
     const body = await readBody(request);
@@ -391,10 +475,15 @@ async function handleApi(request, env) {
       typeof body.setupSecret !== "string" ||
       !safeEqual(body.setupSecret, env.SETUP_SECRET)
     ) {
+      await recordLoginFailure(env.DB, rateKeys);
+
       return json({
         error: "Accès refusé."
       }, 403);
     }
+
+    // Le secret est valide : on efface les échecs précédents.
+    await clearLoginFailures(env.DB, rateKeys);
 
     const username = typeof body.username === "string"
       ? body.username.trim()
@@ -432,7 +521,7 @@ async function handleApi(request, env) {
         }, 409);
       }
 
-      await env.DB.batch([
+      const results = await env.DB.batch([
         env.DB.prepare(`
           INSERT INTO users (
             username,
@@ -468,13 +557,25 @@ async function handleApi(request, env) {
         `).bind(getClientIp(request), username)
       ]);
 
+      if (
+        Number(results[0]?.meta?.changes || 0) !== 1 ||
+        Number(results[1]?.meta?.changes || 0) !== 1
+      ) {
+        throw new Error("Initialisation non confirmée.");
+      }
+
       return json({
         ok: true,
         message: "Administrateur créé. Tu peux maintenant te connecter."
       }, 201);
 
     } catch (error) {
-      if (String(error.message).toLowerCase().includes("unique")) {
+      const message = String(error?.message || "").toLowerCase();
+
+      if (
+        message.includes("unique") ||
+        message.includes("constraint")
+      ) {
         return json({
           error: "Un compte administrateur ou cet identifiant existe déjà."
         }, 409);
@@ -663,49 +764,93 @@ async function handleApi(request, env) {
       newSalt
     );
 
-    const update = await env.DB.prepare(`
-      UPDATE users
-      SET password_hash = ?,
-          password_salt = ?,
-          must_change_password = 0,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-        AND is_active = 1
-        AND password_hash = ?
-    `).bind(
-      newHash,
-      newSalt,
-      user.user_id,
-      account.password_hash
-    ).run();
+    try {
+      const results = await env.DB.batch([
+        // 1. Modifier le mot de passe uniquement si l'ancien
+        // hash n'a pas changé depuis sa vérification.
+        env.DB.prepare(`
+          UPDATE users
+          SET password_hash = ?,
+              password_salt = ?,
+              must_change_password = 0,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+            AND is_active = 1
+            AND password_hash = ?
+        `).bind(
+          newHash,
+          newSalt,
+          user.user_id,
+          account.password_hash
+        ),
 
-    if (update.meta.changes !== 1) {
-      return json({
-        error: "Le mot de passe n'a pas pu être modifié. Réessaie."
-      }, 409);
-    }
+        // 2. Invalider les sessions seulement si la modification
+        // du mot de passe a bien été effectuée.
+        env.DB.prepare(`
+          DELETE FROM sessions
+          WHERE user_id = ?
+            AND EXISTS (
+              SELECT 1
+              FROM users
+              WHERE id = ?
+                AND password_hash = ?
+                AND password_salt = ?
+            )
+        `).bind(
+          user.user_id,
+          user.user_id,
+          newHash,
+          newSalt
+        ),
 
-    await env.DB.batch([
-      env.DB.prepare(`
-        DELETE FROM sessions
-        WHERE user_id = ?
-      `).bind(user.user_id),
-
-      env.DB.prepare(`
-        INSERT INTO audit_logs (
-          user_id,
-          action,
-          entity_type,
-          entity_id,
-          ip_address
+        // 3. Enregistrer l'audit uniquement après la modification.
+        env.DB.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            ip_address
+          )
+          SELECT
+            id,
+            'PASSWORD_CHANGED',
+            'user',
+            id,
+            ?
+          FROM users
+          WHERE id = ?
+            AND password_hash = ?
+            AND password_salt = ?
+        `).bind(
+          getClientIp(request),
+          user.user_id,
+          newHash,
+          newSalt
         )
-        VALUES (?, 'PASSWORD_CHANGED', 'user', ?, ?)
-      `).bind(
-        user.user_id,
-        user.user_id,
-        getClientIp(request)
-      )
-    ]);
+      ]);
+
+      if (
+        Number(results[0]?.meta?.changes || 0) !== 1
+      ) {
+        return json({
+          error: "Le mot de passe n'a pas pu être modifié. Réessaie."
+        }, 409);
+      }
+
+      if (
+        Number(results[2]?.meta?.changes || 0) !== 1
+      ) {
+        throw new Error("Journalisation du changement impossible.");
+      }
+
+    } catch (error) {
+      console.error("Password change error:", error);
+
+      return json({
+        error: "Impossible de terminer le changement de mot de passe."
+      }, 500);
+    }
 
     return json({
       ok: true,

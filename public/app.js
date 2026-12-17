@@ -244,43 +244,41 @@ function formatValue(key, value) {
   return String(value);
 }
 
-function renderTable(rows, columns = null) {
-  if (!Array.isArray(rows) || rows.length === 0) {
-    return `<p class="help">Aucune donnée disponible.</p>`;
+async function api(url, options = {}) {
+  const headers = {
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.headers || {})
+  };
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    credentials: "same-origin"
+  });
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    const error = new Error("Réponse du serveur invalide.");
+    error.status = response.status;
+    error.data = null;
+    throw error;
   }
 
-  const keys = columns || Object.keys(rows[0]).filter(
-    key => !hiddenFields.has(key) &&
-      !key.endsWith("_id") &&
-      typeof rows[0][key] !== "object"
-  );
+  if (!response.ok) {
+    const error = new Error(
+      data.error || `Erreur HTTP ${response.status}.`
+    );
 
-  if (!keys.length) {
-    return `<p class="help">Aucune donnée affichable.</p>`;
+    error.status = response.status;
+    error.data = data;
+
+    throw error;
   }
 
-  return `
-    <div class="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            ${keys.map(key =>
-              `<th>${escapeHtml(fieldLabels[key] || key)}</th>`
-            ).join("")}
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(row => `
-            <tr>
-              ${keys.map(key => `
-                <td>${escapeHtml(formatValue(key, row[key]))}</td>
-              `).join("")}
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
+  return data;
 }
 
 function renderCards(items) {
@@ -964,7 +962,8 @@ async function renderTeacherAssignments() {
     <h3>Mes matières</h3>
     ${currentTeacherAssignments.map(row => `
       <button type="button" class="secondary"
-        data-action="select-assignment" data-id="${row.id}">
+        data-action="select-assignment"
+        data-id="${escapeHtml(row.assignment_id)}">
         ${escapeHtml(row.class_name)} — ${escapeHtml(row.subject_name)}
       </button>
     `).join("")}
@@ -985,7 +984,7 @@ async function renderTeacherMarks() {
     <select id="teacherAssignmentSelect">
       ${selectOptions(
         currentTeacherAssignments,
-        "id",
+        "assignment_id",
         row => `${row.class_name} — ${row.subject_name}`
       )}
     </select>
@@ -993,8 +992,11 @@ async function renderTeacherMarks() {
   `;
 
   if (currentTeacherAssignments.length) {
-    selectedTeacherAssignment = currentTeacherAssignments[0].id;
+    selectedTeacherAssignment =
+      currentTeacherAssignments[0].assignment_id;
+
     $("teacherAssignmentSelect").value = selectedTeacherAssignment;
+
     await loadTeacherCandidates(selectedTeacherAssignment);
   }
 }
@@ -1043,6 +1045,14 @@ async function renderTeacherCorrections() {
   const target = $("teacherCorrectionsContent");
   if (!target) return;
 
+  if (!currentTeacherAssignments.length) {
+    const assignmentData = await api("/api/teacher/assignments");
+    currentTeacherAssignments = findArray(
+      assignmentData,
+      ["assignments"]
+    );
+  }
+
   const data = await api("/api/teacher/correction-requests");
   const requests = findArray(data, ["requests", "corrections"]);
 
@@ -1058,12 +1068,13 @@ async function renderTeacherCorrections() {
       Sélectionne une note déjà enregistrée et indique la note souhaitée
       avec un motif précis.
     </p>
+
     <form id="teacherCorrectionForm">
       <label for="correctionAssignment">Attribution</label>
       <select id="correctionAssignment" name="assignmentId" required>
         ${selectOptions(
           currentTeacherAssignments,
-          "id",
+          "assignment_id",
           row => `${row.class_name} — ${row.subject_name}`
         )}
       </select>
@@ -1084,7 +1095,9 @@ async function renderTeacherCorrections() {
   `;
 
   if (currentTeacherAssignments.length) {
-    await loadCorrectionMarks(currentTeacherAssignments[0].id);
+    await loadCorrectionMarks(
+      currentTeacherAssignments[0].assignment_id
+    );
   }
 }
 
@@ -1301,35 +1314,76 @@ async function handleFormSubmit(event) {
       return;
     }
 
-    if (id === "candidateForm") {
-      event.preventDefault();
+  if (id === "candidateForm") {
+  event.preventDefault();
 
-      const body = formObject(form);
-      body.sessionId = Number(body.sessionId);
-      body.classId = Number(body.classId);
-      body.confirmDuplicate = false;
+  const body = formObject(form);
 
-      try {
-        const result = await api("/api/admin/candidates", {
-          method: "POST",
-          body: JSON.stringify(body)
-        });
+  body.sessionId = Number(body.sessionId);
+  body.classId = Number(body.classId);
+  body.confirmDuplicate = false;
 
-        showMessage(
-          `${result.message || "Candidat enregistré."} Numéro de table : ${result.candidate?.tableNumber || ""}`,
-          "success"
-        );
+  try {
+    let result;
 
-        form.reset();
-        await renderCandidates($("candidatesContent"));
+    try {
+      result = await api("/api/admin/candidates", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
 
-      } catch (error) {
-        if (error.status === 409) throw error;
+    } catch (error) {
+      if (
+        error.status !== 409 ||
+        !error.data?.duplicateWarning
+      ) {
         throw error;
       }
 
-      return;
+      const existingClass =
+        currentAcademicData?.classes?.find(
+          row => Number(row.id) ===
+            Number(error.data.existingClassId)
+        );
+
+      const className = existingClass
+        ? existingClass.name
+        : "une autre classe";
+
+      const warning =
+        `${error.data.message}\n\n` +
+        `Candidat déjà enregistré en : ${className}\n` +
+        `Numéro de table : ${error.data.existingTableNumber}\n\n` +
+        `Souhaites-tu quand même inscrire ce candidat ?`;
+
+      if (!confirm(warning)) {
+        return;
+      }
+
+      body.confirmDuplicate = true;
+
+      result = await api("/api/admin/candidates", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
     }
+
+    showMessage(
+      `${result.message || "Candidat enregistré."} ` +
+      `Numéro de table : ${result.candidate?.tableNumber || ""}`,
+      "success"
+    );
+
+    form.reset();
+
+    await renderCandidates($("candidatesContent"));
+
+  } catch (error) {
+    throw error;
+  }
+
+  return;
+}
 
     if (id === "deadlineForm") {
       event.preventDefault();

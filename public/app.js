@@ -7,11 +7,9 @@ const panels = [
   "dashboardPanel"
 ];
 
-const message = document.getElementById("message");
-
 const adminViews = {
   adminOverview: {
-    title: "Vue d'ensemble",
+    title: "Vue générale",
     endpoint: "/api/admin/progress",
     target: "adminSummary"
   },
@@ -26,7 +24,7 @@ const adminViews = {
     target: "teachersContent"
   },
   academicsView: {
-    title: "Examens, classes et matières",
+    title: "Matières et attributions",
     endpoint: "/api/admin/academics",
     target: "academicsContent"
   },
@@ -36,17 +34,17 @@ const adminViews = {
     target: "candidatesContent"
   },
   deadlinesView: {
-    title: "Délais de saisie",
+    title: "Délais",
     endpoint: "/api/admin/deadlines",
     target: "deadlinesContent"
   },
   progressView: {
-    title: "Suivi de la saisie",
+    title: "Progression",
     endpoint: "/api/admin/progress",
     target: "progressContent"
   },
   correctionsView: {
-    title: "Demandes de correction",
+    title: "Corrections",
     endpoint: "/api/admin/correction-requests",
     target: "correctionsContent"
   },
@@ -67,1643 +65,1570 @@ const teacherViews = {
     target: "teacherMarksContent"
   },
   teacherCorrectionsView: {
-    title: "Mes demandes de correction",
+    title: "Corrections",
     target: "teacherCorrectionsContent"
   }
 };
 
 const fieldLabels = {
-  id: "ID",
-  fullName: "Nom complet",
-  full_name: "Nom complet",
-  username: "Identifiant",
-  role: "Rôle",
-  isActive: "Actif",
-  is_active: "Actif",
-  active: "Actif",
+  id: "Identifiant",
   name: "Nom",
   code: "Code",
-  title: "Intitulé",
-  sessionName: "Session",
+  is_active: "Actif",
   session_name: "Session",
-  examName: "Examen",
   exam_name: "Examen",
-  examCode: "Code examen",
-  exam_code: "Code examen",
-  className: "Classe",
   class_name: "Classe",
-  classCode: "Code classe",
-  class_code: "Code classe",
-  subjectName: "Matière",
   subject_name: "Matière",
-  teacherName: "Enseignant",
   teacher_name: "Enseignant",
+  teacher_username: "Identifiant enseignant",
   coefficient: "Coefficient",
-  candidateCount: "Candidats",
-  candidate_count: "Candidats",
-  tableNumber: "Numéro de table",
   table_number: "Numéro de table",
-  score: "Note",
-  oldScore: "Ancienne note",
-  old_score: "Ancienne note",
-  proposedScore: "Note proposée",
-  proposed_score: "Note proposée",
-  entered: "Saisie effectuée",
-  locked: "Verrouillée",
-  status: "Statut",
-  percentage: "Progression",
-  expected: "Notes attendues",
-  enteredCount: "Notes saisies",
-  entered_count: "Notes saisies",
-  missing: "Notes manquantes",
-  closingAt: "Date de clôture",
-  closing_at: "Date de clôture",
-  dueAt: "Date limite",
-  due_at: "Date limite",
-  average: "Moyenne",
-  decision: "Décision",
-  rank: "Rang",
+  last_name: "Nom",
+  first_name: "Prénom",
   sex: "Sexe",
-  createdAt: "Date de création",
-  created_at: "Date de création",
-  reviewedAt: "Date de traitement",
-  reviewed_at: "Date de traitement",
-  reviewerName: "Validateur",
-  reviewer_name: "Validateur",
-  requestedByName: "Enseignant demandeur",
-  requested_by_name: "Enseignant demandeur",
-  reason: "Motif",
-  reviewReason: "Motif du traitement",
-  review_reason: "Motif du traitement",
-  totalAssignments: "Attributions",
-  total_assignments: "Attributions",
+  opens_at: "Ouverture",
+  closes_at: "Fermeture",
+  updated_at: "Dernière modification",
   totalCandidates: "Candidats",
-  total_candidates: "Candidats",
-  totalExpected: "Notes attendues",
-  total_expected: "Notes attendues",
-  totalEntered: "Notes saisies",
-  total_entered: "Notes saisies",
-  overallPercentage: "Progression globale",
-  overall_percentage: "Progression globale",
-  mustChangePassword: "Changement de mot de passe requis"
+  classified: "Classés",
+  notClassified: "Non classés",
+  admitted: "Admis",
+  failed: "Ayant échoué",
+  totalSubjects: "Matières",
+  totalCoefficient: "Total coefficients",
+  average: "Moyenne",
+  rank: "Rang",
+  decision: "Décision",
+  missingCount: "Notes manquantes",
+  publicationNumber: "Publication",
+  publishedAt: "Date de publication",
+  published_by_name: "Publié par",
+  reason: "Motif",
+  status: "Statut",
+  proposed_score: "Note proposée",
+  old_score: "Ancienne note",
+  score: "Note",
+  percentage: "Progression"
 };
 
 const hiddenFields = new Set([
-  "password",
-  "passwordHash",
+  "marks",
+  "marks_json",
   "password_hash",
-  "passwordSalt",
   "password_salt",
-  "token",
-  "sessionToken",
-  "session_token"
+  "ip_address",
+  "request_ip_address",
+  "review_ip_address"
 ]);
 
 let currentUser = null;
 let currentTeacherAssignments = [];
+let currentAcademicData = null;
+let currentResults = null;
+let currentResultFilters = null;
+let currentPublicationHistory = [];
+let currentCandidates = [];
+let currentSubjects = [];
+let currentAssignments = [];
+let currentTeachers = [];
+let currentSessions = [];
+let currentDeadlines = [];
+let selectedTeacherAssignment = null;
+let selectedHistoryPublication = null;
 
-class ApiError extends Error {
-  constructor(message, status) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
+const $ = id => document.getElementById(id);
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
-function showPanel(id) {
-  for (const panel of panels) {
-    const element = document.getElementById(panel);
-
+function showPanel(panelId) {
+  panels.forEach(id => {
+    const element = $(id);
     if (element) {
-      element.classList.toggle("hidden", panel !== id);
+      element.classList.toggle("hidden", id !== panelId);
     }
-  }
+  });
 }
 
-function showMessage(text, isError = false) {
-  if (!message) return;
+function showMessage(message, type = "info") {
+  const element = $("message");
+  if (!element) return;
 
-  message.textContent = text;
-  message.classList.remove("hidden", "error");
-
-  if (isError) {
-    message.classList.add("error");
-  }
+  element.textContent = message;
+  element.className = `message ${type}`;
+  element.classList.remove("hidden");
 }
 
 function clearMessage() {
-  if (!message) return;
+  const element = $("message");
+  if (!element) return;
 
-  message.textContent = "";
-  message.classList.add("hidden");
-  message.classList.remove("error");
+  element.textContent = "";
+  element.className = "message hidden";
 }
 
-async function api(path, options = {}) {
-  const headers = {};
+async function api(url, options = {}) {
+  const headers = {
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.headers || {})
+  };
 
-  if (options.body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  const response = await fetch(path, {
-    method: options.method || "GET",
-    credentials: "same-origin",
+  const response = await fetch(url, {
+    ...options,
     headers,
-    body: options.body !== undefined
-      ? JSON.stringify(options.body)
-      : undefined
+    credentials: "same-origin"
   });
 
-  const data = await response.json().catch(() => ({}));
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("Réponse du serveur invalide.");
+  }
 
   if (!response.ok) {
-    throw new ApiError(
-      data.error || `Erreur serveur (${response.status}).`,
-      response.status
-    );
+    throw new Error(data.error || `Erreur HTTP ${response.status}.`);
   }
 
   return data;
 }
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[character]);
+function formatDate(value) {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+
+  return date.toLocaleString("fr-FR");
 }
 
-function formatValue(value) {
+function formatValue(key, value) {
   if (value === null || value === undefined || value === "") {
     return "—";
   }
 
-  if (typeof value === "boolean") {
-    return value ? "Oui" : "Non";
+  if (key === "is_active") {
+    return Number(value) === 1 ? "Oui" : "Non";
   }
 
-  if (typeof value === "object") {
-    return JSON.stringify(value);
+  if (
+    key.endsWith("_at") ||
+    key === "publishedAt" ||
+    key === "created_at"
+  ) {
+    return formatDate(value);
+  }
+
+  if (key === "average" || key === "coefficient" ||
+      key === "totalCoefficient" || key === "score" ||
+      key === "proposed_score" || key === "old_score") {
+    return Number(value).toFixed(2);
+  }
+
+  if (key === "sex") {
+    return value === "M" ? "Masculin" :
+      value === "F" ? "Féminin" : value;
   }
 
   return String(value);
 }
 
-function getFieldLabel(key) {
-  return fieldLabels[key] || key.replaceAll("_", " ");
-}
-
-function isSensitiveField(key) {
-  return hiddenFields.has(key) ||
-    /password|token|secret|salt|hash/i.test(key);
-}
-
-function findArray(data, preferredKeys = []) {
-  if (Array.isArray(data)) return data;
-
-  if (!data || typeof data !== "object") return [];
-
-  for (const key of preferredKeys) {
-    if (Array.isArray(data[key])) {
-      return data[key];
-    }
-  }
-
-  const arrays = Object.values(data).filter(Array.isArray);
-
-  return arrays.length === 1 ? arrays[0] : [];
-}
-
-function extractRows(data) {
-  return findArray(data, [
-    "items",
-    "rows",
-    "results",
-    "teachers",
-    "sessions",
-    "classes",
-    "exams",
-    "subjects",
-    "candidates",
-    "deadlines",
-    "assignments",
-    "requests",
-    "correctionRequests",
-    "correction_requests",
-    "progress"
-  ]);
-}
-
-function renderTable(container, rows, emptyMessage) {
-  if (!container) return;
-
+function renderTable(rows, columns = null) {
   if (!Array.isArray(rows) || rows.length === 0) {
-    container.innerHTML =
-      `<p class="empty-state">${escapeHtml(
-        emptyMessage || "Aucune donnée disponible."
-      )}</p>`;
-    return;
+    return `<p class="help">Aucune donnée disponible.</p>`;
   }
 
-  const columns = [
-    ...new Set(
-      rows.flatMap(row =>
-        row && typeof row === "object" && !Array.isArray(row)
-          ? Object.keys(row).filter(key => !isSensitiveField(key))
-          : ["information"]
-      )
-    )
-  ];
+  const keys = columns || Object.keys(rows[0]).filter(
+    key => !hiddenFields.has(key) &&
+      !key.endsWith("_id") &&
+      typeof rows[0][key] !== "object"
+  );
 
-  if (!columns.length) {
-    container.innerHTML =
-      '<p class="empty-state">Aucune information affichable.</p>';
-    return;
+  if (!keys.length) {
+    return `<p class="help">Aucune donnée affichable.</p>`;
   }
 
-  const header = columns.map(key =>
-    `<th scope="col">${escapeHtml(getFieldLabel(key))}</th>`
-  ).join("");
-
-  const body = rows.map(row => {
-    const cells = columns.map(key => {
-      const value = row && typeof row === "object"
-        ? row[key]
-        : row;
-
-      return `<td>${escapeHtml(formatValue(value))}</td>`;
-    }).join("");
-
-    return `<tr>${cells}</tr>`;
-  }).join("");
-
-  container.innerHTML = `
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead><tr>${header}</tr></thead>
-        <tbody>${body}</tbody>
+  return `
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            ${keys.map(key =>
+              `<th>${escapeHtml(fieldLabels[key] || key)}</th>`
+            ).join("")}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(row => `
+            <tr>
+              ${keys.map(key => `
+                <td>${escapeHtml(formatValue(key, row[key]))}</td>
+              `).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
       </table>
     </div>
-    <p class="table-count">${rows.length} élément(s)</p>
   `;
 }
 
-function renderSummary(container, data) {
-  if (!container) return;
-
-  const entries = Object.entries(data || {}).filter(([key, value]) =>
-    !isSensitiveField(key) &&
-    value !== null &&
-    ["string", "number", "boolean"].includes(typeof value)
-  );
-
-  if (!entries.length) {
-    container.innerHTML =
-      '<p class="empty-state">Aucun indicateur disponible.</p>';
-    return;
+function renderCards(items) {
+  if (!Array.isArray(items) || !items.length) {
+    return `<p class="help">Aucune donnée disponible.</p>`;
   }
 
-  container.innerHTML = `
+  return `
     <div class="summary-grid">
-      ${entries.map(([key, value]) => `
-        <div class="summary-item">
-          <span>${escapeHtml(getFieldLabel(key))}</span>
-          <strong>${escapeHtml(formatValue(value))}</strong>
-        </div>
+      ${items.map(item => `
+        <article class="panel summary-card">
+          <strong>${escapeHtml(item.label)}</strong>
+          <p>${escapeHtml(item.value ?? 0)}</p>
+        </article>
       `).join("")}
     </div>
   `;
 }
 
-function renderData(container, data, emptyMessage) {
-  if (!container) return;
-
-  if (Array.isArray(data)) {
-    renderTable(container, data, emptyMessage);
-    return;
+function findArray(data, names) {
+  for (const name of names) {
+    if (Array.isArray(data?.[name])) {
+      return data[name];
+    }
   }
 
-  if (!data || typeof data !== "object") {
-    container.textContent = formatValue(data);
-    return;
-  }
-
-  const sections = Object.entries(data).filter(([key, value]) =>
-    Array.isArray(value) && !isSensitiveField(key)
-  );
-
-  const scalars = Object.entries(data).filter(([key, value]) =>
-    !Array.isArray(value) &&
-    !isSensitiveField(key) &&
-    value !== null &&
-    ["string", "number", "boolean"].includes(typeof value)
-  );
-
-  if (!sections.length && !scalars.length) {
-    renderTable(container, extractRows(data), emptyMessage);
-    return;
-  }
-
-  let html = "";
-
-  if (scalars.length) {
-    html += `
-      <div class="summary-grid">
-        ${scalars.map(([key, value]) => `
-          <div class="summary-item">
-            <span>${escapeHtml(getFieldLabel(key))}</span>
-            <strong>${escapeHtml(formatValue(value))}</strong>
-          </div>
-        `).join("")}
-      </div>
-    `;
-  }
-
-  for (const [key, rows] of sections) {
-    const temporaryContainer = document.createElement("div");
-
-    renderTable(
-      temporaryContainer,
-      rows,
-      `Aucun élément : ${getFieldLabel(key)}.`
-    );
-
-    html += `
-      <section class="data-section">
-        <h3>${escapeHtml(getFieldLabel(key))}</h3>
-        ${temporaryContainer.innerHTML}
-      </section>
-    `;
-  }
-
-  if (!html) {
-    html = `<p class="empty-state">${escapeHtml(
-      emptyMessage || "Aucune donnée disponible."
-    )}</p>`;
-  }
-
-  container.innerHTML = html;
+  return [];
 }
 
-function setActiveNavigation(viewId) {
-  const isAdminView = Boolean(adminViews[viewId]);
+function selectOptions(rows, valueKey, labelFunction) {
+  return rows.map(row => `
+    <option value="${escapeHtml(row[valueKey])}">
+      ${escapeHtml(labelFunction(row))}
+    </option>
+  `).join("");
+}
 
-  document.querySelectorAll("[data-view]").forEach(button => {
-    const active = button.dataset.view === viewId;
+function optionsForSessions() {
+  return selectOptions(
+    currentAcademicData?.sessions || [],
+    "id",
+    row => `${row.name}${Number(row.is_active) === 1 ? " (active)" : ""}`
+  );
+}
 
-    button.classList.toggle("active", active);
+function optionsForExams() {
+  return selectOptions(
+    currentAcademicData?.exams || [],
+    "id",
+    row => row.name
+  );
+}
 
-    if (active) {
-      button.setAttribute("aria-current", "page");
-    } else {
-      button.removeAttribute("aria-current");
+function optionsForClasses(examId = "") {
+  const classes = currentAcademicData?.classes || [];
+
+  return selectOptions(
+    classes.filter(row => !examId || String(row.exam_id) === String(examId)),
+    "id",
+    row => row.name
+  );
+}
+
+function optionsForSubjects() {
+  return selectOptions(
+    currentSubjects.filter(row => Number(row.is_active) === 1),
+    "id",
+    row => row.name
+  );
+}
+
+function optionsForTeachers() {
+  return selectOptions(
+    currentTeachers.filter(row => Number(row.is_active) === 1),
+    "id",
+    row => `${row.full_name} (${row.username})`
+  );
+}
+
+async function loadAcademicData() {
+  const [academics, subjects, assignments, teachers, sessions] =
+    await Promise.all([
+      api("/api/admin/academics"),
+      api("/api/admin/subjects"),
+      api("/api/admin/assignments"),
+      api("/api/admin/teachers"),
+      api("/api/admin/sessions")
+    ]);
+
+  currentAcademicData = academics;
+  currentSubjects = findArray(subjects, ["subjects"]);
+  currentAssignments = findArray(assignments, ["assignments"]);
+  currentTeachers = findArray(teachers, ["teachers", "users"]);
+  currentSessions = findArray(sessions, ["sessions"]);
+
+  if (!currentAcademicData.sessions?.length) {
+    currentAcademicData.sessions = currentSessions;
+  }
+
+  return currentAcademicData;
+}
+
+function setView(viewId, role) {
+  const views = role === "admin"
+    ? Object.keys(adminViews)
+    : Object.keys(teacherViews);
+
+  views.forEach(id => {
+    const element = $(id);
+    if (element) {
+      element.classList.toggle("hidden", id !== viewId);
     }
   });
 
-  document.querySelectorAll(".dashboard-view").forEach(view => {
-    view.classList.toggle(
-      "hidden",
-      !isAdminView || view.id !== viewId
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.view === viewId
     );
   });
 
-  document.querySelectorAll(".teacher-view").forEach(view => {
-    view.classList.toggle(
-      "hidden",
-      isAdminView || view.id !== viewId
-    );
-  });
+  if (role === "admin") {
+    loadAdminView(viewId).catch(error => showMessage(error.message, "error"));
+  } else {
+    loadTeacherView(viewId).catch(error => showMessage(error.message, "error"));
+  }
 }
 
-function showDashboardForRole(user) {
-  const admin = user.role === "admin";
+function showDashboardForRole() {
+  $("dashboardPanel")?.classList.remove("hidden");
 
-  document.getElementById("adminDashboard")
-    ?.classList.toggle("hidden", !admin);
+  const isAdmin = currentUser?.role === "admin";
 
-  document.getElementById("teacherDashboard")
-    ?.classList.remove("hidden");
+  $("adminDashboard")?.classList.toggle("hidden", !isAdmin);
+  $("teacherDashboard")?.classList.toggle(
+    "hidden",
+    !isAdmin && currentUser?.role !== "teacher"
+  );
 
-  document.getElementById("adminNavigation")
-    ?.classList.toggle("hidden", !admin);
+  const name = currentUser?.full_name || currentUser?.username || "";
+  $("userInfo").textContent =
+    `${name} — ${isAdmin ? "Administrateur" : "Enseignant"}`;
 
-  document.getElementById("teacherNavigation")
-    ?.classList.remove("hidden");
-
-  const userInfo = document.getElementById("userInfo");
-
-  if (userInfo) {
-    userInfo.textContent =
-      `${user.fullName || user.full_name || "Utilisateur"} — ` +
-      `${admin ? "Administrateur et enseignant" : "Enseignant"}`;
-  }
-
-  showPanel("dashboardPanel");
-
-  if (admin) {
-    openAdminView("adminOverview");
+  if (isAdmin) {
+    setView("adminOverview", "admin");
+    setView("teacherOverview", "teacher");
   } else {
-    openTeacherView("teacherOverview");
+    setView("teacherOverview", "teacher");
   }
+}
+
+async function loadAdminView(viewId) {
+  const view = adminViews[viewId];
+  if (!view) return;
+
+  const target = $(view.target);
+  if (!target) return;
+
+  target.innerHTML = `<p class="help">Chargement...</p>`;
+
+  if (viewId === "sessionsView") {
+    await renderSessions(target);
+    return;
+  }
+
+  if (viewId === "teachersView") {
+    await renderTeachers(target);
+    return;
+  }
+
+  if (viewId === "academicsView") {
+    await renderAcademics(target);
+    return;
+  }
+
+  if (viewId === "candidatesView") {
+    await renderCandidates(target);
+    return;
+  }
+
+  if (viewId === "deadlinesView") {
+    await renderDeadlines(target);
+    return;
+  }
+
+  if (viewId === "progressView" || viewId === "adminOverview") {
+    await renderProgress(target);
+    return;
+  }
+
+  if (viewId === "correctionsView") {
+    await renderAdminCorrections(target);
+    return;
+  }
+
+  if (viewId === "resultsView") {
+    await renderResults(target);
+    return;
+  }
+}
+
+async function renderSessions(target) {
+  const data = await api("/api/admin/sessions");
+  currentSessions = findArray(data, ["sessions"]);
+
+  target.innerHTML = `
+    <h3>Créer une session académique</h3>
+    <form id="sessionForm">
+      <label for="sessionName">Session (ex. 2027-2028)</label>
+      <input id="sessionName" name="name" required
+             pattern="[0-9]{4}-[0-9]{4}" placeholder="2027-2028">
+      <button type="submit">Créer la session</button>
+    </form>
+
+    <h3>Sessions enregistrées</h3>
+    ${renderTable(currentSessions, ["name", "is_active", "created_at"])}
+    <div class="action-list">
+      ${currentSessions.map(row => `
+        <button type="button" class="secondary"
+          data-action="activate-session" data-id="${row.id}"
+          ${Number(row.is_active) === 1 ? "disabled" : ""}>
+          Activer ${escapeHtml(row.name)}
+        </button>
+      `).join("")}
+    </div>
+  `;
+}
+
+async function renderTeachers(target) {
+  const data = await api("/api/admin/teachers");
+  currentTeachers = findArray(data, ["teachers", "users"]);
+
+  target.innerHTML = `
+    <h3>Créer un compte enseignant</h3>
+    <p class="help">
+      Le mot de passe provisoire est 123456. Le changement sera obligatoire
+      à la première connexion.
+    </p>
+    <form id="teacherForm">
+      <label for="teacherFullName">Nom complet</label>
+      <input id="teacherFullName" name="fullName" required minlength="2" maxlength="100">
+
+      <label for="teacherUsername">Identifiant</label>
+      <input id="teacherUsername" name="username" required minlength="3" maxlength="40">
+
+      <button type="submit">Créer l'enseignant</button>
+    </form>
+
+    <h3>Comptes existants</h3>
+    ${renderTable(currentTeachers, ["full_name", "username", "role", "is_active"])}
+    ${currentTeachers.map(row => `
+      <div class="action-list">
+        <strong>${escapeHtml(row.full_name)}</strong>
+        <button type="button" class="secondary"
+          data-action="teacher-status" data-id="${row.id}"
+          data-active="${Number(row.is_active) === 1 ? "false" : "true"}">
+          ${Number(row.is_active) === 1 ? "Désactiver" : "Activer"}
+        </button>
+        ${row.role === "teacher" ? `
+          <button type="button" class="secondary"
+            data-action="teacher-reset" data-id="${row.id}">
+            Réinitialiser le mot de passe
+          </button>
+        ` : ""}
+      </div>
+    `).join("")}
+  `;
+}
+
+async function renderAcademics(target) {
+  await loadAcademicData();
+
+  target.innerHTML = `
+    <h3>Créer une matière</h3>
+    <form id="subjectForm">
+      <label for="subjectName">Nom de la matière</label>
+      <input id="subjectName" name="name" required minlength="2" maxlength="100">
+      <button type="submit">Créer la matière</button>
+    </form>
+
+    <h3>Matières</h3>
+    ${renderTable(currentSubjects, ["name", "is_active"])}
+    ${currentSubjects.map(row => `
+      <div class="action-list">
+        <span>${escapeHtml(row.name)}</span>
+        <button type="button" class="secondary"
+          data-action="subject-status" data-id="${row.id}"
+          data-active="${Number(row.is_active) === 1 ? "false" : "true"}">
+          ${Number(row.is_active) === 1 ? "Désactiver" : "Activer"}
+        </button>
+      </div>
+    `).join("")}
+
+    <h3>Créer une attribution</h3>
+    <form id="assignmentForm">
+      <label for="assignmentSession">Session</label>
+      <select id="assignmentSession" name="sessionId" required>
+        ${optionsForSessions()}
+      </select>
+
+      <label for="assignmentExam">Examen</label>
+      <select id="assignmentExam" name="examId" required>
+        ${optionsForExams()}
+      </select>
+
+      <label for="assignmentClass">Classe</label>
+      <select id="assignmentClass" name="classId" required>
+        ${optionsForClasses()}
+      </select>
+
+      <label for="assignmentSubject">Matière</label>
+      <select id="assignmentSubject" name="subjectId" required>
+        ${optionsForSubjects()}
+      </select>
+
+      <label for="assignmentTeacher">Enseignant ou administrateur</label>
+      <select id="assignmentTeacher" name="teacherId" required>
+        ${optionsForTeachers()}
+      </select>
+
+      <label for="assignmentCoefficient">Coefficient</label>
+      <input id="assignmentCoefficient" name="coefficient"
+             type="number" min="0.01" step="0.01" required>
+
+      <button type="submit">Créer l'attribution</button>
+    </form>
+
+    <h3>Attributions existantes</h3>
+    ${renderTable(currentAssignments, [
+      "session_name", "exam_name", "class_name",
+      "subject_name", "teacher_name", "coefficient"
+    ])}
+  `;
+}
+
+async function renderCandidates(target) {
+  await loadAcademicData();
+
+  const data = await api("/api/admin/candidates");
+  currentCandidates = findArray(data, ["candidates"]);
+
+  target.innerHTML = `
+    <h3>Inscrire un candidat</h3>
+    <form id="candidateForm">
+      <label for="candidateSession">Session active</label>
+      <select id="candidateSession" name="sessionId" required>
+        ${optionsForSessions()}
+      </select>
+
+      <label for="candidateClass">Classe</label>
+      <select id="candidateClass" name="classId" required>
+        ${optionsForClasses()}
+      </select>
+
+      <label for="candidateLastName">Nom</label>
+      <input id="candidateLastName" name="lastName" required minlength="2" maxlength="80">
+
+      <label for="candidateFirstName">Prénom</label>
+      <input id="candidateFirstName" name="firstName" required minlength="2" maxlength="100">
+
+      <label for="candidateSex">Sexe</label>
+      <select id="candidateSex" name="sex" required>
+        <option value="">Choisir</option>
+        <option value="M">Masculin</option>
+        <option value="F">Féminin</option>
+      </select>
+
+      <button type="submit">Enregistrer le candidat</button>
+    </form>
+
+    <h3>Candidats enregistrés</h3>
+    ${renderTable(currentCandidates, [
+      "session_name", "class_name", "table_number",
+      "last_name", "first_name", "sex", "is_active"
+    ])}
+  `;
+}
+
+async function renderDeadlines(target) {
+  await loadAcademicData();
+
+  const data = await api("/api/admin/deadlines");
+  currentDeadlines = findArray(data, ["deadlines"]);
+
+  target.innerHTML = `
+    <h3>Créer ou modifier une échéance</h3>
+    <form id="deadlineForm">
+      <label for="deadlineSession">Session active</label>
+      <select id="deadlineSession" name="sessionId" required>
+        ${optionsForSessions()}
+      </select>
+
+      <label for="deadlineExam">Examen</label>
+      <select id="deadlineExam" name="examId" required>
+        ${optionsForExams()}
+      </select>
+
+      <label for="deadlineClass">Classe</label>
+      <select id="deadlineClass" name="classId" required>
+        ${optionsForClasses()}
+      </select>
+
+      <label for="deadlineOpen">Date et heure d'ouverture</label>
+      <input id="deadlineOpen" name="opensAt" type="datetime-local" required>
+
+      <label for="deadlineClose">Date et heure de fermeture</label>
+      <input id="deadlineClose" name="closesAt" type="datetime-local" required>
+
+      <label for="deadlineReason">Motif (5 à 500 caractères)</label>
+      <textarea id="deadlineReason" name="reason" required minlength="5" maxlength="500"></textarea>
+
+      <button type="submit">Enregistrer l'échéance</button>
+    </form>
+
+    <h3>Échéances enregistrées</h3>
+    ${renderTable(currentDeadlines, [
+      "session_name", "exam_name", "class_name",
+      "opens_at", "closes_at", "is_active"
+    ])}
+
+    <h3>Prolongation individuelle</h3>
+    <form id="extensionForm">
+      <label for="extensionAssignment">Attribution concernée</label>
+      <select id="extensionAssignment" name="assignmentId" required>
+        ${selectOptions(
+          currentAssignments,
+          "id",
+          row => `${row.teacher_name} — ${row.class_name} — ${row.subject_name}`
+        )}
+      </select>
+
+      <label for="extensionDate">Nouvelle date de fermeture</label>
+      <input id="extensionDate" name="newClosingAt" type="datetime-local" required>
+
+      <label for="extensionReason">Motif (5 à 500 caractères)</label>
+      <textarea id="extensionReason" name="reason" required minlength="5" maxlength="500"></textarea>
+
+      <button type="submit">Accorder la prolongation</button>
+    </form>
+  `;
+}
+
+async function renderProgress(target) {
+  const data = await api("/api/admin/progress");
+  const assignments = findArray(data, ["assignments", "progress"]);
+  const totals = data.totals || data.summary || {};
+
+  const summary = Object.entries(totals).map(([key, value]) => ({
+    label: fieldLabels[key] || key,
+    value
+  }));
+
+  target.innerHTML = `
+    <h3>Synthèse</h3>
+    ${renderCards(summary)}
+    <h3>Détail des attributions</h3>
+    ${renderTable(assignments)}
+  `;
+}
+
+async function renderAdminCorrections(target) {
+  const data = await api("/api/admin/correction-requests");
+  const requests = findArray(data, ["requests", "corrections"]);
+
+  target.innerHTML = `
+    <h3>Demandes de correction</h3>
+    ${renderTable(requests, [
+      "id", "table_number", "subject_name",
+      "old_score", "proposed_score", "reason", "status"
+    ])}
+
+    ${requests.filter(row => row.status === "pending").map(row => `
+      <div class="action-list">
+        <strong>Demande #${row.id}</strong>
+        <button type="button"
+          data-action="review-correction"
+          data-id="${row.id}"
+          data-decision="approved">
+          Approuver
+        </button>
+        <button type="button" class="secondary"
+          data-action="review-correction"
+          data-id="${row.id}"
+          data-decision="rejected">
+          Rejeter
+        </button>
+      </div>
+    `).join("")}
+  `;
+}
+
+function resultFilterForm() {
+  return `
+    <form id="resultFilterForm">
+      <label for="resultSession">Session</label>
+      <select id="resultSession" name="sessionId" required>
+        ${optionsForSessions()}
+      </select>
+
+      <label for="resultExam">Examen</label>
+      <select id="resultExam" name="examId" required>
+        ${optionsForExams()}
+      </select>
+
+      <label for="resultClass">Classe</label>
+      <select id="resultClass" name="classId" required>
+        ${optionsForClasses()}
+      </select>
+
+      <button type="submit">Consulter les résultats</button>
+    </form>
+  `;
+}
+
+async function renderResults(target) {
+  await loadAcademicData();
+
+  target.innerHTML = `
+    <h3>Choisir une classe</h3>
+    ${resultFilterForm()}
+    <div id="resultOutput">
+      <p class="help">Sélectionne une session, un examen et une classe.</p>
+    </div>
+  `;
+
+  if (currentResultFilters) {
+    $("resultSession").value = currentResultFilters.sessionId;
+    $("resultExam").value = currentResultFilters.examId;
+    updateClassOptions("resultExam", "resultClass");
+
+    $("resultClass").value = currentResultFilters.classId;
+    await fetchResults(currentResultFilters);
+  }
+}
+
+function updateClassOptions(examSelectId, classSelectId) {
+  const examId = $(examSelectId)?.value || "";
+  const select = $(classSelectId);
+
+  if (!select) return;
+
+  select.innerHTML = optionsForClasses(examId);
+}
+
+async function fetchResults(filters) {
+  const output = $("resultOutput");
+  if (!output) return;
+
+  output.innerHTML = `<p class="help">Chargement des résultats...</p>`;
+
+  const query = new URLSearchParams(filters);
+  const data = await api(`/api/admin/results?${query}`);
+
+  currentResults = data;
+  currentResultFilters = filters;
+
+  const summary = data.summary || {};
+  const publication = data.publication;
+
+  output.innerHTML = `
+    <h3>Synthèse des résultats</h3>
+    ${renderCards([
+      { label: "Candidats", value: summary.totalCandidates },
+      { label: "Classés", value: summary.classified },
+      { label: "Non classés", value: summary.notClassified },
+      { label: "Admis", value: summary.admitted },
+      { label: "Ayant échoué", value: summary.failed },
+      { label: "Matières", value: summary.totalSubjects },
+      { label: "Total coefficients", value: summary.totalCoefficient }
+    ])}
+
+    ${publication ? `
+      <p class="help">
+        Publication n° ${escapeHtml(publication.publicationNumber)}
+        — ${escapeHtml(formatDate(publication.publishedAt))}
+      </p>
+      <p>${escapeHtml(publication.reason || "")}</p>
+    ` : `
+      <p class="help">Ces résultats ne sont pas encore publiés officiellement.</p>
+    `}
+
+    <h3>Résultats individuels</h3>
+    ${renderTable(data.results || [], [
+      "tableNumber", "lastName", "firstName",
+      "sex", "average", "rank", "decision", "missingCount"
+    ])}
+
+    <h3>Publication officielle</h3>
+    <form id="publishForm">
+      <label for="publishReason">Motif de publication ou republication</label>
+      <textarea id="publishReason" name="reason" required minlength="3" maxlength="500"></textarea>
+      <button type="submit">
+        ${publication ? "Republier les résultats" : "Publier les résultats"}
+      </button>
+    </form>
+
+    <h3>Historique des publications</h3>
+    <button type="button" class="secondary" data-action="load-history">
+      Consulter l'historique
+    </button>
+    <div id="publicationHistory"></div>
+  `;
+}
+
+async function loadPublicationHistory() {
+  if (!currentResultFilters) return;
+
+  const query = new URLSearchParams(currentResultFilters);
+  const data = await api(`/api/admin/results/history?${query}`);
+
+  currentPublicationHistory = findArray(data, ["history"]);
+
+  const target = $("publicationHistory");
+  if (!target) return;
+
+  target.innerHTML = `
+    ${renderTable(currentPublicationHistory, [
+      "publication_number", "created_at", "published_by_name",
+      "reason", "total_candidates", "admitted", "failed", "not_classified"
+    ])}
+
+    ${currentPublicationHistory.map(row => `
+      <button type="button" class="secondary"
+        data-action="view-publication" data-id="${row.id}">
+        Consulter la publication n° ${row.publication_number}
+      </button>
+    `).join("")}
+  `;
+}
+
+async function viewPublication(publicationId) {
+  const data = await api(
+    `/api/admin/results/history/${encodeURIComponent(publicationId)}`
+  );
+
+  selectedHistoryPublication = data;
+
+  const target = $("publicationHistory");
+  if (!target) return;
+
+  target.innerHTML = `
+    <h4>Publication n° ${escapeHtml(data.publication.publication_number)}</h4>
+    <p>${escapeHtml(data.publication.session_name)} —
+       ${escapeHtml(data.publication.exam_name)} —
+       ${escapeHtml(data.publication.class_name)}</p>
+    <p>Publié par : ${escapeHtml(data.publication.published_by_name)}</p>
+    <p>Motif : ${escapeHtml(data.publication.reason)}</p>
+    ${renderTable(data.results, [
+      "tableNumber", "lastName", "firstName",
+      "average", "rank", "decision", "missingCount"
+    ])}
+    <button type="button" class="secondary" data-action="load-history">
+      Retour à l'historique
+    </button>
+  `;
+}
+
+async function loadTeacherView(viewId) {
+  if (viewId === "teacherOverview") {
+    await renderTeacherAssignments();
+  } else if (viewId === "teacherMarksView") {
+    await renderTeacherMarks();
+  } else if (viewId === "teacherCorrectionsView") {
+    await renderTeacherCorrections();
+  }
+}
+
+async function renderTeacherAssignments() {
+  const target = $("teacherAssignmentsContent");
+  if (!target) return;
+
+  const data = await api("/api/teacher/assignments");
+  currentTeacherAssignments = findArray(data, ["assignments"]);
+
+  target.innerHTML = renderTable(currentTeacherAssignments, [
+    "session_name", "exam_name", "class_name",
+    "subject_name", "coefficient", "opens_at", "closes_at"
+  ]);
+
+  target.innerHTML += `
+    <h3>Mes matières</h3>
+    ${currentTeacherAssignments.map(row => `
+      <button type="button" class="secondary"
+        data-action="select-assignment" data-id="${row.id}">
+        ${escapeHtml(row.class_name)} — ${escapeHtml(row.subject_name)}
+      </button>
+    `).join("")}
+  `;
+}
+
+async function renderTeacherMarks() {
+  const target = $("teacherMarksContent");
+  if (!target) return;
+
+  if (!currentTeacherAssignments.length) {
+    const data = await api("/api/teacher/assignments");
+    currentTeacherAssignments = findArray(data, ["assignments"]);
+  }
+
+  target.innerHTML = `
+    <label for="teacherAssignmentSelect">Attribution</label>
+    <select id="teacherAssignmentSelect">
+      ${selectOptions(
+        currentTeacherAssignments,
+        "id",
+        row => `${row.class_name} — ${row.subject_name}`
+      )}
+    </select>
+    <div id="teacherCandidatesOutput"></div>
+  `;
+
+  if (currentTeacherAssignments.length) {
+    selectedTeacherAssignment = currentTeacherAssignments[0].id;
+    $("teacherAssignmentSelect").value = selectedTeacherAssignment;
+    await loadTeacherCandidates(selectedTeacherAssignment);
+  }
+}
+
+async function loadTeacherCandidates(assignmentId) {
+  const target = $("teacherCandidatesOutput");
+  if (!target) return;
+
+  target.innerHTML = `<p class="help">Chargement des candidats...</p>`;
+
+  const data = await api(
+    `/api/teacher/assignments/${encodeURIComponent(assignmentId)}/candidates`
+  );
+
+  const candidates = findArray(data, ["candidates"]);
+
+  target.innerHTML = `
+    <h3>Candidats et notes</h3>
+    ${renderTable(candidates, [
+      "table_number", "score", "mark_entered", "mark_locked"
+    ])}
+
+    <h3>Saisir une note</h3>
+    <form id="markForm">
+      <input type="hidden" name="assignmentId" value="${escapeHtml(assignmentId)}">
+
+      <label for="markCandidate">Numéro de table</label>
+      <select id="markCandidate" name="candidateId" required>
+        ${selectOptions(
+          candidates.filter(row => !row.mark_entered),
+          "candidate_id",
+          row => row.table_number
+        )}
+      </select>
+
+      <label for="markScore">Note sur 20</label>
+      <input id="markScore" name="score" type="number"
+        min="0" max="20" step="0.01" required>
+
+      <button type="submit">Enregistrer la note</button>
+    </form>
+  `;
+}
+
+async function renderTeacherCorrections() {
+  const target = $("teacherCorrectionsContent");
+  if (!target) return;
+
+  const data = await api("/api/teacher/correction-requests");
+  const requests = findArray(data, ["requests", "corrections"]);
+
+  target.innerHTML = `
+    <h3>Mes demandes de correction</h3>
+    ${renderTable(requests, [
+      "id", "table_number", "subject_name",
+      "old_score", "proposed_score", "reason", "status"
+    ])}
+
+    <h3>Demander une correction</h3>
+    <p class="help">
+      Sélectionne une note déjà enregistrée et indique la note souhaitée
+      avec un motif précis.
+    </p>
+    <form id="teacherCorrectionForm">
+      <label for="correctionAssignment">Attribution</label>
+      <select id="correctionAssignment" name="assignmentId" required>
+        ${selectOptions(
+          currentTeacherAssignments,
+          "id",
+          row => `${row.class_name} — ${row.subject_name}`
+        )}
+      </select>
+
+      <label for="correctionMark">Candidat et note</label>
+      <select id="correctionMark" name="markId" required></select>
+
+      <label for="correctionScore">Nouvelle note</label>
+      <input id="correctionScore" name="proposedScore"
+        type="number" min="0" max="20" step="0.01" required>
+
+      <label for="correctionReason">Motif</label>
+      <textarea id="correctionReason" name="reason"
+        minlength="5" maxlength="500" required></textarea>
+
+      <button type="submit">Envoyer la demande</button>
+    </form>
+  `;
+
+  if (currentTeacherAssignments.length) {
+    await loadCorrectionMarks(currentTeacherAssignments[0].id);
+  }
+}
+
+async function loadCorrectionMarks(assignmentId) {
+  const select = $("correctionMark");
+  if (!select) return;
+
+  const data = await api(
+    `/api/teacher/assignments/${encodeURIComponent(assignmentId)}/candidates`
+  );
+
+  const candidates = findArray(data, ["candidates"]).filter(
+    row => row.mark_id && row.mark_entered
+  );
+
+  select.innerHTML = candidates.map(row => `
+    <option value="${escapeHtml(row.mark_id)}">
+      Table ${escapeHtml(row.table_number)} — note ${escapeHtml(row.score)}
+    </option>
+  `).join("");
 }
 
 function displayUser(user) {
   currentUser = user;
 
-  if (user.mustChangePassword || user.must_change_password) {
-    showPanel("passwordPanel");
-    return;
-  }
-
-  showDashboardForRole(user);
-}
-
-function handleExpiredSession(error) {
-  if (error.status !== 401) return false;
-
-  currentUser = null;
-  currentTeacherAssignments = [];
-
-  showPanel("loginPanel");
-  showMessage("Ta session a expiré. Connecte-toi à nouveau.", true);
-
-  return true;
-}
-
-/* =========================================================
-   TABLEAU DE BORD ADMINISTRATEUR
-   ========================================================= */
-
-async function openAdminView(viewId) {
-  const view = adminViews[viewId];
-
-  if (!view || currentUser?.role !== "admin") return;
-
-  clearMessage();
-  setActiveNavigation(viewId);
-
-  const target = document.getElementById(view.target);
-  if (!target) return;
-
-  target.innerHTML =
-    '<p class="loading-state">Chargement des données…</p>';
-
-  try {
-    if (viewId === "resultsView") {
-      await renderAdminResults(target);
-      return;
-    }
-
-    const data = await api(view.endpoint);
-
-    if (viewId === "adminOverview") {
-      const totals = data.totals || {};
-      const assignments = data.assignments || [];
-
-      target.innerHTML = `
-        <section class="data-section">
-          <h3>Indicateurs généraux</h3>
-          <div id="adminProgressTotals"></div>
-        </section>
-        <section class="data-section">
-          <h3>Progression par attribution</h3>
-          <div id="adminProgressAssignments"></div>
-        </section>
-      `;
-
-      renderSummary(
-        document.getElementById("adminProgressTotals"),
-        totals
-      );
-
-      renderTable(
-        document.getElementById("adminProgressAssignments"),
-        assignments,
-        "Aucune attribution disponible."
-      );
-
-      return;
-    }
-
-    if (viewId === "correctionsView") {
-      renderAdminCorrectionRequests(target, data.requests || []);
-      return;
-    }
-
-    if (viewId === "teachersView") {
-      renderAdminTeachers(target, data.teachers || []);
-      return;
-    }
-
-    renderData(target, data);
-  } catch (error) {
-    if (handleExpiredSession(error)) return;
-
-    target.textContent = error.message;
-    showMessage(`Impossible de charger « ${view.title} ».`, true);
+  const status = $("connectionStatus");
+  if (status) {
+    status.textContent = `Connecté : ${user.full_name || user.username}`;
   }
 }
-
-/* =========================================================
-   GESTION ADMINISTRATEUR DES ENSEIGNANTS
-   ========================================================= */
-
-function renderAdminTeachers(target, teachers) {
-  if (!target) return;
-
-  target.innerHTML = `
-    <section class="data-section">
-      <h3>Créer un compte enseignant</h3>
-
-      <p class="help">
-        Le compte sera créé avec le mot de passe temporaire
-        <strong>123456</strong>. L'enseignant devra le changer
-        dès sa première connexion.
-      </p>
-
-      <form id="createTeacherForm">
-        <div class="field-group">
-          <label for="newTeacherName">Nom complet</label>
-          <input
-            type="text"
-            id="newTeacherName"
-            name="fullName"
-            minlength="2"
-            maxlength="100"
-            autocomplete="name"
-            required
-          >
-        </div>
-
-        <div class="field-group">
-          <label for="newTeacherUsername">Identifiant de connexion</label>
-          <input
-            type="text"
-            id="newTeacherUsername"
-            name="username"
-            minlength="3"
-            maxlength="40"
-            pattern="[a-zA-Z0-9._-]{3,40}"
-            autocomplete="off"
-            required
-          >
-          <p class="help">
-            3 à 40 caractères : lettres, chiffres, point,
-            tiret ou tiret bas.
-          </p>
-        </div>
-
-        <button type="submit">Créer l'enseignant</button>
-      </form>
-    </section>
-
-    <section class="data-section">
-      <h3>Comptes enseignants</h3>
-      <div id="teachersList"></div>
-    </section>
-  `;
-
-  const list = document.getElementById("teachersList");
-
-  if (!teachers.length) {
-    list.innerHTML =
-      '<p class="empty-state">Aucun compte enseignant enregistré.</p>';
-  } else {
-    const rows = teachers.map(teacher => {
-      const id = Number(teacher.id);
-      const role = String(teacher.role || "");
-      const isAdmin = role === "admin";
-      const isActive = Number(teacher.is_active) === 1;
-      const mustChange = Number(teacher.must_change_password) === 1;
-
-      return `
-        <tr>
-          <td>${escapeHtml(teacher.full_name || "—")}</td>
-          <td>${escapeHtml(teacher.username || "—")}</td>
-          <td>${escapeHtml(role === "admin" ? "Administrateur" : "Enseignant")}</td>
-          <td>${isActive ? "Actif" : "Désactivé"}</td>
-          <td>${mustChange ? "Oui" : "Non"}</td>
-          <td>
-            ${
-              isAdmin
-                ? '<span class="help">Compte administrateur protégé</span>'
-                : `
-                  <div class="action-buttons">
-                    <button
-                      type="button"
-                      data-teacher-action="status"
-                      data-teacher-id="${escapeHtml(id)}"
-                      data-active="${isActive ? "false" : "true"}"
-                    >
-                      ${isActive ? "Désactiver" : "Activer"}
-                    </button>
-
-                    <button
-                      type="button"
-                      data-teacher-action="reset"
-                      data-teacher-id="${escapeHtml(id)}"
-                    >
-                      Réinitialiser le mot de passe
-                    </button>
-                  </div>
-                `
-            }
-          </td>
-        </tr>
-      `;
-    }).join("");
-
-    list.innerHTML = `
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Nom complet</th>
-              <th>Identifiant</th>
-              <th>Rôle</th>
-              <th>État du compte</th>
-              <th>Changement de mot de passe requis</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-      <p class="table-count">${teachers.length} compte(s)</p>
-    `;
-  }
-
-  const createForm = document.getElementById("createTeacherForm");
-
-  createForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    clearMessage();
-
-    const button = createForm.querySelector('[type="submit"]');
-    button.disabled = true;
-
-    const fullName = createForm.elements.fullName.value.trim();
-    const username = createForm.elements.username.value.trim();
-
-    if (
-      fullName.length < 2 ||
-      fullName.length > 100 ||
-      !/^[a-zA-Z0-9._-]{3,40}$/.test(username)
-    ) {
-      showMessage("Vérifie le nom complet et l'identifiant.", true);
-      button.disabled = false;
-      return;
-    }
-
-    try {
-      const result = await api("/api/admin/teachers", {
-        method: "POST",
-        body: {
-          fullName,
-          username
-        }
-      });
-
-      createForm.reset();
-
-      showMessage(
-        result.message ||
-        "Enseignant créé. Mot de passe initial : 123456."
-      );
-
-      await openAdminView("teachersView");
-    } catch (error) {
-      if (handleExpiredSession(error)) return;
-
-      showMessage(error.message, true);
-      button.disabled = false;
-    }
-  });
-
-  list.onclick = async event => {
-    const button = event.target.closest("[data-teacher-action]");
-    if (!button) return;
-
-    const teacherId = Number(button.dataset.teacherId);
-    const action = button.dataset.teacherAction;
-
-    if (!Number.isSafeInteger(teacherId) || teacherId <= 0) {
-      showMessage("Identifiant enseignant invalide.", true);
-      return;
-    }
-
-    if (action === "status") {
-      const active = button.dataset.active === "true";
-
-      const confirmed = window.confirm(
-        active
-          ? "Confirmer l'activation de ce compte enseignant ?"
-          : "Confirmer la désactivation de ce compte ? L'enseignant sera déconnecté."
-      );
-
-      if (!confirmed) return;
-
-      button.disabled = true;
-
-      try {
-        const result = await api(
-          `/api/admin/teachers/${teacherId}/status`,
-          {
-            method: "PATCH",
-            body: { active }
-          }
-        );
-
-        showMessage(result.message || "Statut du compte modifié.");
-        await openAdminView("teachersView");
-      } catch (error) {
-        if (handleExpiredSession(error)) return;
-
-        showMessage(error.message, true);
-        button.disabled = false;
-      }
-
-      return;
-    }
-
-    if (action === "reset") {
-      const confirmed = window.confirm(
-        "Réinitialiser le mot de passe de cet enseignant à 123456 ? Il devra le changer à sa prochaine connexion et ses sessions seront invalidées."
-      );
-
-      if (!confirmed) return;
-
-      button.disabled = true;
-
-      try {
-        const result = await api(
-          `/api/admin/teachers/${teacherId}/reset-password`,
-          {
-            method: "POST"
-          }
-        );
-
-        showMessage(
-          result.message ||
-          "Mot de passe réinitialisé à 123456."
-        );
-
-        await openAdminView("teachersView");
-      } catch (error) {
-        if (handleExpiredSession(error)) return;
-
-        showMessage(error.message, true);
-        button.disabled = false;
-      }
-    }
-  };
-}
-
-/* =========================================================
-   RÉSULTATS : FILTRES SESSION / EXAMEN / CLASSE
-   ========================================================= */
-
-async function renderAdminResults(target) {
-  const data = await api("/api/admin/academics");
-
-  const sessions = data.sessions || [];
-  const exams = data.exams || [];
-  const classes = data.classes || [];
-
-  if (!sessions.length || !exams.length || !classes.length) {
-    target.innerHTML =
-      '<p class="empty-state">Les sessions, examens ou classes ne sont pas encore configurés.</p>';
-    return;
-  }
-
-  target.innerHTML = `
-    <form id="adminResultsFilter" class="data-section">
-      <h3>Consulter les résultats</h3>
-
-      <div class="field-group">
-        <label for="resultsSession">Session académique</label>
-        <select id="resultsSession" name="sessionId" required>
-          ${sessions.map(session => `
-            <option value="${escapeHtml(session.id)}">
-              ${escapeHtml(session.name)}
-              ${Number(session.is_active) === 1 ? " (active)" : ""}
-            </option>
-          `).join("")}
-        </select>
-      </div>
-
-      <div class="field-group">
-        <label for="resultsExam">Examen</label>
-        <select id="resultsExam" name="examId" required>
-          ${exams.map(exam => `
-            <option value="${escapeHtml(exam.id)}">
-              ${escapeHtml(exam.name || exam.code)}
-            </option>
-          `).join("")}
-        </select>
-      </div>
-
-      <div class="field-group">
-        <label for="resultsClass">Classe</label>
-        <select id="resultsClass" name="classId" required></select>
-      </div>
-
-      <button type="submit">Afficher les résultats</button>
-    </form>
-
-    <div id="adminResultsData" aria-live="polite">
-      <p class="help">Sélectionne une session, un examen et une classe.</p>
-    </div>
-  `;
-
-  const examSelect = document.getElementById("resultsExam");
-  const classSelect = document.getElementById("resultsClass");
-
-  function updateClasses() {
-    const examId = Number(examSelect.value);
-
-    const filtered = classes.filter(schoolClass =>
-      Number(schoolClass.exam_id) === examId
-    );
-
-    classSelect.innerHTML = filtered.map(schoolClass => `
-      <option value="${escapeHtml(schoolClass.id)}">
-        ${escapeHtml(schoolClass.name || schoolClass.code)}
-      </option>
-    `).join("");
-
-    classSelect.disabled = filtered.length === 0;
-  }
-
-  examSelect.addEventListener("change", updateClasses);
-  updateClasses();
-
-  document.getElementById("adminResultsFilter").addEventListener(
-    "submit",
-    async event => {
-      event.preventDefault();
-
-      const resultsTarget = document.getElementById("adminResultsData");
-
-      if (!classSelect.value) {
-        resultsTarget.innerHTML =
-          '<p class="empty-state">Aucune classe disponible pour cet examen.</p>';
-        return;
-      }
-
-      const sessionId = document.getElementById("resultsSession").value;
-      const examId = examSelect.value;
-      const classId = classSelect.value;
-
-      resultsTarget.innerHTML =
-        '<p class="loading-state">Calcul et chargement des résultats…</p>';
-
-      try {
-        const params = new URLSearchParams({
-          sessionId,
-          examId,
-          classId
-        });
-
-        const result = await api(
-          `/api/admin/results?${params.toString()}`
-        );
-
-        renderData(
-          resultsTarget,
-          result,
-          "Aucun résultat disponible pour cette sélection."
-        );
-      } catch (error) {
-        if (handleExpiredSession(error)) return;
-
-        resultsTarget.textContent = error.message;
-      }
-    }
-  );
-}
-
-/* =========================================================
-   GESTION ADMINISTRATEUR DES DEMANDES DE CORRECTION
-   ========================================================= */
-
-function renderAdminCorrectionRequests(target, requests) {
-  if (!requests.length) {
-    renderTable(target, [], "Aucune demande de correction.");
-    return;
-  }
-
-  const rowsHtml = requests.map(request => {
-    const id = request.id;
-    const status = String(request.status || "").toLowerCase();
-    const pending = status === "pending";
-
-    return `
-      <tr>
-        <td>${escapeHtml(id)}</td>
-        <td>${escapeHtml(request.requested_by_name || request.teacher_name || "—")}</td>
-        <td>${escapeHtml(request.session_name || "—")}</td>
-        <td>${escapeHtml(request.exam_name || request.exam_code || "—")}</td>
-        <td>${escapeHtml(request.class_name || request.class_code || "—")}</td>
-        <td>${escapeHtml(request.subject_name || "—")}</td>
-        <td>${escapeHtml(request.table_number || "—")}</td>
-        <td>${escapeHtml(formatValue(request.old_score ?? request.oldScore))}</td>
-        <td>${escapeHtml(formatValue(request.proposed_score ?? request.proposedScore))}</td>
-        <td>${escapeHtml(request.reason || "—")}</td>
-        <td>${escapeHtml(request.status || "—")}</td>
-        <td>
-          ${pending ? `
-            <form class="correction-review-form"
-                  data-request-id="${escapeHtml(id)}">
-              <label>
-                Motif en cas de rejet
-                <textarea name="reviewReason"
-                          minlength="5"
-                          maxlength="500"
-                          placeholder="Motif obligatoire si rejet"></textarea>
-              </label>
-              <div class="action-buttons">
-                <button type="button"
-                        data-review-decision="approved">
-                  Approuver
-                </button>
-                <button type="button"
-                        data-review-decision="rejected">
-                  Rejeter
-                </button>
-              </div>
-            </form>
-          ` : "Déjà traitée"}
-        </td>
-      </tr>
-    `;
-  }).join("");
-
-  target.innerHTML = `
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Demandeur</th>
-            <th>Session</th>
-            <th>Examen</th>
-            <th>Classe</th>
-            <th>Matière</th>
-            <th>Table</th>
-            <th>Ancienne note</th>
-            <th>Note proposée</th>
-            <th>Motif</th>
-            <th>Statut</th>
-            <th>Traitement</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-    <p class="table-count">${requests.length} demande(s)</p>
-  `;
-
-  target.onclick = async event => {
-    const button = event.target.closest("[data-review-decision]");
-    if (!button) return;
-
-    const form = button.closest(".correction-review-form");
-    const requestId = Number(form?.dataset.requestId);
-    const decision = button.dataset.reviewDecision;
-    const reviewReason =
-      form?.querySelector('[name="reviewReason"]')?.value.trim() || "";
-
-    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
-      showMessage("Identifiant de demande invalide.", true);
-      return;
-    }
-
-    if (decision === "rejected" && reviewReason.length < 5) {
-      showMessage(
-        "Le motif du rejet doit contenir au moins 5 caractères.",
-        true
-      );
-      return;
-    }
-
-    button.disabled = true;
-
-    try {
-      const result = await api(
-        `/api/admin/correction-requests/${requestId}/review`,
-        {
-          method: "POST",
-          body: {
-            decision,
-            reason: reviewReason
-          }
-        }
-      );
-
-      showMessage(result.message || "Demande traitée.");
-      await openAdminView("correctionsView");
-    } catch (error) {
-      if (handleExpiredSession(error)) return;
-
-      showMessage(error.message, true);
-      button.disabled = false;
-    }
-  };
-}
-
-/* =========================================================
-   ESPACE ENSEIGNANT
-   ========================================================= */
-
-async function loadTeacherAssignments() {
-  const data = await api("/api/teacher/assignments");
-
-  currentTeacherAssignments = findArray(data, [
-    "assignments",
-    "items",
-    "rows"
-  ]);
-
-  return currentTeacherAssignments;
-}
-
-function getAssignmentId(assignment) {
-  return assignment.id ??
-    assignment.assignmentId ??
-    assignment.assignment_id;
-}
-
-function getAssignmentLabel(assignment) {
-  const exam = assignment.examName ?? assignment.exam_name;
-  const schoolClass = assignment.className ?? assignment.class_name;
-  const subject = assignment.subjectName ?? assignment.subject_name;
-
-  return [
-    exam,
-    schoolClass,
-    subject
-  ].filter(Boolean).join(" — ");
-}
-
-async function openTeacherView(viewId) {
-  const view = teacherViews[viewId];
-
-  if (
-    !view ||
-    !["teacher", "admin"].includes(currentUser?.role)
-  ) return;
-
-  clearMessage();
-  setActiveNavigation(viewId);
-
-  const target = document.getElementById(view.target);
-  if (!target) return;
-
-  target.innerHTML =
-    '<p class="loading-state">Chargement des données…</p>';
-
-  try {
-    if (viewId === "teacherOverview") {
-      const assignments = await loadTeacherAssignments();
-
-      renderTable(
-        target,
-        assignments,
-        "Aucune attribution pour le moment."
-      );
-
-      return;
-    }
-
-    if (viewId === "teacherMarksView") {
-      await renderTeacherMarksView(target);
-      return;
-    }
-
-    if (viewId === "teacherCorrectionsView") {
-      await renderTeacherCorrections(target);
-    }
-  } catch (error) {
-    if (handleExpiredSession(error)) return;
-
-    target.textContent = error.message;
-    showMessage(`Impossible de charger « ${view.title} ».`, true);
-  }
-}
-
-async function renderTeacherMarksView(target) {
-  const assignments = await loadTeacherAssignments();
-
-  if (!assignments.length) {
-    target.innerHTML =
-      '<p class="empty-state">Aucune attribution disponible.</p>';
-    return;
-  }
-
-  const options = assignments.map(assignment => {
-    const id = getAssignmentId(assignment);
-
-    if (id === null || id === undefined) return "";
-
-    const label = getAssignmentLabel(assignment) ||
-      `Attribution ${id}`;
-
-    return `
-      <option value="${escapeHtml(id)}">
-        ${escapeHtml(label)}
-      </option>
-    `;
-  }).join("");
-
-  target.innerHTML = `
-    <div class="field-group">
-      <label for="teacherAssignmentSelect">
-        Choisir une attribution
-      </label>
-      <select id="teacherAssignmentSelect">
-        ${options}
-      </select>
-    </div>
-    <div id="teacherCandidateList" aria-live="polite">
-      <p class="help">
-        Choisis une attribution pour afficher les numéros de table.
-      </p>
-    </div>
-  `;
-
-  const select = document.getElementById("teacherAssignmentSelect");
-
-  select.addEventListener("change", () => {
-    loadTeacherCandidates(select.value);
-  });
-
-  if (select.value) {
-    await loadTeacherCandidates(select.value);
-  }
-}
-
-async function loadTeacherCandidates(assignmentId) {
-  const target = document.getElementById("teacherCandidateList");
-
-  if (!target || !assignmentId) return;
-
-  target.innerHTML =
-    '<p class="loading-state">Chargement des candidats…</p>';
-
-  try {
-    const data = await api(
-      `/api/teacher/assignments/${encodeURIComponent(assignmentId)}/candidates`
-    );
-
-    const rows = findArray(data, [
-      "candidates",
-      "items",
-      "rows"
-    ]);
-
-    const deadline = data.deadline || {};
-
-    if (!rows.length) {
-      target.innerHTML =
-        '<p class="empty-state">Aucun candidat dans cette attribution.</p>';
-      return;
-    }
-
-    const candidatesHtml = rows.map(row => {
-      const candidateId = row.candidate_id;
-      const markId = row.mark_id;
-      const tableNumber = row.table_number ?? "—";
-      const entered = Number(row.mark_entered) === 1;
-      const locked = Number(row.mark_locked) === 1;
-
-      const score = row.score === null || row.score === undefined
-        ? ""
-        : row.score;
-
-      return `
-        <tr>
-          <td>${escapeHtml(tableNumber)}</td>
-          <td>
-            ${entered
-              ? escapeHtml(score)
-              : `
-                <form class="mark-entry-form"
-                      data-candidate-id="${escapeHtml(candidateId)}">
-                  <input
-                    type="number"
-                    name="score"
-                    min="0"
-                    max="20"
-                    step="0.01"
-                    required
-                    aria-label="Note du candidat ${escapeHtml(tableNumber)}"
-                    placeholder="0 à 20"
-                  >
-                  <button type="submit">Enregistrer</button>
-                </form>
-              `
-            }
-          </td>
-          <td>
-            ${entered
-              ? (locked ? "Enregistrée et verrouillée" : "Déjà saisie")
-              : "En attente"
-            }
-          </td>
-          <td>
-            ${entered && markId ? `
-              <details>
-                <summary>Demander une correction</summary>
-                <form class="mark-correction-form"
-                      data-mark-id="${escapeHtml(markId)}">
-                  <label>
-                    Nouvelle note / 20
-                    <input type="number"
-                           name="proposedScore"
-                           min="0"
-                           max="20"
-                           step="0.01"
-                           required>
-                  </label>
-                  <label>
-                    Motif de la correction
-                    <textarea name="reason"
-                              minlength="5"
-                              maxlength="500"
-                              required></textarea>
-                  </label>
-                  <button type="submit">Envoyer la demande</button>
-                </form>
-              </details>
-            ` : "—"}
-          </td>
-        </tr>
-      `;
-    }).join("");
-
-    target.innerHTML = `
-      <div class="data-section">
-        <h3>Liste anonyme des candidats</h3>
-        <p class="help">
-          Les noms et prénoms des candidats ne sont jamais affichés.
-        </p>
-        <p class="help">
-          Ouverture : ${escapeHtml(deadline.opens_at || "Non renseignée")}
-          <br>
-          Clôture effective :
-          ${escapeHtml(deadline.effective_closing_at || deadline.closes_at || "Non renseignée")}
-        </p>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Numéro de table</th>
-                <th>Note / 20</th>
-                <th>État</th>
-                <th>Correction</th>
-              </tr>
-            </thead>
-            <tbody>${candidatesHtml}</tbody>
-          </table>
-        </div>
-      </div>
-    `;
-
-    target.onsubmit = async event => {
-      const markForm = event.target.closest(".mark-entry-form");
-      const correctionForm = event.target.closest(".mark-correction-form");
-
-      if (!markForm && !correctionForm) return;
-
-      event.preventDefault();
-
-      if (correctionForm) {
-        await submitTeacherCorrection(correctionForm);
-        return;
-      }
-
-      const candidateId = Number(markForm.dataset.candidateId);
-      const scoreInput = markForm.querySelector('[name="score"]');
-      const score = scoreInput.value;
-
-      if (
-        !Number.isSafeInteger(candidateId) ||
-        candidateId <= 0 ||
-        score === "" ||
-        !Number.isFinite(Number(score)) ||
-        Number(score) < 0 ||
-        Number(score) > 20
-      ) {
-        showMessage("Vérifie le numéro du candidat et la note.", true);
-        return;
-      }
-
-      const button = markForm.querySelector('button[type="submit"]');
-      button.disabled = true;
-
-      try {
-        const result = await api("/api/teacher/marks", {
-          method: "POST",
-          body: {
-            assignmentId: Number(assignmentId),
-            candidateId,
-            score: Number(score)
-          }
-        });
-
-        showMessage(
-          result.message || "Note enregistrée et verrouillée."
-        );
-
-        await loadTeacherCandidates(assignmentId);
-      } catch (error) {
-        if (handleExpiredSession(error)) return;
-
-        showMessage(error.message, true);
-        button.disabled = false;
-      }
-    };
-  } catch (error) {
-    if (handleExpiredSession(error)) return;
-
-    target.textContent = error.message;
-  }
-}
-
-async function submitTeacherCorrection(form) {
-  const markId = Number(form.dataset.markId);
-  const proposedScore =
-    form.querySelector('[name="proposedScore"]').value;
-  const reason =
-    form.querySelector('[name="reason"]').value.trim();
-  const button = form.querySelector('button[type="submit"]');
-
-  if (
-    !Number.isSafeInteger(markId) ||
-    markId <= 0 ||
-    proposedScore === "" ||
-    !Number.isFinite(Number(proposedScore)) ||
-    Number(proposedScore) < 0 ||
-    Number(proposedScore) > 20 ||
-    reason.length < 5 ||
-    reason.length > 500
-  ) {
-    showMessage(
-      "Vérifie la note proposée et le motif (5 à 500 caractères).",
-      true
-    );
-    return;
-  }
-
-  button.disabled = true;
-
-  try {
-    const result = await api("/api/teacher/correction-requests", {
-      method: "POST",
-      body: {
-        markId,
-        proposedScore: Number(proposedScore),
-        reason
-      }
-    });
-
-    showMessage(result.message || "Demande de correction envoyée.");
-
-    form.reset();
-    button.disabled = false;
-  } catch (error) {
-    if (handleExpiredSession(error)) return;
-
-    showMessage(error.message, true);
-    button.disabled = false;
-  }
-}
-
-/* =========================================================
-   HISTORIQUE DES DEMANDES DE CORRECTION ENSEIGNANT
-   ========================================================= */
-
-async function renderTeacherCorrections(target) {
-  if (!target) return;
-
-  const data = await api("/api/teacher/correction-requests");
-
-  const requests = data.requests || [];
-
-  renderData(
-    target,
-    requests,
-    "Tu n'as encore soumis aucune demande de correction."
-  );
-}
-
-/* =========================================================
-   NAVIGATION
-   ========================================================= */
-
-document.querySelectorAll("[data-view]").forEach(button => {
-  button.addEventListener("click", () => {
-    const viewId = button.dataset.view;
-
-    if (adminViews[viewId]) {
-      openAdminView(viewId);
-      return;
-    }
-
-    if (teacherViews[viewId]) {
-      openTeacherView(viewId);
-    }
-  });
-});
-
-/* =========================================================
-   INITIALISATION
-   ========================================================= */
 
 async function initialize() {
-  showPanel("loading");
-  clearMessage();
-
   try {
-    const health = await api("/api/health");
+    clearMessage();
+    showPanel("loading");
 
-    const connectionStatus =
-      document.getElementById("connectionStatus");
+    await api("/api/health");
 
-    if (connectionStatus) {
-      connectionStatus.textContent =
-        health.database === "connected"
-          ? "Base de données connectée"
-          : "Base de données indisponible";
-    }
+    const setup = await api("/api/setup-status");
 
-    const status = await api("/api/setup-status");
-
-    if (status.setupRequired) {
+    if (setup.setupRequired) {
       showPanel("setupPanel");
       return;
     }
 
     try {
-      const user = await api("/api/me");
-      displayUser(user);
-      return;
-    } catch (error) {
-      if (
-        error.status !== 401 &&
-        !error.message.includes("Non connecté")
-      ) {
-        throw error;
+      const data = await api("/api/me");
+
+      if (data.mustChangePassword) {
+        currentUser = data.user || data;
+        showPanel("passwordPanel");
+        return;
       }
+
+      displayUser(data.user || data);
+      showDashboardForRole();
+      return;
+
+    } catch {
+      showPanel("loginPanel");
     }
 
-    showPanel("loginPanel");
   } catch (error) {
     showPanel("loginPanel");
-
-    showMessage(
-      "Impossible de joindre le serveur. Vérifie le déploiement et la base D1.",
-      true
-    );
-
-    const connectionStatus =
-      document.getElementById("connectionStatus");
-
-    if (connectionStatus) {
-      connectionStatus.textContent = "Serveur indisponible";
-    }
+    showMessage(error.message, "error");
   }
 }
 
-/* =========================================================
-   CRÉATION DU PREMIER ADMINISTRATEUR
-   ========================================================= */
+function formObject(form) {
+  return Object.fromEntries(new FormData(form).entries());
+}
 
-document.getElementById("setupForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  clearMessage();
+function localDateToIso(value) {
+  if (!value) return "";
 
-  const form = event.currentTarget;
-  const button = event.submitter || form.querySelector('[type="submit"]');
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
 
-  if (button) button.disabled = true;
+  return date.toISOString();
+}
+
+async function handleFormSubmit(event) {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+
+  const id = form.id;
 
   try {
-    const result = await api("/api/setup", {
-      method: "POST",
-      body: {
-        setupSecret: document.getElementById("setupSecret").value,
-        fullName: document.getElementById("setupName").value,
-        username: document.getElementById("setupUsername").value,
-        password: document.getElementById("setupPassword").value
-      }
-    });
+    clearMessage();
 
-    form.reset();
-    showPanel("loginPanel");
-    showMessage(result.message || "Compte administrateur créé.");
+    if (id === "setupForm") {
+      event.preventDefault();
+
+      const result = await api("/api/setup", {
+        method: "POST",
+        body: JSON.stringify({
+          setupSecret: $("setupSecret").value,
+          fullName: $("setupName").value,
+          username: $("setupUsername").value,
+          password: $("setupPassword").value
+        })
+      });
+
+      showMessage(result.message || "Administrateur créé.", "success");
+      form.reset();
+      showPanel("loginPanel");
+      return;
+    }
+
+    if (id === "loginForm") {
+      event.preventDefault();
+
+      const result = await api("/api/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: $("username").value,
+          password: $("password").value
+        })
+      });
+
+      const user = result.user || result;
+
+      if (result.mustChangePassword || user.must_change_password) {
+        currentUser = user;
+        showPanel("passwordPanel");
+        showMessage("Tu dois changer ton mot de passe avant de continuer.");
+        return;
+      }
+
+      displayUser(user);
+      showDashboardForRole();
+      form.reset();
+      return;
+    }
+
+    if (id === "passwordForm") {
+      event.preventDefault();
+
+      const result = await api("/api/change-password", {
+        method: "POST",
+        body: JSON.stringify({
+          currentPassword: $("currentPassword").value,
+          newPassword: $("newPassword").value
+        })
+      });
+
+      form.reset();
+      currentUser = null;
+      showMessage(result.message || "Mot de passe modifié. Connecte-toi à nouveau.", "success");
+      showPanel("loginPanel");
+      return;
+    }
+
+    if (id === "sessionForm") {
+      event.preventDefault();
+
+      await api("/api/admin/sessions", {
+        method: "POST",
+        body: JSON.stringify({ name: $("sessionName").value })
+      });
+
+      showMessage("Session créée.", "success");
+      await renderSessions($("sessionsContent"));
+      return;
+    }
+
+    if (id === "teacherForm") {
+      event.preventDefault();
+
+      await api("/api/admin/teachers", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: $("teacherFullName").value,
+          username: $("teacherUsername").value
+        })
+      });
+
+      showMessage("Compte enseignant créé. Mot de passe provisoire : 123456.", "success");
+      await renderTeachers($("teachersContent"));
+      return;
+    }
+
+    if (id === "subjectForm") {
+      event.preventDefault();
+
+      await api("/api/admin/subjects", {
+        method: "POST",
+        body: JSON.stringify({ name: $("subjectName").value })
+      });
+
+      showMessage("Matière créée.", "success");
+      await renderAcademics($("academicsContent"));
+      return;
+    }
+
+    if (id === "assignmentForm") {
+      event.preventDefault();
+
+      const body = formObject(form);
+      body.sessionId = Number(body.sessionId);
+      body.examId = Number(body.examId);
+      body.classId = Number(body.classId);
+      body.subjectId = Number(body.subjectId);
+      body.teacherId = Number(body.teacherId);
+      body.coefficient = Number(body.coefficient);
+
+      await api("/api/admin/assignments", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+
+      showMessage("Attribution créée.", "success");
+      await renderAcademics($("academicsContent"));
+      return;
+    }
+
+    if (id === "candidateForm") {
+      event.preventDefault();
+
+      const body = formObject(form);
+      body.sessionId = Number(body.sessionId);
+      body.classId = Number(body.classId);
+      body.confirmDuplicate = false;
+
+      try {
+        const result = await api("/api/admin/candidates", {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
+
+        showMessage(
+          `${result.message || "Candidat enregistré."} Numéro de table : ${result.candidate?.tableNumber || ""}`,
+          "success"
+        );
+
+        form.reset();
+        await renderCandidates($("candidatesContent"));
+
+      } catch (error) {
+        if (error.status === 409) throw error;
+        throw error;
+      }
+
+      return;
+    }
+
+    if (id === "deadlineForm") {
+      event.preventDefault();
+
+      const body = formObject(form);
+      body.sessionId = Number(body.sessionId);
+      body.examId = Number(body.examId);
+      body.classId = Number(body.classId);
+      body.opensAt = localDateToIso(body.opensAt);
+      body.closesAt = localDateToIso(body.closesAt);
+
+      await api("/api/admin/deadlines", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+
+      showMessage("Échéance enregistrée.", "success");
+      await renderDeadlines($("deadlinesContent"));
+      return;
+    }
+
+    if (id === "extensionForm") {
+      event.preventDefault();
+
+      const body = formObject(form);
+      const assignmentId = body.assignmentId;
+      delete body.assignmentId;
+
+      body.newClosingAt = localDateToIso(body.newClosingAt);
+
+      await api(`/api/admin/assignments/${encodeURIComponent(assignmentId)}/extension`, {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+
+      showMessage("Prolongation accordée.", "success");
+      await renderDeadlines($("deadlinesContent"));
+      return;
+    }
+
+    if (id === "resultFilterForm") {
+      event.preventDefault();
+
+      const filters = {
+        sessionId: $("resultSession").value,
+        examId: $("resultExam").value,
+        classId: $("resultClass").value
+      };
+
+      await fetchResults(filters);
+      return;
+    }
+
+    if (id === "publishForm") {
+      event.preventDefault();
+
+      if (!currentResultFilters) {
+        throw new Error("Sélectionne d'abord une classe.");
+      }
+
+      if (!confirm("Confirmer la publication officielle de ces résultats ?")) {
+        return;
+      }
+
+      const body = {
+        ...currentResultFilters,
+        reason: $("publishReason").value
+      };
+
+      const result = await api("/api/admin/results/publish", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+
+      showMessage(result.message || "Publication enregistrée.", "success");
+      await fetchResults(currentResultFilters);
+      return;
+    }
+
+    if (id === "markForm") {
+      event.preventDefault();
+
+      const body = formObject(form);
+      body.assignmentId = Number(body.assignmentId);
+      body.candidateId = Number(body.candidateId);
+      body.score = Number(body.score);
+
+      await api("/api/teacher/marks", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+
+      showMessage("Note enregistrée.", "success");
+      await loadTeacherCandidates(body.assignmentId);
+      return;
+    }
+
+    if (id === "teacherCorrectionForm") {
+      event.preventDefault();
+
+      const body = formObject(form);
+      delete body.assignmentId;
+      body.markId = Number(body.markId);
+      body.proposedScore = Number(body.proposedScore);
+
+      await api("/api/teacher/correction-requests", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+
+      showMessage("Demande de correction envoyée.", "success");
+      await renderTeacherCorrections();
+      return;
+    }
+
   } catch (error) {
-    showMessage(error.message, true);
-  } finally {
-    if (button) button.disabled = false;
+    showMessage(error.message || "Une erreur est survenue.", "error");
+  }
+}
+
+async function handleClick(event) {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+
+  const action = button.dataset.action;
+  const id = button.dataset.id;
+
+  try {
+    clearMessage();
+
+    if (action === "activate-session") {
+      if (!confirm("Activer cette session académique ?")) return;
+
+      await api(`/api/admin/sessions/${id}/activate`, {
+        method: "POST"
+      });
+
+      showMessage("Session activée.", "success");
+      await renderSessions($("sessionsContent"));
+      return;
+    }
+
+    if (action === "teacher-status") {
+      const active = button.dataset.active === "true";
+
+      await api(`/api/admin/teachers/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ active })
+      });
+
+      showMessage("Statut du compte modifié.", "success");
+      await renderTeachers($("teachersContent"));
+      return;
+    }
+
+    if (action === "teacher-reset") {
+      if (!confirm("Réinitialiser le mot de passe de cet enseignant ?")) return;
+
+      await api(`/api/admin/teachers/${id}/reset-password`, {
+        method: "POST"
+      });
+
+      showMessage("Mot de passe réinitialisé : 123456.", "success");
+      return;
+    }
+
+    if (action === "subject-status") {
+      const active = button.dataset.active === "true";
+
+      await api(`/api/admin/subjects/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ active })
+      });
+
+      showMessage("Statut de la matière modifié.", "success");
+      await renderAcademics($("academicsContent"));
+      return;
+    }
+
+    if (action === "review-correction") {
+      const decision = button.dataset.decision;
+      let reason = "";
+
+      if (decision === "rejected") {
+        reason = prompt("Motif obligatoire du rejet :") || "";
+
+        if (reason.trim().length < 5) {
+          throw new Error("Le motif du rejet doit contenir au moins 5 caractères.");
+        }
+      } else if (!confirm("Confirmer l'approbation de cette correction ?")) {
+        return;
+      }
+
+      await api(`/api/admin/correction-requests/${id}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision, reason })
+      });
+
+      showMessage("Demande traitée.", "success");
+      await renderAdminCorrections($("correctionsContent"));
+      return;
+    }
+
+    if (action === "load-history") {
+      await loadPublicationHistory();
+      return;
+    }
+
+    if (action === "view-publication") {
+      await viewPublication(id);
+      return;
+    }
+
+    if (action === "select-assignment") {
+      selectedTeacherAssignment = Number(id);
+      setView("teacherMarksView", "teacher");
+      if ($("teacherAssignmentSelect")) {
+        $("teacherAssignmentSelect").value = id;
+      }
+      await loadTeacherCandidates(id);
+      return;
+    }
+
+  } catch (error) {
+    showMessage(error.message || "Une erreur est survenue.", "error");
+  }
+}
+
+document.addEventListener("submit", handleFormSubmit);
+
+document.addEventListener("click", event => {
+  const navButton = event.target.closest("[data-view]");
+
+  if (navButton) {
+    const viewId = navButton.dataset.view;
+
+    if (adminViews[viewId]) {
+      setView(viewId, "admin");
+    } else if (teacherViews[viewId]) {
+      setView(viewId, "teacher");
+    }
+
+    return;
+  }
+
+  handleClick(event);
+});
+
+document.addEventListener("change", async event => {
+  try {
+    if (
+      event.target.id === "assignmentExam"
+    ) {
+      updateClassOptions("assignmentExam", "assignmentClass");
+    }
+
+    if (
+      event.target.id === "deadlineExam"
+    ) {
+      updateClassOptions("deadlineExam", "deadlineClass");
+    }
+
+    if (
+      event.target.id === "resultExam"
+    ) {
+      updateClassOptions("resultExam", "resultClass");
+    }
+
+    if (
+      event.target.id === "teacherAssignmentSelect"
+    ) {
+      selectedTeacherAssignment = Number(event.target.value);
+      await loadTeacherCandidates(selectedTeacherAssignment);
+    }
+
+    if (
+      event.target.id === "correctionAssignment"
+    ) {
+      await loadCorrectionMarks(event.target.value);
+    }
+
+  } catch (error) {
+    showMessage(error.message, "error");
   }
 });
 
-/* =========================================================
-   CONNEXION
-   ========================================================= */
-
-document.getElementById("loginForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  clearMessage();
-
-  const form = event.currentTarget;
-  const button = event.submitter || form.querySelector('[type="submit"]');
-
-  if (button) button.disabled = true;
-
-  try {
-    const result = await api("/api/login", {
-      method: "POST",
-      body: {
-        username: document.getElementById("username").value,
-        password: document.getElementById("password").value
-      }
-    });
-
-    form.reset();
-    displayUser(result.user);
-  } catch (error) {
-    showMessage(error.message, true);
-  } finally {
-    if (button) button.disabled = false;
-  }
-});
-
-/* =========================================================
-   CHANGEMENT DE MOT DE PASSE
-   ========================================================= */
-
-document.getElementById("passwordForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  clearMessage();
-
-  const form = event.currentTarget;
-  const button = event.submitter || form.querySelector('[type="submit"]');
-
-  if (button) button.disabled = true;
-
-  try {
-    const result = await api("/api/change-password", {
-      method: "POST",
-      body: {
-        currentPassword: document.getElementById("currentPassword").value,
-        newPassword: document.getElementById("newPassword").value
-      }
-    });
-
-    form.reset();
-    currentUser = null;
-
-    showPanel("loginPanel");
-
-    showMessage(
-      result.message ||
-      "Mot de passe modifié. Connecte-toi à nouveau."
-    );
-  } catch (error) {
-    showMessage(error.message, true);
-  } finally {
-    if (button) button.disabled = false;
-  }
-});
-
-/* =========================================================
-   DÉCONNEXION
-   ========================================================= */
-
-document.getElementById("logoutButton").addEventListener("click", async () => {
-  const button = document.getElementById("logoutButton");
-
-  button.disabled = true;
-
+$("logoutButton")?.addEventListener("click", async () => {
   try {
     await api("/api/logout", { method: "POST" });
 
     currentUser = null;
     currentTeacherAssignments = [];
+    currentAcademicData = null;
 
     showPanel("loginPanel");
-    showMessage("Déconnexion effectuée.");
+    showMessage("Déconnexion effectuée.", "success");
+
   } catch (error) {
-    showMessage(error.message, true);
-  } finally {
-    button.disabled = false;
+    showMessage(error.message, "error");
   }
 });
 

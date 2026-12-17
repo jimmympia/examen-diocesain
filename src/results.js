@@ -39,8 +39,50 @@ function parseMarks(value) {
   }
 }
 
-function readBody(request) {
-  return request.json().then(body => {
+async function readBody(request) {
+  const MAX_JSON_BODY_SIZE = 16 * 1024;
+
+  try {
+    const reader = request.body?.getReader();
+
+    if (!reader) {
+      return null;
+    }
+
+    const chunks = [];
+    let totalSize = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        break;
+      }
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_JSON_BODY_SIZE) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
+    }
+
+    const bodyBytes = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const text = new TextDecoder("utf-8", {
+      fatal: true
+    }).decode(bodyBytes);
+
+    const body = JSON.parse(text);
+
     if (
       !body ||
       typeof body !== "object" ||
@@ -50,7 +92,9 @@ function readBody(request) {
     }
 
     return body;
-  }).catch(() => null);
+  } catch {
+    return null;
+  }
 }
 
 async function calculateResults(env, sessionId, examId, classId) {

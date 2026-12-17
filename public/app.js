@@ -151,6 +151,7 @@ function escapeHtml(value) {
 function showPanel(panelId) {
   panels.forEach(id => {
     const element = $(id);
+
     if (element) {
       element.classList.toggle("hidden", id !== panelId);
     }
@@ -176,7 +177,9 @@ function clearMessage() {
 
 async function api(url, options = {}) {
   const headers = {
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.body ? {
+      "Content-Type": "application/json"
+    } : {}),
     ...(options.headers || {})
   };
 
@@ -191,11 +194,21 @@ async function api(url, options = {}) {
   try {
     data = await response.json();
   } catch {
-    throw new Error("Réponse du serveur invalide.");
+    const error = new Error("Réponse du serveur invalide.");
+    error.status = response.status;
+    error.data = null;
+    throw error;
   }
 
   if (!response.ok) {
-    throw new Error(data.error || `Erreur HTTP ${response.status}.`);
+    const error = new Error(
+      data.error || `Erreur HTTP ${response.status}.`
+    );
+
+    error.status = response.status;
+    error.data = data;
+
+    throw error;
   }
 
   return data;
@@ -230,55 +243,26 @@ function formatValue(key, value) {
     return formatDate(value);
   }
 
-  if (key === "average" || key === "coefficient" ||
-      key === "totalCoefficient" || key === "score" ||
-      key === "proposed_score" || key === "old_score") {
+  if (
+    key === "average" ||
+    key === "coefficient" ||
+    key === "totalCoefficient" ||
+    key === "score" ||
+    key === "proposed_score" ||
+    key === "old_score"
+  ) {
     return Number(value).toFixed(2);
   }
 
   if (key === "sex") {
-    return value === "M" ? "Masculin" :
-      value === "F" ? "Féminin" : value;
+    return value === "M"
+      ? "Masculin"
+      : value === "F"
+        ? "Féminin"
+        : value;
   }
 
   return String(value);
-}
-
-async function api(url, options = {}) {
-  const headers = {
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
-    ...(options.headers || {})
-  };
-
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    credentials: "same-origin"
-  });
-
-  let data;
-
-  try {
-    data = await response.json();
-  } catch {
-    const error = new Error("Réponse du serveur invalide.");
-    error.status = response.status;
-    error.data = null;
-    throw error;
-  }
-
-  if (!response.ok) {
-    const error = new Error(
-      data.error || `Erreur HTTP ${response.status}.`
-    );
-
-    error.status = response.status;
-    error.data = data;
-
-    throw error;
-  }
-
-  return data;
 }
 
 function renderCards(items) {
@@ -316,11 +300,56 @@ function selectOptions(rows, valueKey, labelFunction) {
   `).join("");
 }
 
+function renderTable(rows, columns = null) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return `<p class="help">Aucune donnée disponible.</p>`;
+  }
+
+  const keys = columns || Object.keys(rows[0]).filter(
+    key => !hiddenFields.has(key)
+  );
+
+  const visibleKeys = keys.filter(
+    key => !hiddenFields.has(key)
+  );
+
+  if (!visibleKeys.length) {
+    return `<p class="help">Aucune colonne à afficher.</p>`;
+  }
+
+  return `
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            ${visibleKeys.map(key => `
+              <th>${escapeHtml(fieldLabels[key] || key)}</th>
+            `).join("")}
+          </tr>
+        </thead>
+
+        <tbody>
+          ${rows.map(row => `
+            <tr>
+              ${visibleKeys.map(key => `
+                <td>${escapeHtml(formatValue(key, row[key]))}</td>
+              `).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
 function optionsForSessions() {
   return selectOptions(
     currentAcademicData?.sessions || [],
     "id",
-    row => `${row.name}${Number(row.is_active) === 1 ? " (active)" : ""}`
+    row =>
+      `${row.name}${
+        Number(row.is_active) === 1 ? " (active)" : ""
+      }`
   );
 }
 
@@ -336,7 +365,9 @@ function optionsForClasses(examId = "") {
   const classes = currentAcademicData?.classes || [];
 
   return selectOptions(
-    classes.filter(row => !examId || String(row.exam_id) === String(examId)),
+    classes.filter(
+      row => !examId || String(row.exam_id) === String(examId)
+    ),
     "id",
     row => row.name
   );
@@ -344,7 +375,9 @@ function optionsForClasses(examId = "") {
 
 function optionsForSubjects() {
   return selectOptions(
-    currentSubjects.filter(row => Number(row.is_active) === 1),
+    currentSubjects.filter(
+      row => Number(row.is_active) === 1
+    ),
     "id",
     row => row.name
   );
@@ -352,23 +385,31 @@ function optionsForSubjects() {
 
 function optionsForTeachers() {
   return selectOptions(
-    currentTeachers.filter(row => Number(row.is_active) === 1),
+    currentTeachers.filter(
+      row => Number(row.is_active) === 1
+    ),
     "id",
     row => `${row.full_name} (${row.username})`
   );
 }
 
 async function loadAcademicData() {
-  const [academics, subjects, assignments, teachers, sessions] =
-    await Promise.all([
-      api("/api/admin/academics"),
-      api("/api/admin/subjects"),
-      api("/api/admin/assignments"),
-      api("/api/admin/teachers"),
-      api("/api/admin/sessions")
-    ]);
+  const [
+    academics,
+    subjects,
+    assignments,
+    teachers,
+    sessions
+  ] = await Promise.all([
+    api("/api/admin/academics"),
+    api("/api/admin/subjects"),
+    api("/api/admin/assignments"),
+    api("/api/admin/teachers"),
+    api("/api/admin/sessions")
+  ]);
 
   currentAcademicData = academics;
+
   currentSubjects = findArray(subjects, ["subjects"]);
   currentAssignments = findArray(assignments, ["assignments"]);
   currentTeachers = findArray(teachers, ["teachers", "users"]);
@@ -388,6 +429,7 @@ function setView(viewId, role) {
 
   views.forEach(id => {
     const element = $(id);
+
     if (element) {
       element.classList.toggle("hidden", id !== viewId);
     }
@@ -401,9 +443,13 @@ function setView(viewId, role) {
   });
 
   if (role === "admin") {
-    loadAdminView(viewId).catch(error => showMessage(error.message, "error"));
+    loadAdminView(viewId).catch(
+      error => showMessage(error.message, "error")
+    );
   } else {
-    loadTeacherView(viewId).catch(error => showMessage(error.message, "error"));
+    loadTeacherView(viewId).catch(
+      error => showMessage(error.message, "error")
+    );
   }
 }
 
@@ -413,12 +459,14 @@ function showDashboardForRole() {
   const isAdmin = currentUser?.role === "admin";
 
   $("adminDashboard")?.classList.toggle("hidden", !isAdmin);
+
   $("teacherDashboard")?.classList.toggle(
     "hidden",
     !isAdmin && currentUser?.role !== "teacher"
   );
 
   const name = currentUser?.full_name || currentUser?.username || "";
+
   $("userInfo").textContent =
     `${name} — ${isAdmin ? "Administrateur" : "Enseignant"}`;
 
@@ -464,7 +512,10 @@ async function loadAdminView(viewId) {
     return;
   }
 
-  if (viewId === "progressView" || viewId === "adminOverview") {
+  if (
+    viewId === "progressView" ||
+    viewId === "adminOverview"
+  ) {
     await renderProgress(target);
     return;
   }
@@ -482,24 +533,44 @@ async function loadAdminView(viewId) {
 
 async function renderSessions(target) {
   const data = await api("/api/admin/sessions");
+
   currentSessions = findArray(data, ["sessions"]);
 
   target.innerHTML = `
     <h3>Créer une session académique</h3>
+
     <form id="sessionForm">
-      <label for="sessionName">Session (ex. 2027-2028)</label>
-      <input id="sessionName" name="name" required
-             pattern="[0-9]{4}-[0-9]{4}" placeholder="2027-2028">
+      <label for="sessionName">
+        Session (ex. 2027-2028)
+      </label>
+
+      <input
+        id="sessionName"
+        name="name"
+        required
+        pattern="[0-9]{4}-[0-9]{4}"
+        placeholder="2027-2028"
+      >
+
       <button type="submit">Créer la session</button>
     </form>
 
     <h3>Sessions enregistrées</h3>
-    ${renderTable(currentSessions, ["name", "is_active", "created_at"])}
+
+    ${renderTable(
+      currentSessions,
+      ["name", "is_active", "created_at"]
+    )}
+
     <div class="action-list">
       ${currentSessions.map(row => `
-        <button type="button" class="secondary"
-          data-action="activate-session" data-id="${row.id}"
-          ${Number(row.is_active) === 1 ? "disabled" : ""}>
+        <button
+          type="button"
+          class="secondary"
+          data-action="activate-session"
+          data-id="${escapeHtml(row.id)}"
+          ${Number(row.is_active) === 1 ? "disabled" : ""}
+        >
           Activer ${escapeHtml(row.name)}
         </button>
       `).join("")}
@@ -509,37 +580,75 @@ async function renderSessions(target) {
 
 async function renderTeachers(target) {
   const data = await api("/api/admin/teachers");
+
   currentTeachers = findArray(data, ["teachers", "users"]);
 
   target.innerHTML = `
     <h3>Créer un compte enseignant</h3>
+
     <p class="help">
-      Le mot de passe provisoire est 123456. Le changement sera obligatoire
-      à la première connexion.
+      Le mot de passe provisoire est 123456.
+      Le changement sera obligatoire à la première connexion.
     </p>
+
     <form id="teacherForm">
       <label for="teacherFullName">Nom complet</label>
-      <input id="teacherFullName" name="fullName" required minlength="2" maxlength="100">
+
+      <input
+        id="teacherFullName"
+        name="fullName"
+        required
+        minlength="2"
+        maxlength="100"
+      >
 
       <label for="teacherUsername">Identifiant</label>
-      <input id="teacherUsername" name="username" required minlength="3" maxlength="40">
+
+      <input
+        id="teacherUsername"
+        name="username"
+        required
+        minlength="3"
+        maxlength="40"
+      >
 
       <button type="submit">Créer l'enseignant</button>
     </form>
 
     <h3>Comptes existants</h3>
-    ${renderTable(currentTeachers, ["full_name", "username", "role", "is_active"])}
+
+    ${renderTable(
+      currentTeachers,
+      ["full_name", "username", "role", "is_active"]
+    )}
+
     ${currentTeachers.map(row => `
       <div class="action-list">
         <strong>${escapeHtml(row.full_name)}</strong>
-        <button type="button" class="secondary"
-          data-action="teacher-status" data-id="${row.id}"
-          data-active="${Number(row.is_active) === 1 ? "false" : "true"}">
-          ${Number(row.is_active) === 1 ? "Désactiver" : "Activer"}
+
+        <button
+          type="button"
+          class="secondary"
+          data-action="teacher-status"
+          data-id="${escapeHtml(row.id)}"
+          data-active="${
+            Number(row.is_active) === 1 ? "false" : "true"
+          }"
+        >
+          ${
+            Number(row.is_active) === 1
+              ? "Désactiver"
+              : "Activer"
+          }
         </button>
+
         ${row.role === "teacher" ? `
-          <button type="button" class="secondary"
-            data-action="teacher-reset" data-id="${row.id}">
+          <button
+            type="button"
+            class="secondary"
+            data-action="teacher-reset"
+            data-id="${escapeHtml(row.id)}"
+          >
             Réinitialiser le mot de passe
           </button>
         ` : ""}
@@ -553,63 +662,128 @@ async function renderAcademics(target) {
 
   target.innerHTML = `
     <h3>Créer une matière</h3>
+
     <form id="subjectForm">
       <label for="subjectName">Nom de la matière</label>
-      <input id="subjectName" name="name" required minlength="2" maxlength="100">
+
+      <input
+        id="subjectName"
+        name="name"
+        required
+        minlength="2"
+        maxlength="100"
+      >
+
       <button type="submit">Créer la matière</button>
     </form>
 
     <h3>Matières</h3>
-    ${renderTable(currentSubjects, ["name", "is_active"])}
+
+    ${renderTable(
+      currentSubjects,
+      ["name", "is_active"]
+    )}
+
     ${currentSubjects.map(row => `
       <div class="action-list">
         <span>${escapeHtml(row.name)}</span>
-        <button type="button" class="secondary"
-          data-action="subject-status" data-id="${row.id}"
-          data-active="${Number(row.is_active) === 1 ? "false" : "true"}">
-          ${Number(row.is_active) === 1 ? "Désactiver" : "Activer"}
+
+        <button
+          type="button"
+          class="secondary"
+          data-action="subject-status"
+          data-id="${escapeHtml(row.id)}"
+          data-active="${
+            Number(row.is_active) === 1 ? "false" : "true"
+          }"
+        >
+          ${
+            Number(row.is_active) === 1
+              ? "Désactiver"
+              : "Activer"
+          }
         </button>
       </div>
     `).join("")}
 
     <h3>Créer une attribution</h3>
+
     <form id="assignmentForm">
       <label for="assignmentSession">Session</label>
-      <select id="assignmentSession" name="sessionId" required>
+
+      <select
+        id="assignmentSession"
+        name="sessionId"
+        required
+      >
         ${optionsForSessions()}
       </select>
 
       <label for="assignmentExam">Examen</label>
-      <select id="assignmentExam" name="examId" required>
+
+      <select
+        id="assignmentExam"
+        name="examId"
+        required
+      >
         ${optionsForExams()}
       </select>
 
       <label for="assignmentClass">Classe</label>
-      <select id="assignmentClass" name="classId" required>
+
+      <select
+        id="assignmentClass"
+        name="classId"
+        required
+      >
         ${optionsForClasses()}
       </select>
 
       <label for="assignmentSubject">Matière</label>
-      <select id="assignmentSubject" name="subjectId" required>
+
+      <select
+        id="assignmentSubject"
+        name="subjectId"
+        required
+      >
         ${optionsForSubjects()}
       </select>
 
-      <label for="assignmentTeacher">Enseignant ou administrateur</label>
-      <select id="assignmentTeacher" name="teacherId" required>
+      <label for="assignmentTeacher">
+        Enseignant ou administrateur
+      </label>
+
+      <select
+        id="assignmentTeacher"
+        name="teacherId"
+        required
+      >
         ${optionsForTeachers()}
       </select>
 
       <label for="assignmentCoefficient">Coefficient</label>
-      <input id="assignmentCoefficient" name="coefficient"
-             type="number" min="0.01" step="0.01" required>
+
+      <input
+        id="assignmentCoefficient"
+        name="coefficient"
+        type="number"
+        min="0.01"
+        step="0.01"
+        required
+      >
 
       <button type="submit">Créer l'attribution</button>
     </form>
 
     <h3>Attributions existantes</h3>
+
     ${renderTable(currentAssignments, [
-      "session_name", "exam_name", "class_name",
-      "subject_name", "teacher_name", "coefficient"
+      "session_name",
+      "exam_name",
+      "class_name",
+      "subject_name",
+      "teacher_name",
+      "coefficient"
     ])}
   `;
 }
@@ -618,29 +792,60 @@ async function renderCandidates(target) {
   await loadAcademicData();
 
   const data = await api("/api/admin/candidates");
+
   currentCandidates = findArray(data, ["candidates"]);
 
   target.innerHTML = `
     <h3>Inscrire un candidat</h3>
+
     <form id="candidateForm">
       <label for="candidateSession">Session active</label>
-      <select id="candidateSession" name="sessionId" required>
+
+      <select
+        id="candidateSession"
+        name="sessionId"
+        required
+      >
         ${optionsForSessions()}
       </select>
 
       <label for="candidateClass">Classe</label>
-      <select id="candidateClass" name="classId" required>
+
+      <select
+        id="candidateClass"
+        name="classId"
+        required
+      >
         ${optionsForClasses()}
       </select>
 
       <label for="candidateLastName">Nom</label>
-      <input id="candidateLastName" name="lastName" required minlength="2" maxlength="80">
+
+      <input
+        id="candidateLastName"
+        name="lastName"
+        required
+        minlength="2"
+        maxlength="80"
+      >
 
       <label for="candidateFirstName">Prénom</label>
-      <input id="candidateFirstName" name="firstName" required minlength="2" maxlength="100">
+
+      <input
+        id="candidateFirstName"
+        name="firstName"
+        required
+        minlength="2"
+        maxlength="100"
+      >
 
       <label for="candidateSex">Sexe</label>
-      <select id="candidateSex" name="sex" required>
+
+      <select
+        id="candidateSex"
+        name="sex"
+        required
+      >
         <option value="">Choisir</option>
         <option value="M">Masculin</option>
         <option value="F">Féminin</option>
@@ -650,9 +855,15 @@ async function renderCandidates(target) {
     </form>
 
     <h3>Candidats enregistrés</h3>
+
     ${renderTable(currentCandidates, [
-      "session_name", "class_name", "table_number",
-      "last_name", "first_name", "sex", "is_active"
+      "session_name",
+      "class_name",
+      "table_number",
+      "last_name",
+      "first_name",
+      "sex",
+      "is_active"
     ])}
   `;
 }
@@ -661,60 +872,133 @@ async function renderDeadlines(target) {
   await loadAcademicData();
 
   const data = await api("/api/admin/deadlines");
+
   currentDeadlines = findArray(data, ["deadlines"]);
 
   target.innerHTML = `
     <h3>Créer ou modifier une échéance</h3>
+
     <form id="deadlineForm">
       <label for="deadlineSession">Session active</label>
-      <select id="deadlineSession" name="sessionId" required>
+
+      <select
+        id="deadlineSession"
+        name="sessionId"
+        required
+      >
         ${optionsForSessions()}
       </select>
 
       <label for="deadlineExam">Examen</label>
-      <select id="deadlineExam" name="examId" required>
+
+      <select
+        id="deadlineExam"
+        name="examId"
+        required
+      >
         ${optionsForExams()}
       </select>
 
       <label for="deadlineClass">Classe</label>
-      <select id="deadlineClass" name="classId" required>
+
+      <select
+        id="deadlineClass"
+        name="classId"
+        required
+      >
         ${optionsForClasses()}
       </select>
 
-      <label for="deadlineOpen">Date et heure d'ouverture</label>
-      <input id="deadlineOpen" name="opensAt" type="datetime-local" required>
+      <label for="deadlineOpen">
+        Date et heure d'ouverture
+      </label>
 
-      <label for="deadlineClose">Date et heure de fermeture</label>
-      <input id="deadlineClose" name="closesAt" type="datetime-local" required>
+      <input
+        id="deadlineOpen"
+        name="opensAt"
+        type="datetime-local"
+        required
+      >
 
-      <label for="deadlineReason">Motif (5 à 500 caractères)</label>
-      <textarea id="deadlineReason" name="reason" required minlength="5" maxlength="500"></textarea>
+      <label for="deadlineClose">
+        Date et heure de fermeture
+      </label>
+
+      <input
+        id="deadlineClose"
+        name="closesAt"
+        type="datetime-local"
+        required
+      >
+
+      <label for="deadlineReason">
+        Motif (5 à 500 caractères)
+      </label>
+
+      <textarea
+        id="deadlineReason"
+        name="reason"
+        required
+        minlength="5"
+        maxlength="500"
+      ></textarea>
 
       <button type="submit">Enregistrer l'échéance</button>
     </form>
 
     <h3>Échéances enregistrées</h3>
+
     ${renderTable(currentDeadlines, [
-      "session_name", "exam_name", "class_name",
-      "opens_at", "closes_at", "is_active"
+      "session_name",
+      "exam_name",
+      "class_name",
+      "opens_at",
+      "closes_at",
+      "is_active"
     ])}
 
     <h3>Prolongation individuelle</h3>
+
     <form id="extensionForm">
-      <label for="extensionAssignment">Attribution concernée</label>
-      <select id="extensionAssignment" name="assignmentId" required>
+      <label for="extensionAssignment">
+        Attribution concernée
+      </label>
+
+      <select
+        id="extensionAssignment"
+        name="assignmentId"
+        required
+      >
         ${selectOptions(
           currentAssignments,
           "id",
-          row => `${row.teacher_name} — ${row.class_name} — ${row.subject_name}`
+          row =>
+            `${row.teacher_name} — ${row.class_name} — ${row.subject_name}`
         )}
       </select>
 
-      <label for="extensionDate">Nouvelle date de fermeture</label>
-      <input id="extensionDate" name="newClosingAt" type="datetime-local" required>
+      <label for="extensionDate">
+        Nouvelle date de fermeture
+      </label>
 
-      <label for="extensionReason">Motif (5 à 500 caractères)</label>
-      <textarea id="extensionReason" name="reason" required minlength="5" maxlength="500"></textarea>
+      <input
+        id="extensionDate"
+        name="newClosingAt"
+        type="datetime-local"
+        required
+      >
+
+      <label for="extensionReason">
+        Motif (5 à 500 caractères)
+      </label>
+
+      <textarea
+        id="extensionReason"
+        name="reason"
+        required
+        minlength="5"
+        maxlength="500"
+      ></textarea>
 
       <button type="submit">Accorder la prolongation</button>
     </form>
@@ -723,50 +1007,79 @@ async function renderDeadlines(target) {
 
 async function renderProgress(target) {
   const data = await api("/api/admin/progress");
-  const assignments = findArray(data, ["assignments", "progress"]);
+
+  const assignments = findArray(
+    data,
+    ["assignments", "progress"]
+  );
+
   const totals = data.totals || data.summary || {};
 
-  const summary = Object.entries(totals).map(([key, value]) => ({
-    label: fieldLabels[key] || key,
-    value
-  }));
+  const summary = Object.entries(totals).map(
+    ([key, value]) => ({
+      label: fieldLabels[key] || key,
+      value
+    })
+  );
 
   target.innerHTML = `
     <h3>Synthèse</h3>
+
     ${renderCards(summary)}
+
     <h3>Détail des attributions</h3>
+
     ${renderTable(assignments)}
   `;
 }
 
 async function renderAdminCorrections(target) {
   const data = await api("/api/admin/correction-requests");
-  const requests = findArray(data, ["requests", "corrections"]);
+
+  const requests = findArray(
+    data,
+    ["requests", "corrections"]
+  );
 
   target.innerHTML = `
     <h3>Demandes de correction</h3>
+
     ${renderTable(requests, [
-      "id", "table_number", "subject_name",
-      "old_score", "proposed_score", "reason", "status"
+      "id",
+      "table_number",
+      "subject_name",
+      "old_score",
+      "proposed_score",
+      "reason",
+      "status"
     ])}
 
-    ${requests.filter(row => row.status === "pending").map(row => `
-      <div class="action-list">
-        <strong>Demande #${row.id}</strong>
-        <button type="button"
-          data-action="review-correction"
-          data-id="${row.id}"
-          data-decision="approved">
-          Approuver
-        </button>
-        <button type="button" class="secondary"
-          data-action="review-correction"
-          data-id="${row.id}"
-          data-decision="rejected">
-          Rejeter
-        </button>
-      </div>
-    `).join("")}
+    ${requests
+      .filter(row => row.status === "pending")
+      .map(row => `
+        <div class="action-list">
+          <strong>Demande #${escapeHtml(row.id)}</strong>
+
+          <button
+            type="button"
+            data-action="review-correction"
+            data-id="${escapeHtml(row.id)}"
+            data-decision="approved"
+          >
+            Approuver
+          </button>
+
+          <button
+            type="button"
+            class="secondary"
+            data-action="review-correction"
+            data-id="${escapeHtml(row.id)}"
+            data-decision="rejected"
+          >
+            Rejeter
+          </button>
+        </div>
+      `).join("")}
   `;
 }
 
@@ -774,17 +1087,32 @@ function resultFilterForm() {
   return `
     <form id="resultFilterForm">
       <label for="resultSession">Session</label>
-      <select id="resultSession" name="sessionId" required>
+
+      <select
+        id="resultSession"
+        name="sessionId"
+        required
+      >
         ${optionsForSessions()}
       </select>
 
       <label for="resultExam">Examen</label>
-      <select id="resultExam" name="examId" required>
+
+      <select
+        id="resultExam"
+        name="examId"
+        required
+      >
         ${optionsForExams()}
       </select>
 
       <label for="resultClass">Classe</label>
-      <select id="resultClass" name="classId" required>
+
+      <select
+        id="resultClass"
+        name="classId"
+        required
+      >
         ${optionsForClasses()}
       </select>
 
@@ -798,18 +1126,28 @@ async function renderResults(target) {
 
   target.innerHTML = `
     <h3>Choisir une classe</h3>
+
     ${resultFilterForm()}
+
     <div id="resultOutput">
-      <p class="help">Sélectionne une session, un examen et une classe.</p>
+      <p class="help">
+        Sélectionne une session, un examen et une classe.
+      </p>
     </div>
   `;
 
   if (currentResultFilters) {
-    $("resultSession").value = currentResultFilters.sessionId;
-    $("resultExam").value = currentResultFilters.examId;
+    $("resultSession").value =
+      currentResultFilters.sessionId;
+
+    $("resultExam").value =
+      currentResultFilters.examId;
+
     updateClassOptions("resultExam", "resultClass");
 
-    $("resultClass").value = currentResultFilters.classId;
+    $("resultClass").value =
+      currentResultFilters.classId;
+
     await fetchResults(currentResultFilters);
   }
 }
@@ -827,10 +1165,15 @@ async function fetchResults(filters) {
   const output = $("resultOutput");
   if (!output) return;
 
-  output.innerHTML = `<p class="help">Chargement des résultats...</p>`;
+  output.innerHTML = `
+    <p class="help">Chargement des résultats...</p>
+  `;
 
   const query = new URLSearchParams(filters);
-  const data = await api(`/api/admin/results?${query}`);
+
+  const data = await api(
+    `/api/admin/results?${query}`
+  );
 
   currentResults = data;
   currentResultFilters = filters;
@@ -840,45 +1183,99 @@ async function fetchResults(filters) {
 
   output.innerHTML = `
     <h3>Synthèse des résultats</h3>
+
     ${renderCards([
-      { label: "Candidats", value: summary.totalCandidates },
-      { label: "Classés", value: summary.classified },
-      { label: "Non classés", value: summary.notClassified },
-      { label: "Admis", value: summary.admitted },
-      { label: "Ayant échoué", value: summary.failed },
-      { label: "Matières", value: summary.totalSubjects },
-      { label: "Total coefficients", value: summary.totalCoefficient }
+      {
+        label: "Candidats",
+        value: summary.totalCandidates
+      },
+      {
+        label: "Classés",
+        value: summary.classified
+      },
+      {
+        label: "Non classés",
+        value: summary.notClassified
+      },
+      {
+        label: "Admis",
+        value: summary.admitted
+      },
+      {
+        label: "Ayant échoué",
+        value: summary.failed
+      },
+      {
+        label: "Matières",
+        value: summary.totalSubjects
+      },
+      {
+        label: "Total coefficients",
+        value: summary.totalCoefficient
+      }
     ])}
 
     ${publication ? `
       <p class="help">
-        Publication n° ${escapeHtml(publication.publicationNumber)}
+        Publication n°
+        ${escapeHtml(publication.publicationNumber)}
         — ${escapeHtml(formatDate(publication.publishedAt))}
       </p>
+
       <p>${escapeHtml(publication.reason || "")}</p>
     ` : `
-      <p class="help">Ces résultats ne sont pas encore publiés officiellement.</p>
+      <p class="help">
+        Ces résultats ne sont pas encore publiés officiellement.
+      </p>
     `}
 
     <h3>Résultats individuels</h3>
+
     ${renderTable(data.results || [], [
-      "tableNumber", "lastName", "firstName",
-      "sex", "average", "rank", "decision", "missingCount"
+      "tableNumber",
+      "lastName",
+      "firstName",
+      "sex",
+      "average",
+      "rank",
+      "decision",
+      "missingCount"
     ])}
 
     <h3>Publication officielle</h3>
+
     <form id="publishForm">
-      <label for="publishReason">Motif de publication ou republication</label>
-      <textarea id="publishReason" name="reason" required minlength="3" maxlength="500"></textarea>
+      <label for="publishReason">
+        Motif de publication ou republication
+      </label>
+
+      <textarea
+        id="publishReason"
+        name="reason"
+        required
+        minlength="3"
+        maxlength="500"
+      ></textarea>
+
       <button type="submit">
-        ${publication ? "Republier les résultats" : "Publier les résultats"}
+        ${
+          publication
+            ? "Republier les résultats"
+            : "Publier les résultats"
+        }
       </button>
     </form>
 
     <h3>Historique des publications</h3>
-    <button type="button" class="secondary" data-action="load-history">
+
+    <button
+      type="button"
+      class="secondary"
+      data-action="load-history"
+    >
       Consulter l'historique
     </button>
+
     <div id="publicationHistory"></div>
   `;
 }
@@ -887,23 +1284,40 @@ async function loadPublicationHistory() {
   if (!currentResultFilters) return;
 
   const query = new URLSearchParams(currentResultFilters);
-  const data = await api(`/api/admin/results/history?${query}`);
 
-  currentPublicationHistory = findArray(data, ["history"]);
+  const data = await api(
+    `/api/admin/results/history?${query}`
+  );
+
+  currentPublicationHistory = findArray(
+    data,
+    ["history"]
+  );
 
   const target = $("publicationHistory");
   if (!target) return;
 
   target.innerHTML = `
     ${renderTable(currentPublicationHistory, [
-      "publication_number", "created_at", "published_by_name",
-      "reason", "total_candidates", "admitted", "failed", "not_classified"
+      "publication_number",
+      "created_at",
+      "published_by_name",
+      "reason",
+      "total_candidates",
+      "admitted",
+      "failed",
+      "not_classified"
     ])}
 
     ${currentPublicationHistory.map(row => `
-      <button type="button" class="secondary"
-        data-action="view-publication" data-id="${row.id}">
-        Consulter la publication n° ${row.publication_number}
+      <button
+        type="button"
+        class="secondary"
+        data-action="view-publication"
+        data-id="${escapeHtml(row.id)}"
+      >
+        Consulter la publication n°
+        ${escapeHtml(row.publication_number)}
       </button>
     `).join("")}
   `;
@@ -920,17 +1334,42 @@ async function viewPublication(publicationId) {
   if (!target) return;
 
   target.innerHTML = `
-    <h4>Publication n° ${escapeHtml(data.publication.publication_number)}</h4>
-    <p>${escapeHtml(data.publication.session_name)} —
-       ${escapeHtml(data.publication.exam_name)} —
-       ${escapeHtml(data.publication.class_name)}</p>
-    <p>Publié par : ${escapeHtml(data.publication.published_by_name)}</p>
-    <p>Motif : ${escapeHtml(data.publication.reason)}</p>
+    <h4>
+      Publication n°
+      ${escapeHtml(data.publication.publication_number)}
+    </h4>
+
+    <p>
+      ${escapeHtml(data.publication.session_name)} —
+      ${escapeHtml(data.publication.exam_name)} —
+      ${escapeHtml(data.publication.class_name)}
+    </p>
+
+    <p>
+      Publié par :
+      ${escapeHtml(data.publication.published_by_name)}
+    </p>
+
+    <p>
+      Motif :
+      ${escapeHtml(data.publication.reason)}
+    </p>
+
     ${renderTable(data.results, [
-      "tableNumber", "lastName", "firstName",
-      "average", "rank", "decision", "missingCount"
+      "tableNumber",
+      "lastName",
+      "firstName",
+      "average",
+      "rank",
+      "decision",
+      "missingCount"
     ])}
-    <button type="button" class="secondary" data-action="load-history">
+
+    <button
+      type="button"
+      class="secondary"
+      data-action="load-history"
+    >
       Retour à l'historique
     </button>
   `;
@@ -951,20 +1390,37 @@ async function renderTeacherAssignments() {
   if (!target) return;
 
   const data = await api("/api/teacher/assignments");
-  currentTeacherAssignments = findArray(data, ["assignments"]);
 
-  target.innerHTML = renderTable(currentTeacherAssignments, [
-    "session_name", "exam_name", "class_name",
-    "subject_name", "coefficient", "opens_at", "closes_at"
-  ]);
+  currentTeacherAssignments = findArray(
+    data,
+    ["assignments"]
+  );
+
+  target.innerHTML = renderTable(
+    currentTeacherAssignments,
+    [
+      "session_name",
+      "exam_name",
+      "class_name",
+      "subject_name",
+      "coefficient",
+      "opens_at",
+      "closes_at"
+    ]
+  );
 
   target.innerHTML += `
     <h3>Mes matières</h3>
+
     ${currentTeacherAssignments.map(row => `
-      <button type="button" class="secondary"
+      <button
+        type="button"
+        class="secondary"
         data-action="select-assignment"
-        data-id="${escapeHtml(row.assignment_id)}">
-        ${escapeHtml(row.class_name)} — ${escapeHtml(row.subject_name)}
+        data-id="${escapeHtml(row.assignment_id)}"
+      >
+        ${escapeHtml(row.class_name)}
+        — ${escapeHtml(row.subject_name)}
       </button>
     `).join("")}
   `;
@@ -976,11 +1432,18 @@ async function renderTeacherMarks() {
 
   if (!currentTeacherAssignments.length) {
     const data = await api("/api/teacher/assignments");
-    currentTeacherAssignments = findArray(data, ["assignments"]);
+
+    currentTeacherAssignments = findArray(
+      data,
+      ["assignments"]
+    );
   }
 
   target.innerHTML = `
-    <label for="teacherAssignmentSelect">Attribution</label>
+    <label for="teacherAssignmentSelect">
+      Attribution
+    </label>
+
     <select id="teacherAssignmentSelect">
       ${selectOptions(
         currentTeacherAssignments,
@@ -988,6 +1451,7 @@ async function renderTeacherMarks() {
         row => `${row.class_name} — ${row.subject_name}`
       )}
     </select>
+
     <div id="teacherCandidatesOutput"></div>
   `;
 
@@ -995,9 +1459,18 @@ async function renderTeacherMarks() {
     selectedTeacherAssignment =
       currentTeacherAssignments[0].assignment_id;
 
-    $("teacherAssignmentSelect").value = selectedTeacherAssignment;
+    $("teacherAssignmentSelect").value =
+      selectedTeacherAssignment;
 
-    await loadTeacherCandidates(selectedTeacherAssignment);
+    await loadTeacherCandidates(
+      selectedTeacherAssignment
+    );
+  } else {
+    $("teacherCandidatesOutput").innerHTML = `
+      <p class="help">
+        Aucune attribution disponible.
+      </p>
+    `;
   }
 }
 
@@ -1005,26 +1478,47 @@ async function loadTeacherCandidates(assignmentId) {
   const target = $("teacherCandidatesOutput");
   if (!target) return;
 
-  target.innerHTML = `<p class="help">Chargement des candidats...</p>`;
+  target.innerHTML = `
+    <p class="help">Chargement des candidats...</p>
+  `;
 
   const data = await api(
     `/api/teacher/assignments/${encodeURIComponent(assignmentId)}/candidates`
   );
 
-  const candidates = findArray(data, ["candidates"]);
+  const candidates = findArray(
+    data,
+    ["candidates"]
+  );
 
   target.innerHTML = `
     <h3>Candidats et notes</h3>
+
     ${renderTable(candidates, [
-      "table_number", "score", "mark_entered", "mark_locked"
+      "table_number",
+      "score",
+      "mark_entered",
+      "mark_locked"
     ])}
 
     <h3>Saisir une note</h3>
-    <form id="markForm">
-      <input type="hidden" name="assignmentId" value="${escapeHtml(assignmentId)}">
 
-      <label for="markCandidate">Numéro de table</label>
-      <select id="markCandidate" name="candidateId" required>
+    <form id="markForm">
+      <input
+        type="hidden"
+        name="assignmentId"
+        value="${escapeHtml(assignmentId)}"
+      >
+
+      <label for="markCandidate">
+        Numéro de table
+      </label>
+
+      <select
+        id="markCandidate"
+        name="candidateId"
+        required
+      >
         ${selectOptions(
           candidates.filter(row => !row.mark_entered),
           "candidate_id",
@@ -1033,8 +1527,16 @@ async function loadTeacherCandidates(assignmentId) {
       </select>
 
       <label for="markScore">Note sur 20</label>
-      <input id="markScore" name="score" type="number"
-        min="0" max="20" step="0.01" required>
+
+      <input
+        id="markScore"
+        name="score"
+        type="number"
+        min="0"
+        max="20"
+        step="0.01"
+        required
+      >
 
       <button type="submit">Enregistrer la note</button>
     </form>
@@ -1046,32 +1548,55 @@ async function renderTeacherCorrections() {
   if (!target) return;
 
   if (!currentTeacherAssignments.length) {
-    const assignmentData = await api("/api/teacher/assignments");
+    const assignmentData = await api(
+      "/api/teacher/assignments"
+    );
+
     currentTeacherAssignments = findArray(
       assignmentData,
       ["assignments"]
     );
   }
 
-  const data = await api("/api/teacher/correction-requests");
-  const requests = findArray(data, ["requests", "corrections"]);
+  const data = await api(
+    "/api/teacher/correction-requests"
+  );
+
+  const requests = findArray(
+    data,
+    ["requests", "corrections"]
+  );
 
   target.innerHTML = `
     <h3>Mes demandes de correction</h3>
+
     ${renderTable(requests, [
-      "id", "table_number", "subject_name",
-      "old_score", "proposed_score", "reason", "status"
+      "id",
+      "table_number",
+      "subject_name",
+      "old_score",
+      "proposed_score",
+      "reason",
+      "status"
     ])}
 
     <h3>Demander une correction</h3>
+
     <p class="help">
-      Sélectionne une note déjà enregistrée et indique la note souhaitée
-      avec un motif précis.
+      Sélectionne une note déjà enregistrée et indique
+      la note souhaitée avec un motif précis.
     </p>
 
     <form id="teacherCorrectionForm">
-      <label for="correctionAssignment">Attribution</label>
-      <select id="correctionAssignment" name="assignmentId" required>
+      <label for="correctionAssignment">
+        Attribution
+      </label>
+
+      <select
+        id="correctionAssignment"
+        name="assignmentId"
+        required
+      >
         ${selectOptions(
           currentTeacherAssignments,
           "assignment_id",
@@ -1079,18 +1604,43 @@ async function renderTeacherCorrections() {
         )}
       </select>
 
-      <label for="correctionMark">Candidat et note</label>
-      <select id="correctionMark" name="markId" required></select>
+      <label for="correctionMark">
+        Candidat et note
+      </label>
 
-      <label for="correctionScore">Nouvelle note</label>
-      <input id="correctionScore" name="proposedScore"
-        type="number" min="0" max="20" step="0.01" required>
+      <select
+        id="correctionMark"
+        name="markId"
+        required
+      ></select>
+
+      <label for="correctionScore">
+        Nouvelle note
+      </label>
+
+      <input
+        id="correctionScore"
+        name="proposedScore"
+        type="number"
+        min="0"
+        max="20"
+        step="0.01"
+        required
+      >
 
       <label for="correctionReason">Motif</label>
-      <textarea id="correctionReason" name="reason"
-        minlength="5" maxlength="500" required></textarea>
 
-      <button type="submit">Envoyer la demande</button>
+      <textarea
+        id="correctionReason"
+        name="reason"
+        minlength="5"
+        maxlength="500"
+        required
+      ></textarea>
+
+      <button type="submit">
+        Envoyer la demande
+      </button>
     </form>
   `;
 
@@ -1098,6 +1648,10 @@ async function renderTeacherCorrections() {
     await loadCorrectionMarks(
       currentTeacherAssignments[0].assignment_id
     );
+  } else {
+    $("correctionMark").innerHTML = `
+      <option value="">Aucune note disponible</option>
+    `;
   }
 }
 
@@ -1109,13 +1663,26 @@ async function loadCorrectionMarks(assignmentId) {
     `/api/teacher/assignments/${encodeURIComponent(assignmentId)}/candidates`
   );
 
-  const candidates = findArray(data, ["candidates"]).filter(
+  const candidates = findArray(
+    data,
+    ["candidates"]
+  ).filter(
     row => row.mark_id && row.mark_entered
   );
 
+  if (!candidates.length) {
+    select.innerHTML = `
+      <option value="">
+        Aucune note enregistrée pour cette attribution
+      </option>
+    `;
+    return;
+  }
+
   select.innerHTML = candidates.map(row => `
     <option value="${escapeHtml(row.mark_id)}">
-      Table ${escapeHtml(row.table_number)} — note ${escapeHtml(row.score)}
+      Table ${escapeHtml(row.table_number)}
+      — note ${escapeHtml(row.score)}
     </option>
   `).join("");
 }
@@ -1124,8 +1691,10 @@ function displayUser(user) {
   currentUser = user;
 
   const status = $("connectionStatus");
+
   if (status) {
-    status.textContent = `Connecté : ${user.full_name || user.username}`;
+    status.textContent =
+      `Connecté : ${user.full_name || user.username}`;
   }
 }
 
@@ -1167,20 +1736,26 @@ async function initialize() {
 }
 
 function formObject(form) {
-  return Object.fromEntries(new FormData(form).entries());
+  return Object.fromEntries(
+    new FormData(form).entries()
+  );
 }
 
 function localDateToIso(value) {
   if (!value) return "";
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
+
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
 
   return date.toISOString();
 }
 
 async function handleFormSubmit(event) {
   const form = event.target;
+
   if (!(form instanceof HTMLFormElement)) return;
 
   const id = form.id;
@@ -1201,7 +1776,11 @@ async function handleFormSubmit(event) {
         })
       });
 
-      showMessage(result.message || "Administrateur créé.", "success");
+      showMessage(
+        result.message || "Administrateur créé.",
+        "success"
+      );
+
       form.reset();
       showPanel("loginPanel");
       return;
@@ -1220,10 +1799,17 @@ async function handleFormSubmit(event) {
 
       const user = result.user || result;
 
-      if (result.mustChangePassword || user.must_change_password) {
+      if (
+        result.mustChangePassword ||
+        user.must_change_password
+      ) {
         currentUser = user;
         showPanel("passwordPanel");
-        showMessage("Tu dois changer ton mot de passe avant de continuer.");
+
+        showMessage(
+          "Tu dois changer ton mot de passe avant de continuer."
+        );
+
         return;
       }
 
@@ -1246,7 +1832,13 @@ async function handleFormSubmit(event) {
 
       form.reset();
       currentUser = null;
-      showMessage(result.message || "Mot de passe modifié. Connecte-toi à nouveau.", "success");
+
+      showMessage(
+        result.message ||
+          "Mot de passe modifié. Connecte-toi à nouveau.",
+        "success"
+      );
+
       showPanel("loginPanel");
       return;
     }
@@ -1256,10 +1848,13 @@ async function handleFormSubmit(event) {
 
       await api("/api/admin/sessions", {
         method: "POST",
-        body: JSON.stringify({ name: $("sessionName").value })
+        body: JSON.stringify({
+          name: $("sessionName").value
+        })
       });
 
       showMessage("Session créée.", "success");
+
       await renderSessions($("sessionsContent"));
       return;
     }
@@ -1275,7 +1870,11 @@ async function handleFormSubmit(event) {
         })
       });
 
-      showMessage("Compte enseignant créé. Mot de passe provisoire : 123456.", "success");
+      showMessage(
+        "Compte enseignant créé. Mot de passe provisoire : 123456.",
+        "success"
+      );
+
       await renderTeachers($("teachersContent"));
       return;
     }
@@ -1285,10 +1884,13 @@ async function handleFormSubmit(event) {
 
       await api("/api/admin/subjects", {
         method: "POST",
-        body: JSON.stringify({ name: $("subjectName").value })
+        body: JSON.stringify({
+          name: $("subjectName").value
+        })
       });
 
       showMessage("Matière créée.", "success");
+
       await renderAcademics($("academicsContent"));
       return;
     }
@@ -1297,6 +1899,7 @@ async function handleFormSubmit(event) {
       event.preventDefault();
 
       const body = formObject(form);
+
       body.sessionId = Number(body.sessionId);
       body.examId = Number(body.examId);
       body.classId = Number(body.classId);
@@ -1310,85 +1913,84 @@ async function handleFormSubmit(event) {
       });
 
       showMessage("Attribution créée.", "success");
+
       await renderAcademics($("academicsContent"));
       return;
     }
 
-  if (id === "candidateForm") {
-  event.preventDefault();
+    if (id === "candidateForm") {
+      event.preventDefault();
 
-  const body = formObject(form);
+      const body = formObject(form);
 
-  body.sessionId = Number(body.sessionId);
-  body.classId = Number(body.classId);
-  body.confirmDuplicate = false;
+      body.sessionId = Number(body.sessionId);
+      body.classId = Number(body.classId);
+      body.confirmDuplicate = false;
 
-  try {
-    let result;
+      let result;
 
-    try {
-      result = await api("/api/admin/candidates", {
-        method: "POST",
-        body: JSON.stringify(body)
-      });
+      try {
+        result = await api("/api/admin/candidates", {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
 
-    } catch (error) {
-      if (
-        error.status !== 409 ||
-        !error.data?.duplicateWarning
-      ) {
-        throw error;
+      } catch (error) {
+        if (
+          error.status !== 409 ||
+          !error.data?.duplicateWarning
+        ) {
+          throw error;
+        }
+
+        const existingClass =
+          currentAcademicData?.classes?.find(
+            row =>
+              Number(row.id) ===
+              Number(error.data.existingClassId)
+          );
+
+        const className = existingClass
+          ? existingClass.name
+          : "une autre classe";
+
+        const warning =
+          `${error.data.message}\n\n` +
+          `Candidat déjà enregistré en : ${className}\n` +
+          `Numéro de table : ${error.data.existingTableNumber}\n\n` +
+          `Souhaites-tu quand même inscrire ce candidat ?`;
+
+        if (!confirm(warning)) {
+          return;
+        }
+
+        body.confirmDuplicate = true;
+
+        result = await api("/api/admin/candidates", {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
       }
 
-      const existingClass =
-        currentAcademicData?.classes?.find(
-          row => Number(row.id) ===
-            Number(error.data.existingClassId)
-        );
+      showMessage(
+        `${result.message || "Candidat enregistré."} ` +
+        `Numéro de table : ${
+          result.candidate?.tableNumber || ""
+        }`,
+        "success"
+      );
 
-      const className = existingClass
-        ? existingClass.name
-        : "une autre classe";
+      form.reset();
 
-      const warning =
-        `${error.data.message}\n\n` +
-        `Candidat déjà enregistré en : ${className}\n` +
-        `Numéro de table : ${error.data.existingTableNumber}\n\n` +
-        `Souhaites-tu quand même inscrire ce candidat ?`;
-
-      if (!confirm(warning)) {
-        return;
-      }
-
-      body.confirmDuplicate = true;
-
-      result = await api("/api/admin/candidates", {
-        method: "POST",
-        body: JSON.stringify(body)
-      });
+      await renderCandidates($("candidatesContent"));
+      return;
     }
-
-    showMessage(
-      `${result.message || "Candidat enregistré."} ` +
-      `Numéro de table : ${result.candidate?.tableNumber || ""}`,
-      "success"
-    );
-
-    form.reset();
-
-    await renderCandidates($("candidatesContent"));
-
-  } catch (error) {
-    throw error;
-  }
-
-  return;
-}
 
     if (id === "deadlineForm") {
       event.preventDefault();
 
       const body = formObject(form);
+
       body.sessionId = Number(body.sessionId);
       body.examId = Number(body.examId);
       body.classId = Number(body.classId);
@@ -1401,6 +2003,7 @@ async function handleFormSubmit(event) {
       });
 
       showMessage("Échéance enregistrée.", "success");
+
       await renderDeadlines($("deadlinesContent"));
       return;
     }
@@ -1410,16 +2013,23 @@ async function handleFormSubmit(event) {
 
       const body = formObject(form);
       const assignmentId = body.assignmentId;
+
       delete body.assignmentId;
 
-      body.newClosingAt = localDateToIso(body.newClosingAt);
+      body.newClosingAt = localDateToIso(
+        body.newClosingAt
+      );
 
-      await api(`/api/admin/assignments/${encodeURIComponent(assignmentId)}/extension`, {
-        method: "POST",
-        body: JSON.stringify(body)
-      });
+      await api(
+        `/api/admin/assignments/${encodeURIComponent(assignmentId)}/extension`,
+        {
+          method: "POST",
+          body: JSON.stringify(body)
+        }
+      );
 
       showMessage("Prolongation accordée.", "success");
+
       await renderDeadlines($("deadlinesContent"));
       return;
     }
@@ -1441,10 +2051,16 @@ async function handleFormSubmit(event) {
       event.preventDefault();
 
       if (!currentResultFilters) {
-        throw new Error("Sélectionne d'abord une classe.");
+        throw new Error(
+          "Sélectionne d'abord une classe."
+        );
       }
 
-      if (!confirm("Confirmer la publication officielle de ces résultats ?")) {
+      if (
+        !confirm(
+          "Confirmer la publication officielle de ces résultats ?"
+        )
+      ) {
         return;
       }
 
@@ -1453,12 +2069,19 @@ async function handleFormSubmit(event) {
         reason: $("publishReason").value
       };
 
-      const result = await api("/api/admin/results/publish", {
-        method: "POST",
-        body: JSON.stringify(body)
-      });
+      const result = await api(
+        "/api/admin/results/publish",
+        {
+          method: "POST",
+          body: JSON.stringify(body)
+        }
+      );
 
-      showMessage(result.message || "Publication enregistrée.", "success");
+      showMessage(
+        result.message || "Publication enregistrée.",
+        "success"
+      );
+
       await fetchResults(currentResultFilters);
       return;
     }
@@ -1467,6 +2090,7 @@ async function handleFormSubmit(event) {
       event.preventDefault();
 
       const body = formObject(form);
+
       body.assignmentId = Number(body.assignmentId);
       body.candidateId = Number(body.candidateId);
       body.score = Number(body.score);
@@ -1477,6 +2101,7 @@ async function handleFormSubmit(event) {
       });
 
       showMessage("Note enregistrée.", "success");
+
       await loadTeacherCandidates(body.assignmentId);
       return;
     }
@@ -1485,7 +2110,9 @@ async function handleFormSubmit(event) {
       event.preventDefault();
 
       const body = formObject(form);
+
       delete body.assignmentId;
+
       body.markId = Number(body.markId);
       body.proposedScore = Number(body.proposedScore);
 
@@ -1494,13 +2121,20 @@ async function handleFormSubmit(event) {
         body: JSON.stringify(body)
       });
 
-      showMessage("Demande de correction envoyée.", "success");
+      showMessage(
+        "Demande de correction envoyée.",
+        "success"
+      );
+
       await renderTeacherCorrections();
       return;
     }
 
   } catch (error) {
-    showMessage(error.message || "Une erreur est survenue.", "error");
+    showMessage(
+      error.message || "Une erreur est survenue.",
+      "error"
+    );
   }
 }
 
@@ -1515,13 +2149,21 @@ async function handleClick(event) {
     clearMessage();
 
     if (action === "activate-session") {
-      if (!confirm("Activer cette session académique ?")) return;
+      if (
+        !confirm("Activer cette session académique ?")
+      ) {
+        return;
+      }
 
-      await api(`/api/admin/sessions/${id}/activate`, {
-        method: "POST"
-      });
+      await api(
+        `/api/admin/sessions/${id}/activate`,
+        {
+          method: "POST"
+        }
+      );
 
       showMessage("Session activée.", "success");
+
       await renderSessions($("sessionsContent"));
       return;
     }
@@ -1529,36 +2171,63 @@ async function handleClick(event) {
     if (action === "teacher-status") {
       const active = button.dataset.active === "true";
 
-      await api(`/api/admin/teachers/${id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ active })
-      });
+      await api(
+        `/api/admin/teachers/${id}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ active })
+        }
+      );
 
-      showMessage("Statut du compte modifié.", "success");
+      showMessage(
+        "Statut du compte modifié.",
+        "success"
+      );
+
       await renderTeachers($("teachersContent"));
       return;
     }
 
     if (action === "teacher-reset") {
-      if (!confirm("Réinitialiser le mot de passe de cet enseignant ?")) return;
+      if (
+        !confirm(
+          "Réinitialiser le mot de passe de cet enseignant ?"
+        )
+      ) {
+        return;
+      }
 
-      await api(`/api/admin/teachers/${id}/reset-password`, {
-        method: "POST"
-      });
+      await api(
+        `/api/admin/teachers/${id}/reset-password`,
+        {
+          method: "POST"
+        }
+      );
 
-      showMessage("Mot de passe réinitialisé : 123456.", "success");
+      showMessage(
+        "Mot de passe réinitialisé : 123456.",
+        "success"
+      );
+
       return;
     }
 
     if (action === "subject-status") {
       const active = button.dataset.active === "true";
 
-      await api(`/api/admin/subjects/${id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ active })
-      });
+      await api(
+        `/api/admin/subjects/${id}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ active })
+        }
+      );
 
-      showMessage("Statut de la matière modifié.", "success");
+      showMessage(
+        "Statut de la matière modifié.",
+        "success"
+      );
+
       await renderAcademics($("academicsContent"));
       return;
     }
@@ -1568,22 +2237,41 @@ async function handleClick(event) {
       let reason = "";
 
       if (decision === "rejected") {
-        reason = prompt("Motif obligatoire du rejet :") || "";
+        reason = prompt(
+          "Motif obligatoire du rejet :"
+        ) || "";
 
         if (reason.trim().length < 5) {
-          throw new Error("Le motif du rejet doit contenir au moins 5 caractères.");
+          throw new Error(
+            "Le motif du rejet doit contenir au moins 5 caractères."
+          );
         }
-      } else if (!confirm("Confirmer l'approbation de cette correction ?")) {
+
+      } else if (
+        !confirm(
+          "Confirmer l'approbation de cette correction ?"
+        )
+      ) {
         return;
       }
 
-      await api(`/api/admin/correction-requests/${id}/review`, {
-        method: "POST",
-        body: JSON.stringify({ decision, reason })
-      });
+      await api(
+        `/api/admin/correction-requests/${id}/review`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            decision,
+            reason
+          })
+        }
+      );
 
       showMessage("Demande traitée.", "success");
-      await renderAdminCorrections($("correctionsContent"));
+
+      await renderAdminCorrections(
+        $("correctionsContent")
+      );
+
       return;
     }
 
@@ -1599,20 +2287,29 @@ async function handleClick(event) {
 
     if (action === "select-assignment") {
       selectedTeacherAssignment = Number(id);
+
       setView("teacherMarksView", "teacher");
+
       if ($("teacherAssignmentSelect")) {
         $("teacherAssignmentSelect").value = id;
       }
+
       await loadTeacherCandidates(id);
       return;
     }
 
   } catch (error) {
-    showMessage(error.message || "Une erreur est survenue.", "error");
+    showMessage(
+      error.message || "Une erreur est survenue.",
+      "error"
+    );
   }
 }
 
-document.addEventListener("submit", handleFormSubmit);
+document.addEventListener(
+  "submit",
+  handleFormSubmit
+);
 
 document.addEventListener("click", event => {
   const navButton = event.target.closest("[data-view]");
@@ -1634,35 +2331,44 @@ document.addEventListener("click", event => {
 
 document.addEventListener("change", async event => {
   try {
-    if (
-      event.target.id === "assignmentExam"
-    ) {
-      updateClassOptions("assignmentExam", "assignmentClass");
+    if (event.target.id === "assignmentExam") {
+      updateClassOptions(
+        "assignmentExam",
+        "assignmentClass"
+      );
     }
 
-    if (
-      event.target.id === "deadlineExam"
-    ) {
-      updateClassOptions("deadlineExam", "deadlineClass");
+    if (event.target.id === "deadlineExam") {
+      updateClassOptions(
+        "deadlineExam",
+        "deadlineClass"
+      );
     }
 
-    if (
-      event.target.id === "resultExam"
-    ) {
-      updateClassOptions("resultExam", "resultClass");
+    if (event.target.id === "resultExam") {
+      updateClassOptions(
+        "resultExam",
+        "resultClass"
+      );
     }
 
     if (
       event.target.id === "teacherAssignmentSelect"
     ) {
-      selectedTeacherAssignment = Number(event.target.value);
-      await loadTeacherCandidates(selectedTeacherAssignment);
+      selectedTeacherAssignment =
+        Number(event.target.value);
+
+      await loadTeacherCandidates(
+        selectedTeacherAssignment
+      );
     }
 
     if (
       event.target.id === "correctionAssignment"
     ) {
-      await loadCorrectionMarks(event.target.value);
+      await loadCorrectionMarks(
+        event.target.value
+      );
     }
 
   } catch (error) {
@@ -1670,20 +2376,40 @@ document.addEventListener("change", async event => {
   }
 });
 
-$("logoutButton")?.addEventListener("click", async () => {
-  try {
-    await api("/api/logout", { method: "POST" });
+$("logoutButton")?.addEventListener(
+  "click",
+  async () => {
+    try {
+      await api("/api/logout", {
+        method: "POST"
+      });
 
-    currentUser = null;
-    currentTeacherAssignments = [];
-    currentAcademicData = null;
+      currentUser = null;
+      currentTeacherAssignments = [];
+      currentAcademicData = null;
+      currentResults = null;
+      currentResultFilters = null;
+      currentPublicationHistory = [];
+      currentCandidates = [];
+      currentSubjects = [];
+      currentAssignments = [];
+      currentTeachers = [];
+      currentSessions = [];
+      currentDeadlines = [];
+      selectedTeacherAssignment = null;
+      selectedHistoryPublication = null;
 
-    showPanel("loginPanel");
-    showMessage("Déconnexion effectuée.", "success");
+      showPanel("loginPanel");
 
-  } catch (error) {
-    showMessage(error.message, "error");
+      showMessage(
+        "Déconnexion effectuée.",
+        "success"
+      );
+
+    } catch (error) {
+      showMessage(error.message, "error");
+    }
   }
-});
+);
 
 initialize();

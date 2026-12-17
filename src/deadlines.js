@@ -9,6 +9,8 @@ function json(data, status = 200) {
   });
 }
 
+const MAX_JSON_BODY_SIZE = 16 * 1024;
+
 function validId(value) {
   if (
     (typeof value !== "number" && typeof value !== "string") ||
@@ -24,7 +26,50 @@ function validId(value) {
 
 async function readBody(request) {
   try {
-    const body = await request.json();
+    const contentLength = Number(
+      request.headers.get("Content-Length") || 0
+    );
+
+    if (contentLength > MAX_JSON_BODY_SIZE || !request.body) {
+      return null;
+    }
+
+    const reader = request.body.getReader();
+    const chunks = [];
+    let totalSize = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          break;
+        }
+
+        totalSize += value.byteLength;
+
+        if (totalSize > MAX_JSON_BODY_SIZE) {
+          await reader.cancel();
+          return null;
+        }
+
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const combined = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const body = JSON.parse(
+      new TextDecoder().decode(combined)
+    );
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return null;
@@ -41,16 +86,58 @@ function getClientIp(request) {
 }
 
 function parseDate(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const match = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/
+  );
+
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] || 0);
+
   if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+    month < 1 ||
+    month > 12 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
   ) {
+    return null;
+  }
+
+  const daysInMonth = new Date(
+    Date.UTC(year, month, 0)
+  ).getUTCDate();
+
+  if (day < 1 || day > daysInMonth) {
     return null;
   }
 
   const date = new Date(value);
 
-  return Number.isFinite(date.getTime()) ? date : null;
+  if (!Number.isFinite(date.getTime())) {
+    return null;
+  }
+
+  return date;
+}
+
+function validReason(value) {
+  return (
+    typeof value === "string" &&
+    value.trim().length >= 5 &&
+    value.trim().length <= 500
+  );
 }
 
 export async function handleDeadlines(request, env, user) {
@@ -74,10 +161,13 @@ export async function handleDeadlines(request, env, user) {
   const ipAddress = getClientIp(request);
 
   // =====================================================
-  // CONSULTER LES DÉLAIS
+  // 1. CONSULTER LES DÉLAIS
   // =====================================================
 
-  if (path === "/api/admin/deadlines" && request.method === "GET") {
+  if (
+    path === "/api/admin/deadlines" &&
+    request.method === "GET"
+  ) {
     const result = await db.prepare(`
       SELECT
         d.id,
@@ -99,7 +189,10 @@ export async function handleDeadlines(request, env, user) {
       JOIN school_classes c
         ON c.id = d.class_id
        AND c.exam_id = d.exam_id
-      ORDER BY d.closes_at
+      ORDER BY
+        d.closes_at,
+        s.name DESC,
+        c.name
     `).all();
 
     return json({
@@ -108,15 +201,18 @@ export async function handleDeadlines(request, env, user) {
   }
 
   // =====================================================
-  // CRÉER OU MODIFIER UN DÉLAI
+  // 2. CRÉER OU MODIFIER UN DÉLAI
   // =====================================================
 
-  if (path === "/api/admin/deadlines" && request.method === "POST") {
+  if (
+    path === "/api/admin/deadlines" &&
+    request.method === "POST"
+  ) {
     const body = await readBody(request);
 
     if (!body) {
       return json({
-        error: "Données JSON invalides."
+        error: "Données JSON invalides ou trop volumineuses."
       }, 400);
     }
 
@@ -156,7 +252,8 @@ export async function handleDeadlines(request, env, user) {
     const opensAt = openDate.toISOString();
     const closesAt = closeDate.toISOString();
 
-    // Vérifier que la session est active.
+    // Vérifier la session active.
+
     const session = await db.prepare(`
       SELECT id
       FROM academic_sessions
@@ -170,7 +267,8 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    // Vérifier que la classe appartient à l'examen.
+    // Vérifier la correspondance classe / examen.
+
     const schoolClass = await db.prepare(`
       SELECT id
       FROM school_classes
@@ -184,7 +282,8 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    // Vérifier qu'une attribution existe pour cette classe.
+    // Vérifier qu'une attribution existe.
+
     const assignment = await db.prepare(`
       SELECT id
       FROM assignments
@@ -192,7 +291,11 @@ export async function handleDeadlines(request, env, user) {
         AND exam_id = ?
         AND class_id = ?
       LIMIT 1
-    `).bind(sessionId, examId, classId).first();
+    `).bind(
+      sessionId,
+      examId,
+      classId
+    ).first();
 
     if (!assignment) {
       return json({
@@ -200,10 +303,8 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    // La migration 0015 génère automatiquement :
-    // - l'historique du délai ;
-    // - la trace d'audit ;
-    // uniquement lorsqu'une création ou modification effective intervient.
+    // La migration 0015 gère automatiquement
+    // l'historique et l'audit des modifications effectives.
 
     const deadlineStatement = db.prepare(`
       INSERT INTO deadlines (
@@ -247,7 +348,7 @@ export async function handleDeadlines(request, env, user) {
 
     if (
       !result.success ||
-      result.meta.changes !== 1
+      Number(result.meta?.changes || 0) !== 1
     ) {
       return json({
         error: "La création ou la modification du délai n'a pas pu être confirmée."
@@ -256,20 +357,23 @@ export async function handleDeadlines(request, env, user) {
 
     return json({
       success: true,
-      message: "Délai enregistré. L'historique et l'audit sont générés automatiquement en cas de modification effective."
+      message: "Délai enregistré. L'historique et l'audit sont gérés automatiquement."
     });
   }
 
   // =====================================================
-  // ACCORDER UNE PROLONGATION INDIVIDUELLE
+  // 3. ACCORDER UNE PROLONGATION INDIVIDUELLE
   // =====================================================
 
   const extensionMatch = path.match(
     /^\/api\/admin\/assignments\/(\d+)\/extension$/
   );
 
-  if (extensionMatch && request.method === "POST") {
-    const assignmentId = Number(extensionMatch[1]);
+  if (
+    extensionMatch &&
+    request.method === "POST"
+  ) {
+    const assignmentId = extensionMatch[1];
 
     if (!validId(assignmentId)) {
       return json({
@@ -281,7 +385,7 @@ export async function handleDeadlines(request, env, user) {
 
     if (!body) {
       return json({
-        error: "Données JSON invalides."
+        error: "Données JSON invalides ou trop volumineuses."
       }, 400);
     }
 
@@ -293,8 +397,7 @@ export async function handleDeadlines(request, env, user) {
 
     if (
       !newClosingDate ||
-      reason.length < 5 ||
-      reason.length > 500
+      !validReason(reason)
     ) {
       return json({
         error: "Nouvelle date invalide ou motif incorrect. Le motif doit contenir entre 5 et 500 caractères."
@@ -303,11 +406,13 @@ export async function handleDeadlines(request, env, user) {
 
     const newClosingAt = newClosingDate.toISOString();
 
-    if (newClosingDate <= new Date()) {
+    if (newClosingDate.getTime() <= Date.now()) {
       return json({
         error: "La nouvelle date de fermeture doit être dans le futur."
       }, 400);
     }
+
+    // Vérifier l'attribution, sa session et son délai.
 
     const assignment = await db.prepare(`
       SELECT
@@ -331,7 +436,7 @@ export async function handleDeadlines(request, env, user) {
        AND d.class_id = a.class_id
       WHERE a.id = ?
         AND s.is_active = 1
-    `).bind(assignmentId).first();
+    `).bind(Number(assignmentId)).first();
 
     if (!assignment) {
       return json({
@@ -339,27 +444,28 @@ export async function handleDeadlines(request, env, user) {
       }, 404);
     }
 
-    if (assignment.is_active !== 1) {
+    if (Number(assignment.is_active) !== 1) {
       return json({
         error: "Ce délai est désactivé."
       }, 400);
     }
 
-    const currentClosingAt = new Date(
-      assignment.latest_extension || assignment.closes_at
+    const currentClosingAt = parseDate(
+      assignment.latest_extension ?? assignment.closes_at
     );
 
     if (
-      !Number.isFinite(currentClosingAt.getTime()) ||
-      newClosingDate <= currentClosingAt
+      !currentClosingAt ||
+      newClosingDate.getTime() <= currentClosingAt.getTime()
     ) {
       return json({
         error: "La nouvelle date doit être postérieure à la fermeture actuelle."
       }, 400);
     }
 
-    // La requête SQL revérifie les conditions au moment
-    // de l'insertion pour éviter une prolongation devenue invalide.
+    // Vérification définitive en SQL.
+    // Une autre opération a pu modifier le délai entre-temps.
+
     const extensionStatement = db.prepare(`
       INSERT INTO deadline_extensions (
         assignment_id,
@@ -375,6 +481,9 @@ export async function handleDeadlines(request, env, user) {
       FROM assignments a
       JOIN academic_sessions s
         ON s.id = a.session_id
+      JOIN school_classes c
+        ON c.id = a.class_id
+       AND c.exam_id = a.exam_id
       JOIN deadlines d
         ON d.session_id = a.session_id
        AND d.exam_id = a.exam_id
@@ -397,22 +506,23 @@ export async function handleDeadlines(request, env, user) {
       newClosingAt,
       reason,
       userId,
-      assignmentId,
+      Number(assignmentId),
       newClosingAt,
       newClosingAt
     );
 
     // La migration 0014 génère automatiquement
-    // une trace d'audit liée à l'identifiant exact
+    // l'audit associé à l'identifiant exact
     // de la prolongation créée.
+
     const result = await extensionStatement.run();
 
     if (
       !result.success ||
-      result.meta.changes !== 1
+      Number(result.meta?.changes || 0) !== 1
     ) {
       return json({
-        error: "La prolongation n'a pas pu être enregistrée. Vérifiez que le délai est toujours actif et que la nouvelle date est postérieure à la fermeture actuelle."
+        error: "La prolongation n'a pas pu être enregistrée. Vérifiez que le délai est toujours actif et que la nouvelle date dépasse la fermeture actuelle."
       }, 409);
     }
 

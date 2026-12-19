@@ -1290,6 +1290,196 @@ async function fetchResults(filters) {
   `;
 }
 
+let currentStatistics = null;
+
+async function renderStatistics(target) {
+  await loadAcademicData();
+
+  target.innerHTML = `
+    <h3>Filtres des statistiques</h3>
+
+    <form id="statisticsFilterForm">
+      <label for="statisticsSession">Session académique</label>
+      <select id="statisticsSession" name="sessionId" required>
+        ${optionsForSessions()}
+      </select>
+
+      <label for="statisticsExam">Examen</label>
+      <select id="statisticsExam" name="examId">
+        <option value="">Tous les examens</option>
+        ${optionsForExams()}
+      </select>
+
+      <label for="statisticsClass">Classe</label>
+      <select id="statisticsClass" name="classId">
+        <option value="">Toutes les classes</option>
+        ${optionsForClasses()}
+      </select>
+
+      <label for="statisticsSex">Sexe</label>
+      <select id="statisticsSex" name="sex">
+        <option value="">Garçons et filles</option>
+        <option value="M">Masculin</option>
+        <option value="F">Féminin</option>
+      </select>
+
+      <button type="submit">Afficher les statistiques</button>
+    </form>
+
+    <div id="statisticsOutput">
+      <p class="help">Chargement des statistiques...</p>
+    </div>
+  `;
+
+  const activeSession = currentSessions.find(
+    row => Number(row.is_active) === 1
+  );
+
+  if (activeSession) {
+    $("statisticsSession").value = activeSession.id;
+  }
+
+  await fetchStatistics();
+}
+
+async function fetchStatistics() {
+  const output = $("statisticsOutput");
+  if (!output) return;
+
+  output.innerHTML = `
+    <p class="help">Calcul des statistiques...</p>
+  `;
+
+  const filters = {
+    sessionId: $("statisticsSession")?.value || "",
+    examId: $("statisticsExam")?.value || "",
+    classId: $("statisticsClass")?.value || "",
+    sex: $("statisticsSex")?.value || ""
+  };
+
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) query.set(key, value);
+  }
+
+  const data = await api(
+    `/api/admin/statistics?${query.toString()}`
+  );
+
+  currentStatistics = data;
+
+  const totals = data.totals || {};
+
+  const percentage = value =>
+    value === null || value === undefined
+      ? "—"
+      : `${Number(value).toFixed(2)} %`;
+
+  output.innerHTML = `
+    <div id="statisticsReport">
+      <h3>Rapport statistique des examens</h3>
+
+      <p>
+        Session :
+        ${escapeHtml(
+          data.options.sessions.find(
+            row => Number(row.id) === Number(data.filters.sessionId)
+          )?.name || "—"
+        )}
+      </p>
+
+      <h3>Synthèse générale</h3>
+
+      ${renderCards([
+        { label: "Candidats", value: totals.candidates },
+        { label: "Classés", value: totals.classified },
+        { label: "Admis", value: totals.admitted },
+        { label: "Ayant échoué", value: totals.failed },
+        { label: "Non classés", value: totals.notClassified },
+        {
+          label: "Moyenne générale",
+          value: totals.average === null
+            ? "—"
+            : Number(totals.average).toFixed(2)
+        },
+        {
+          label: "Taux de réussite",
+          value: percentage(totals.successRate)
+        },
+        {
+          label: "Taux d'échec",
+          value: percentage(totals.failureRate)
+        }
+      ])}
+
+      <h3>Statistiques par examen</h3>
+      ${renderStatisticsTable(data.byExam)}
+
+      <h3>Statistiques par classe</h3>
+      ${renderStatisticsTable(data.byClass)}
+
+      <h3>Statistiques par série</h3>
+      ${renderStatisticsTable(data.bySeries)}
+
+      <h3>Statistiques par sexe</h3>
+      ${renderStatisticsTable(data.bySex)}
+
+      <h3>Origine des données</h3>
+      ${renderTable(data.sources || [], [
+        "className",
+        "source",
+        "publicationNumber",
+        "publishedAt"
+      ])}
+
+      <p class="help">
+        Rapport généré le ${escapeHtml(new Date().toLocaleString("fr-FR"))}.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      data-action="print-statistics"
+    >
+      Télécharger / Imprimer le rapport PDF
+    </button>
+  `;
+}
+
+function renderStatisticsTable(rows) {
+  if (!Array.isArray(rows) || !rows.length) {
+    return `<p class="help">Aucune donnée disponible.</p>`;
+  }
+
+  const formatted = rows.map(row => ({
+    Groupe: row.label,
+    Candidats: row.candidates,
+    Classés: row.classified,
+    Admis: row.admitted,
+    Échoués: row.failed,
+    "Non classés": row.notClassified,
+    Moyenne: row.average === null
+      ? "—"
+      : Number(row.average).toFixed(2),
+    "Taux de réussite": row.successRate === null
+      ? "—"
+      : `${Number(row.successRate).toFixed(2)} %`
+  }));
+
+  return renderTable(formatted, [
+    "Groupe",
+    "Candidats",
+    "Classés",
+    "Admis",
+    "Échoués",
+    "Non classés",
+    "Moyenne",
+    "Taux de réussite"
+  ]);
+}
+
+
 async function loadPublicationHistory() {
   if (!currentResultFilters) return;
 

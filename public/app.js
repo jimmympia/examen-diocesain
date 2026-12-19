@@ -53,6 +53,11 @@ const adminViews = {
     endpoint: "/api/admin/results",
     target: "resultsContent"
   }
+  statisticsView: {
+  title: "Statistiques",
+  endpoint: "/api/admin/statistics",
+  target: "statisticsContent"
+}
 };
 
 const teacherViews = {

@@ -8,6 +8,7 @@ import { handleResults } from "./results.js";
 import { handleCorrections } from "./corrections.js";
 import { handleProgress } from "./progress.js";
 import { handleSessions } from "./sessions.js";
+import { handleStatistics } from "./statistics.js";
 
 const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;

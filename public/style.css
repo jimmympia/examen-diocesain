@@ -1028,7 +1028,7 @@ body[data-theme="dark"]::before {
 
   body[data-print-report] #statisticsReport,
   body[data-print-report] #resultsReport {
-    position: relative;
+    position: absolute;
     top: 0;
     left: 0;
     width: 100%;
@@ -1079,7 +1079,7 @@ body[data-theme="dark"]::before {
     z-index: 0;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-    isolation: isolate;
+    
   }
 
   body[data-print-report] table {

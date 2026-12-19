@@ -493,7 +493,8 @@ textarea:focus {
 }
 
 @media print {
-  .statistics-header {/* =========================================
+  .statistics-header {
+    /* =========================================
    LOGO COSATHO EN FILIGRANE
    SUR TOUTES LES PAGES
 ========================================= */
@@ -514,9 +515,9 @@ body::before {
   background-image: url("/logo%20cosatho.png");
   background-repeat: no-repeat;
   background-position: center center;
-  background-size: min(65vw, 420px) auto;
+  background-size: min(80vw, 520px) auto;
 
-  opacity: 0.10;
+  opacity: 0.25;
 }
     padding-top: 0;
   }

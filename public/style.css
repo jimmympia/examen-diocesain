@@ -1004,7 +1004,6 @@ body[data-theme="dark"]::before {
 
 /* IMPRESSION */
 
-
 /* =====================================
    IMPRESSION DES RAPPORTS OFFICIELS
 ===================================== */
@@ -1080,6 +1079,7 @@ body[data-theme="dark"]::before {
     z-index: 0;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    
   }
 
   body[data-print-report] table {
@@ -1104,5 +1104,3 @@ body[data-theme="dark"]::before {
   }
 
 }
-
-

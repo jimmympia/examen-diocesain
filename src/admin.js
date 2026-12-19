@@ -1,5 +1,5 @@
 
-const PASSWORD_ITERATIONS = 120000;
+const PASSWORD_ITERATIONS = 100000;
 const MAX_JSON_BODY_SIZE = 16 * 1024;
 
 function jsonResponse(data, status = 200) {

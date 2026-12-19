@@ -447,3 +447,62 @@ textarea:focus {
     overflow: visible !important;
   }
 }
+
+/* EN-TÊTE INSTITUTIONNEL DU RAPPORT STATISTIQUE */
+
+.statistics-header {
+  text-align: center;
+  padding: 20px 10px;
+  margin-bottom: 20px;
+  color: #000;
+  background: #fff;
+}
+
+.statistics-header h2 {
+  font-size: 20px;
+  font-weight: 800;
+  margin: 8px 0;
+  letter-spacing: 1px;
+}
+
+.statistics-header h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 8px 0;
+}
+
+.statistics-header p {
+  font-size: 12px;
+  margin: 6px 0;
+}
+
+.statistics-header hr {
+  border: 0;
+  border-top: 2px solid #333;
+  margin: 15px auto;
+  max-width: 90%;
+}
+
+.statistics-footer {
+  text-align: center;
+  font-size: 10px;
+  font-style: italic;
+  margin-top: 25px;
+  padding-top: 10px;
+  border-top: 1px solid #777;
+}
+
+@media print {
+  .statistics-header {
+    padding-top: 0;
+  }
+
+  .statistics-header h2 {
+    font-size: 18px;
+  }
+
+  .statistics-header h3 {
+    font-size: 13px;
+  }
+}
+

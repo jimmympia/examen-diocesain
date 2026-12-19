@@ -1039,7 +1039,14 @@ async function renderProgress(target) {
 
   const summary = Object.entries(totals).map(
     ([key, value]) => ({
-      label: fieldLabels[key] || key,
+      label: fieldLabels[key] || ({
+  assignment: "Nombre d'attributions",
+  assignments: "Nombre d'attributions",
+  expected_marks: "Notes attendues",
+  entered_marks: "Notes saisies",
+  missing_marks: "Notes manquantes",
+  progress_percentage: "Pourcentage de progression"
+}[key] || key),
       value
     })
   );

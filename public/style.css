@@ -1004,37 +1004,73 @@ body[data-theme="dark"]::before {
 
 /* IMPRESSION */
 
-/* =====================================
-   IMPRESSION DES RAPPORTS OFFICIELS
-===================================== */
-
+/* IMPRESSION DES RAPPORTS OFFICIELS */
 @media print {
-
   @page {
     size: A4 portrait;
     margin: 15mm;
   }
 
-  body[data-print-report] * {
-    visibility: hidden !important;
+  /* Masquer tout le contenu de la page */
+  body[data-print-report] > * {
+    display: none !important;
   }
 
-  body[data-print-report] #statisticsReport,
-  body[data-print-report] #statisticsReport *,
-  body[data-print-report] #resultsReport,
-  body[data-print-report] #resultsReport * {
+  /* Réafficher le conteneur général */
+  body[data-print-report] > main.container {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Afficher uniquement le rapport sélectionné */
+  body[data-print-report] #dashboardPanel,
+  body[data-print-report] #adminDashboard,
+  body[data-print-report] #resultsView,
+  body[data-print-report] #statisticsView {
+    display: block !important;
     visibility: visible !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
   }
 
-  body[data-print-report] #statisticsReport,
-  body[data-print-report] #resultsReport {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
+  body[data-print-report] #dashboardPanel > *,
+  body[data-print-report] #adminDashboard > * {
+    display: none !important;
+  }
+
+  body[data-print-report] #resultsView,
+  body[data-print-report] #statisticsView {
+    display: none !important;
+  }
+
+  body[data-print-report="resultsReport"] #resultsView,
+  body[data-print-report="statisticsReport"] #statisticsView {
+    display: block !important;
+  }
+
+  body[data-print-report] #resultsReport,
+  body[data-print-report] #statisticsReport {
+    display: block !important;
+    visibility: visible !important;
+    position: relative !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
     color: #000 !important;
     background: #fff !important;
     font-size: 11pt;
+  }
+
+  body[data-print-report] #resultsReport *,
+  body[data-print-report] #statisticsReport * {
+    visibility: visible !important;
   }
 
   body[data-print-report] button,
@@ -1049,14 +1085,12 @@ body[data-theme="dark"]::before {
     justify-content: center !important;
     gap: 15px;
     margin: 10px auto 18px;
-    text-align: left;
   }
 
   .statistics-logo {
     width: 60px !important;
     height: 60px !important;
     object-fit: contain !important;
-    flex-shrink: 0;
   }
 
   .statistics-institution-name h2,
@@ -1065,21 +1099,24 @@ body[data-theme="dark"]::before {
     margin: 4px 0;
   }
 
-  body[data-print-report] #statisticsReport::before,
-  body[data-print-report] #resultsReport::before {
+  body[data-print-report] #resultsReport::before,
+  body[data-print-report] #statisticsReport::before {
     content: "";
     position: fixed;
     inset: 0;
     background-image: url("/logo%20cosatho.png");
     background-repeat: no-repeat;
-    background-position: center center;
+    background-position: center;
     background-size: 230px 230px;
     opacity: 0.08;
     pointer-events: none;
     z-index: 0;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-    
+  }
+
+  body[data-print-report] #resultsReport > *,
+  body[data-print-report] #statisticsReport > * {
+    position: relative;
+    z-index: 1;
   }
 
   body[data-print-report] table {
@@ -1100,8 +1137,8 @@ body[data-theme="dark"]::before {
   }
 
   body[data-print-report] tr {
-    page-break-inside: avoid;
+    break-inside: avoid;
   }
-
 }
+
 

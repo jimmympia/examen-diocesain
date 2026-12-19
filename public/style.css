@@ -1076,9 +1076,10 @@ body[data-theme="dark"]::before {
     background-size: 230px 230px;
     opacity: 0.08;
     pointer-events: none;
-    z-index: -1;
+    z-index: 0;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    isolation: isolate;
   }
 
   body[data-print-report] table {

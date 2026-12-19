@@ -1431,12 +1431,25 @@ async function fetchStatistics() {
   output.innerHTML = `
     <div id="statisticsReport">
 
-      <header class="statistics-header">
-        <h2>DIOCÈSE DE NKONGSAMBA</h2>
-        <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+<header class="statistics-header">
 
-        <hr>
+  <div class="statistics-institution">
 
+    <img
+      src="/logo%20cosatho.png"
+      alt="Logo du Collège Saint Thomas de Manjo"
+      class="statistics-logo"
+    >
+
+    <div class="statistics-institution-name">
+      <h2>DIOCÈSE DE NKONGSAMBA</h2>
+      <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+    </div>
+
+  </div>
+
+  <hr>
+      
         <h2>RAPPORT STATISTIQUE</h2>
         <h3>DES EXAMENS DIOCÉSAINS</h3>
 

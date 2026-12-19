@@ -2617,6 +2617,61 @@ async function handleClick(event) {
   }
 }
 
+/* =========================================
+   GESTION DU MODE CLAIR ET DU MODE SOMBRE
+========================================= */
+
+function applyTheme(theme) {
+  const selectedTheme = theme === "dark" ? "dark" : "light";
+
+  document.body.dataset.theme = selectedTheme;
+
+  const button = $("themeToggle");
+
+  if (button) {
+    if (selectedTheme === "dark") {
+      button.textContent = "☀️ Mode clair";
+      button.setAttribute(
+        "aria-label",
+        "Activer le mode clair"
+      );
+    } else {
+      button.textContent = "🌙 Mode sombre";
+      button.setAttribute(
+        "aria-label",
+        "Activer le mode sombre"
+      );
+    }
+  }
+
+  try {
+    localStorage.setItem("examens-theme", selectedTheme);
+  } catch (error) {
+    console.warn("Impossible de mémoriser le thème.");
+  }
+}
+
+function initializeTheme() {
+  let savedTheme = "light";
+
+  try {
+    savedTheme =
+      localStorage.getItem("examens-theme") || "light";
+  } catch (error) {
+    console.warn("Préférence de thème inaccessible.");
+  }
+
+  applyTheme(savedTheme);
+
+  $("themeToggle")?.addEventListener("click", () => {
+    const currentTheme = document.body.dataset.theme;
+
+    applyTheme(
+      currentTheme === "dark" ? "light" : "dark"
+    );
+  });
+}
+
 document.addEventListener(
   "submit",
   handleFormSubmit
@@ -2732,4 +2787,5 @@ $("logoutButton")?.addEventListener(
   }
 );
 
+initializeTheme();
 initialize();

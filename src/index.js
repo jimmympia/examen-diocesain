@@ -84,26 +84,38 @@ async function sha256(value) {
 }
 
 async function passwordHash(password, salt) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      "PBKDF2",
+      false,
+      ["deriveBits"]
+    );
 
-  const bits = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: fromBase64(salt),
-      iterations: PASSWORD_ITERATIONS,
-      hash: "SHA-256"
-    },
-    key,
-    256
-  );
+    const saltBytes = fromBase64(salt);
 
-  return toBase64(new Uint8Array(bits));
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: saltBytes,
+        iterations: PASSWORD_ITERATIONS,
+        hash: "SHA-256"
+      },
+      key,
+      256
+    );
+
+    return toBase64(new Uint8Array(bits));
+
+  } catch (error) {
+    console.error("PASSWORD_HASH_DIAGNOSTIC:", {
+      name: error?.name,
+      message: error?.message
+    });
+
+    throw error;
+  }
 }
 
 function safeEqual(a, b) {

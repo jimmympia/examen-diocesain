@@ -54,10 +54,10 @@ const adminViews = {
     target: "resultsContent"
   },
   statisticsView: {
-  title: "Statistiques",
-  endpoint: "/api/admin/statistics",
-  target: "statisticsContent"
-}
+    title: "Statistiques",
+    endpoint: "/api/admin/statistics",
+    target: "statisticsContent"
+  }
 };
 
 const teacherViews = {
@@ -138,6 +138,7 @@ let currentAssignments = [];
 let currentTeachers = [];
 let currentSessions = [];
 let currentDeadlines = [];
+let currentStatistics = null;
 let selectedTeacherAssignment = null;
 let selectedHistoryPublication = null;
 
@@ -530,7 +531,7 @@ async function loadAdminView(viewId) {
     return;
   }
 
-    if (viewId === "resultsView") {
+  if (viewId === "resultsView") {
     await renderResults(target);
     return;
   }
@@ -1168,7 +1169,23 @@ function updateClassOptions(examSelectId, classSelectId) {
 
   if (!select) return;
 
-  select.innerHTML = optionsForClasses(examId);
+  const previousValue = select.value;
+
+  select.innerHTML = `
+    ${examSelectId === "statisticsExam"
+      ? '<option value="">Toutes les classes</option>'
+      : ""}
+    ${optionsForClasses(examId)}
+  `;
+
+  if (
+    previousValue &&
+    [...select.options].some(
+      option => option.value === previousValue
+    )
+  ) {
+    select.value = previousValue;
+  }
 }
 
 async function fetchResults(filters) {
@@ -1290,8 +1307,6 @@ async function fetchResults(filters) {
   `;
 }
 
-let currentStatistics = null;
-
 async function renderStatistics(target) {
   await loadAcademicData();
 
@@ -1300,23 +1315,27 @@ async function renderStatistics(target) {
 
     <form id="statisticsFilterForm">
       <label for="statisticsSession">Session académique</label>
+
       <select id="statisticsSession" name="sessionId" required>
         ${optionsForSessions()}
       </select>
 
       <label for="statisticsExam">Examen</label>
+
       <select id="statisticsExam" name="examId">
         <option value="">Tous les examens</option>
         ${optionsForExams()}
       </select>
 
       <label for="statisticsClass">Classe</label>
+
       <select id="statisticsClass" name="classId">
         <option value="">Toutes les classes</option>
         ${optionsForClasses()}
       </select>
 
       <label for="statisticsSex">Sexe</label>
+
       <select id="statisticsSex" name="sex">
         <option value="">Garçons et filles</option>
         <option value="M">Masculin</option>
@@ -1360,7 +1379,9 @@ async function fetchStatistics() {
   const query = new URLSearchParams();
 
   for (const [key, value] of Object.entries(filters)) {
-    if (value) query.set(key, value);
+    if (value) {
+      query.set(key, value);
+    }
   }
 
   const data = await api(
@@ -1370,6 +1391,16 @@ async function fetchStatistics() {
   currentStatistics = data;
 
   const totals = data.totals || {};
+  const options = data.options || {};
+  const responseFilters = data.filters || {};
+
+  const sessions = Array.isArray(options.sessions)
+    ? options.sessions
+    : [];
+
+  const selectedSession = sessions.find(
+    row => Number(row.id) === Number(responseFilters.sessionId)
+  );
 
   const percentage = value =>
     value === null || value === undefined
@@ -1382,10 +1413,30 @@ async function fetchStatistics() {
 
       <p>
         Session :
+        ${escapeHtml(selectedSession?.name || "—")}
+      </p>
+
+      <p>
+        Examen :
         ${escapeHtml(
-          data.options.sessions.find(
-            row => Number(row.id) === Number(data.filters.sessionId)
-          )?.name || "—"
+          $("statisticsExam")?.selectedOptions[0]?.textContent ||
+          "Tous les examens"
+        )}
+      </p>
+
+      <p>
+        Classe :
+        ${escapeHtml(
+          $("statisticsClass")?.selectedOptions[0]?.textContent ||
+          "Toutes les classes"
+        )}
+      </p>
+
+      <p>
+        Sexe :
+        ${escapeHtml(
+          $("statisticsSex")?.selectedOptions[0]?.textContent ||
+          "Garçons et filles"
         )}
       </p>
 
@@ -1399,7 +1450,8 @@ async function fetchStatistics() {
         { label: "Non classés", value: totals.notClassified },
         {
           label: "Moyenne générale",
-          value: totals.average === null
+          value: totals.average === null ||
+            totals.average === undefined
             ? "—"
             : Number(totals.average).toFixed(2)
         },
@@ -1426,6 +1478,7 @@ async function fetchStatistics() {
       ${renderStatisticsTable(data.bySex)}
 
       <h3>Origine des données</h3>
+
       ${renderTable(data.sources || [], [
         "className",
         "source",
@@ -1434,7 +1487,8 @@ async function fetchStatistics() {
       ])}
 
       <p class="help">
-        Rapport généré le ${escapeHtml(new Date().toLocaleString("fr-FR"))}.
+        Rapport généré le
+        ${escapeHtml(new Date().toLocaleString("fr-FR"))}.
       </p>
     </div>
 
@@ -1478,7 +1532,6 @@ function renderStatisticsTable(rows) {
     "Taux de réussite"
   ]);
 }
-
 
 async function loadPublicationHistory() {
   if (!currentResultFilters) return;
@@ -2247,6 +2300,14 @@ async function handleFormSubmit(event) {
       return;
     }
 
+    // Filtrage des statistiques
+    if (id === "statisticsFilterForm") {
+      event.preventDefault();
+
+      await fetchStatistics();
+      return;
+    }
+
     if (id === "publishForm") {
       event.preventDefault();
 
@@ -2344,6 +2405,12 @@ async function handleClick(event) {
 
   const action = button.dataset.action;
   const id = button.dataset.id;
+
+  // Impression du rapport statistique
+  if (action === "print-statistics") {
+    window.print();
+    return;
+  }
 
   try {
     clearMessage();
@@ -2552,6 +2619,14 @@ document.addEventListener("change", async event => {
       );
     }
 
+    // Actualiser les classes selon l'examen choisi
+    if (event.target.id === "statisticsExam") {
+      updateClassOptions(
+        "statisticsExam",
+        "statisticsClass"
+      );
+    }
+
     if (
       event.target.id === "teacherAssignmentSelect"
     ) {
@@ -2596,6 +2671,7 @@ $("logoutButton")?.addEventListener(
       currentTeachers = [];
       currentSessions = [];
       currentDeadlines = [];
+      currentStatistics = null;
       selectedTeacherAssignment = null;
       selectedHistoryPublication = null;
 

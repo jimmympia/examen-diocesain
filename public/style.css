@@ -825,3 +825,127 @@ body[data-theme="dark"] textarea {
   }
 }
 
+
+/* =========================================
+   THEMES : MODE CLAIR ET MODE SOMBRE
+========================================= */
+
+body {
+  background: #c4d1df !important;
+  color: #172b42;
+  isolation: isolate;
+  position: relative;
+  min-height: 100vh;
+}
+
+/* Logo en filigrane, bien centré */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("/logo%20cosatho.png");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: min(82vw, 620px);
+  opacity: 0.22;
+}
+
+/* Panneaux et cartes */
+.panel,
+.card,
+.statistics-header {
+  background: rgba(190, 207, 225, 0.88) !important;
+  color: #172b42;
+  border-color: rgba(70, 95, 125, 0.25);
+}
+
+.summary-item {
+  background: rgba(174, 194, 216, 0.90) !important;
+}
+
+.data-table {
+  background: rgba(190, 207, 225, 0.94) !important;
+}
+
+input,
+select,
+textarea {
+  background: rgba(225, 234, 243, 0.96);
+  color: #172b42;
+  border-color: #9aafc5;
+}
+
+/* =========================================
+   MODE SOMBRE
+========================================= */
+
+body[data-theme="dark"] {
+  background: #101923 !important;
+  color: #e6edf5;
+}
+
+body[data-theme="dark"]::before {
+  opacity: 0.12;
+  filter: grayscale(100%) brightness(1.8);
+}
+
+body[data-theme="dark"] .panel,
+body[data-theme="dark"] .card,
+body[data-theme="dark"] .statistics-header {
+  background: rgba(31, 45, 61, 0.94) !important;
+  color: #e6edf5;
+  border-color: #43566c;
+}
+
+body[data-theme="dark"] .summary-item {
+  background: rgba(42, 60, 79, 0.95) !important;
+  color: #e6edf5;
+}
+
+body[data-theme="dark"] .data-table {
+  background: #1c2a39 !important;
+  color: #e6edf5;
+}
+
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea {
+  background: #26384b;
+  color: #f1f5f9;
+  border-color: #526a83;
+}
+
+body[data-theme="dark"] table th {
+  background: #30465d;
+  color: #ffffff;
+}
+
+body[data-theme="dark"] table td {
+  border-color: #43566c;
+}
+
+body[data-theme="dark"] .help,
+body[data-theme="dark"] label {
+  color: #c3d2e2;
+}
+
+body[data-theme="dark"] a {
+  color: #8fc5ff;
+}
+
+/* Impression des rapports : toujours sur fond blanc */
+@media print {
+  body,
+  body[data-theme="dark"] {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body::before {
+    display: none !important;
+  }
+}
+
+

@@ -1275,6 +1275,13 @@ async function fetchResults(filters) {
         Ces résultats ne sont pas encore publiés officiellement.
       </p>
     `}
+    <button
+  type="button"
+  class="secondary"
+  data-action="print-results"
+>
+  Imprimer les résultats
+</button>
 
     <h3>Résultats individuels</h3>
 
@@ -2508,6 +2515,10 @@ async function handleClick(event) {
   // Impression du rapport statistique
   if (action === "print-statistics") {
   printReport("statisticsReport");
+  return;
+}
+  if (action === "print-results") {
+  printReport("resultsReport");
   return;
 }
 

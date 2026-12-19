@@ -2497,11 +2497,12 @@ function printReport(reportId) {
   }
 
   document.body.dataset.printReport = reportId;
-  window.print();
 
   window.addEventListener("afterprint", () => {
     delete document.body.dataset.printReport;
   }, { once: true });
+
+  window.print();
 }
 
 

@@ -2281,6 +2281,7 @@ console.log("Utilisateur :", user);
     }
 
     if (id === "assignmentForm") {
+      showMessage("Le formulaire d'attribution a bien été déclenché.", "info");
       event.preventDefault();
 
       const body = formObject(form);

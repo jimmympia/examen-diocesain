@@ -493,7 +493,31 @@ textarea:focus {
 }
 
 @media print {
-  .statistics-header {
+  .statistics-header {/* =========================================
+   LOGO COSATHO EN FILIGRANE
+   SUR TOUTES LES PAGES
+========================================= */
+
+body {
+  position: relative;
+  isolation: isolate;
+  background: #f2f5f9;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  background-image: url("/logo%20cosatho.png");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: min(65vw, 420px) auto;
+
+  opacity: 0.10;
+}
     padding-top: 0;
   }
 
@@ -504,23 +528,4 @@ textarea:focus {
   .statistics-header h3 {
     font-size: 13px;
   }
-}
-
-/* Logo institutionnel en filigrane sur toutes les pages */
-body {
-  background-image: url("/logo%20cosatho.png");
-  background-repeat: no-repeat;
-  background-position: center center;
-  background-size: 320px auto;
-  background-attachment: fixed;
-  background-color: #f4f6f9;
-}
-
-/* Fond translucide pour préserver la lisibilité */
-main,
-.panel,
-.card,
-.dashboard,
-.content {
-  background-color: rgba(255, 255, 255, 0.90);
 }

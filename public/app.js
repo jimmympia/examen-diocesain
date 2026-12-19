@@ -2093,6 +2093,8 @@ function localDateToIso(value) {
 }
 
 async function handleFormSubmit(event) {
+  event.preventDefault();
+
   const form = event.target;
 
   if (!(form instanceof HTMLFormElement)) return;

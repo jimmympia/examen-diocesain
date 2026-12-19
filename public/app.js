@@ -1213,7 +1213,7 @@ async function fetchResults(filters) {
   output.innerHTML = `
     <p class="help">Chargement des résultats...</p>
   `;
-
+  try {
   const query = new URLSearchParams(filters);
 
   const data = await api(
@@ -1352,7 +1352,19 @@ async function fetchResults(filters) {
 
     </div>
   `;
-}
+
+    } catch (error) {
+    console.error("Erreur de consultation des résultats :", error);
+
+    output.innerHTML = `
+      <p class="help">
+        Impossible de charger les résultats :
+        ${escapeHtml(error.message || "Erreur inconnue.")}
+      </p>
+    `;
+  }
+  }
+  
 
 async function renderStatistics(target) {
   await loadAcademicData();

@@ -1120,3 +1120,103 @@ body[data-theme="dark"]::before {
   }
 
 }
+/* =====================================
+   IMPRESSION DES RAPPORTS OFFICIELS
+===================================== */
+
+@media print {
+
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+  }
+
+  body[data-print-report] * {
+    visibility: hidden !important;
+  }
+
+  body[data-print-report] #statisticsReport,
+  body[data-print-report] #statisticsReport *,
+  body[data-print-report] #resultsReport,
+  body[data-print-report] #resultsReport * {
+    visibility: visible !important;
+  }
+
+  body[data-print-report] #statisticsReport,
+  body[data-print-report] #resultsReport {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    color: #000 !important;
+    background: #fff !important;
+    font-size: 11pt;
+  }
+
+  body[data-print-report] button,
+  body[data-print-report] form,
+  body[data-print-report] [data-action] {
+    display: none !important;
+  }
+
+  .statistics-institution {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 15px;
+    margin: 10px auto 18px;
+    text-align: left;
+  }
+
+  .statistics-logo {
+    width: 60px !important;
+    height: 60px !important;
+    object-fit: contain !important;
+    flex-shrink: 0;
+  }
+
+  .statistics-institution-name h2,
+  .statistics-institution-name h3 {
+    color: #000 !important;
+    margin: 4px 0;
+  }
+
+  body[data-print-report] #statisticsReport::before,
+  body[data-print-report] #resultsReport::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: url("/logo%20cosatho.png");
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: 230px 230px;
+    opacity: 0.08;
+    pointer-events: none;
+    z-index: -1;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body[data-print-report] table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+
+  body[data-print-report] th,
+  body[data-print-report] td {
+    border: 1px solid #555;
+    padding: 6px;
+    color: #000 !important;
+  }
+
+  body[data-print-report] th {
+    background: #e8e8e8 !important;
+  }
+
+  body[data-print-report] tr {
+    page-break-inside: avoid;
+  }
+
+}
+

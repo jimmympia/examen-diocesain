@@ -977,3 +977,66 @@ body[data-theme="dark"]::before {
 }
 
 
+/* EN-TÊTE : LOGO CENTRÉ ET BOUTON À DROITE */
+
+.topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 90px;
+  padding: 15px 20px;
+}
+
+.topbar .brand {
+  margin: 0 auto;
+  justify-content: center;
+  text-align: center;
+}
+
+.topbar .theme-toggle {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* FILIGRANE PLUS GRAND ET CENTRÉ */
+
+body::before {
+  width: min(96vw, 900px);
+  height: min(96vh, 900px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-position: center;
+  background-size: contain;
+  opacity: 0.27;
+}
+
+/* PETITS ÉCRANS */
+
+@media (max-width: 600px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 15px 10px;
+  }
+
+  .topbar .brand {
+    width: 100%;
+  }
+
+  .topbar .theme-toggle {
+    position: static;
+    transform: none;
+    margin: 0 auto;
+  }
+
+  body::before {
+    width: 96vw;
+    height: 80vh;
+  }
+}
+
+

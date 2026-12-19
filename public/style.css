@@ -1041,7 +1041,7 @@ body::before {
 /* LOGO PLUS CLAIR EN MODE SOMBRE */
 
 body[data-theme="dark"]::before {
-  opacity: 0.30;
-  filter: grayscale(100%) brightness(2.5) contrast(0.85);
+  opacity: 0.24;
+  filter: brightness(1.25);
 }
 

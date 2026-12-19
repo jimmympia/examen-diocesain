@@ -2507,26 +2507,28 @@ function printReport(reportId) {
   window.print();
 }
 
-
 async function handleClick(event) {
   const button = event.target.closest("[data-action]");
   if (!button) return;
 
+  event.preventDefault();
+
   const action = button.dataset.action;
   const id = button.dataset.id;
 
-  // Impression du rapport statistique
-  if (action === "print-statistics") {
-  printReport("statisticsReport");
-  return;
-}
-  if (action === "print-results") {
-  printReport("resultsReport");
-  return;
-}
-
   try {
     clearMessage();
+
+    // Impression du rapport statistique
+    if (action === "print-statistics") {
+      printReport("statisticsReport");
+      return;
+    }
+
+    if (action === "print-results") {
+      printReport("resultsReport");
+      return;
+    }
 
     if (action === "activate-session") {
       if (

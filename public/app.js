@@ -1307,59 +1307,6 @@ async function fetchResults(filters) {
   `;
 }
 
-async function renderStatistics(target) {
-  await loadAcademicData();
-
-  target.innerHTML = `
-    <h3>Filtres des statistiques</h3>
-
-    <form id="statisticsFilterForm">
-      <label for="statisticsSession">Session académique</label>
-
-      <select id="statisticsSession" name="sessionId" required>
-        ${optionsForSessions()}
-      </select>
-
-      <label for="statisticsExam">Examen</label>
-
-      <select id="statisticsExam" name="examId">
-        <option value="">Tous les examens</option>
-        ${optionsForExams()}
-      </select>
-
-      <label for="statisticsClass">Classe</label>
-
-      <select id="statisticsClass" name="classId">
-        <option value="">Toutes les classes</option>
-        ${optionsForClasses()}
-      </select>
-
-      <label for="statisticsSex">Sexe</label>
-
-      <select id="statisticsSex" name="sex">
-        <option value="">Garçons et filles</option>
-        <option value="M">Masculin</option>
-        <option value="F">Féminin</option>
-      </select>
-
-      <button type="submit">Afficher les statistiques</button>
-    </form>
-
-    <div id="statisticsOutput">
-      <p class="help">Chargement des statistiques...</p>
-    </div>
-  `;
-
-  const activeSession = currentSessions.find(
-    row => Number(row.is_active) === 1
-  );
-
-  if (activeSession) {
-    $("statisticsSession").value = activeSession.id;
-  }
-
-  await fetchStatistics();
-}
 
 async function fetchStatistics() {
   const output = $("statisticsOutput");
@@ -1407,14 +1354,36 @@ async function fetchStatistics() {
       ? "—"
       : `${Number(value).toFixed(2)} %`;
 
+  const generationDate = new Date().toLocaleString("fr-FR");
+
   output.innerHTML = `
     <div id="statisticsReport">
-      <h3>Rapport statistique des examens</h3>
 
-      <p>
-        Session :
-        ${escapeHtml(selectedSession?.name || "—")}
-      </p>
+      <header class="statistics-header">
+        <h2>DIOCÈSE DE NKONGSAMBA</h2>
+        <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+
+        <hr>
+
+        <h2>RAPPORT STATISTIQUE</h2>
+        <h3>DES EXAMENS DIOCÉSAINS</h3>
+
+        <p>
+          Année académique :
+          <strong>
+            ${escapeHtml(selectedSession?.name || "—")}
+          </strong>
+        </p>
+
+        <p>
+          Date de génération :
+          ${escapeHtml(generationDate)}
+        </p>
+
+        <hr>
+      </header>
+
+      <h3>Paramètres du rapport</h3>
 
       <p>
         Examen :
@@ -1486,10 +1455,13 @@ async function fetchStatistics() {
         "publishedAt"
       ])}
 
-      <p class="help">
-        Rapport généré le
-        ${escapeHtml(new Date().toLocaleString("fr-FR"))}.
+      <hr>
+
+      <p class="statistics-footer">
+        Document généré automatiquement par
+        le système de gestion des examens diocésains.
       </p>
+
     </div>
 
     <button

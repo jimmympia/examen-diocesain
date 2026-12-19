@@ -1044,4 +1044,62 @@ body[data-theme="dark"]::before {
   opacity: 0.24;
   filter: brightness(1.25);
 }
+/* EN-TÊTE INSTITUTIONNEL DES RAPPORTS */
 
+.statistics-institution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 15px auto 20px;
+  text-align: left;
+}
+
+.statistics-logo {
+  width: 95px;
+  height: 95px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.statistics-institution-name h2,
+.statistics-institution-name h3 {
+  margin: 5px 0;
+}
+
+/* IMPRESSION */
+
+@media print {
+  .statistics-institution {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .statistics-logo {
+    width: 90px !important;
+    height: 90px !important;
+    object-fit: contain !important;
+  }
+}
+@media print {
+  #statisticsReport {
+    position: relative;
+    isolation: isolate;
+  }
+
+  #statisticsReport::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("/logo%20cosatho.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 420px auto;
+    opacity: 0.10;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

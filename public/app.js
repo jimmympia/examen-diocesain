@@ -75,12 +75,13 @@ const teacherViews = {
   }
 };
 
+
 const fieldLabels = {
   id: "Identifiant",
   name: "Nom",
   code: "Code",
   is_active: "Actif",
-  session_name: "Session",
+  session_name: "Session académique",
   exam_name: "Examen",
   class_name: "Classe",
   subject_name: "Matière",
@@ -91,21 +92,22 @@ const fieldLabels = {
   last_name: "Nom",
   first_name: "Prénom",
   sex: "Sexe",
-  opens_at: "Ouverture",
-  closes_at: "Fermeture",
+  opens_at: "Date d'ouverture",
+  closes_at: "Date de fermeture",
   updated_at: "Dernière modification",
-  totalCandidates: "Candidats",
+
+  totalCandidates: "Nombre de candidats",
   classified: "Classés",
   notClassified: "Non classés",
   admitted: "Admis",
-  failed: "Ayant échoué",
-  totalSubjects: "Matières",
-  totalCoefficient: "Total coefficients",
+  failed: "Non admis",
+  totalSubjects: "Nombre de matières",
+  totalCoefficient: "Total des coefficients",
   average: "Moyenne",
   rank: "Rang",
   decision: "Décision",
   missingCount: "Notes manquantes",
-  publicationNumber: "Publication",
+  publicationNumber: "Numéro de publication",
   publishedAt: "Date de publication",
   published_by_name: "Publié par",
   reason: "Motif",
@@ -113,8 +115,17 @@ const fieldLabels = {
   proposed_score: "Note proposée",
   old_score: "Ancienne note",
   score: "Note",
-  percentage: "Progression"
+  percentage: "Pourcentage",
+
+  assignments: "Nombre d'attributions",
+  expected_marks: "Notes attendues",
+  entered_marks: "Notes saisies",
+  missing_marks: "Notes manquantes",
+  progress_percentage: "Pourcentage de progression",
+  deadline_status: "État du délai",
+  effective_closing_at: "Date effective de clôture"
 };
+
 
 const hiddenFields = new Set([
   "marks",

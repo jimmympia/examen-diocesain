@@ -1114,8 +1114,8 @@ body[data-theme="dark"]::before {
   }
 
   .statistics-logo {
-    width: 65px !important;
-    height: 65px !important;
+    width: 45px !important;
+    height: 45px !important;
     object-fit: contain !important;
   }
 

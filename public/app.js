@@ -530,8 +530,13 @@ async function loadAdminView(viewId) {
     return;
   }
 
-  if (viewId === "resultsView") {
+    if (viewId === "resultsView") {
     await renderResults(target);
+    return;
+  }
+
+  if (viewId === "statisticsView") {
+    await renderStatistics(target);
     return;
   }
 }

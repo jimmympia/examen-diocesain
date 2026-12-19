@@ -643,4 +643,72 @@ body[data-theme="dark"] #teacherNavigation button.active {
     color: black !important;
   }
 }
+/* =========================================
+   NOUVELLE PALETTE COSATHO
+========================================= */
 
+:root {
+  background: #dce5ef;
+}
+
+body {
+  background: #dce5ef;
+}
+
+body::before {
+  opacity: 0.38;
+  background-size: min(90vw, 600px) auto;
+}
+
+/* Panneaux moins blancs */
+.panel {
+  background: rgba(218, 229, 241, 0.82);
+}
+
+.summary-item {
+  background: rgba(210, 224, 239, 0.82);
+}
+
+.statistics-header {
+  background: transparent;
+}
+
+/* Tableaux */
+.data-table {
+  background: rgba(218, 229, 241, 0.90);
+}
+
+/* =========================================
+   MODE SOMBRE RENFORCÉ
+========================================= */
+
+body[data-theme="dark"] {
+  background: #101827;
+  color: #edf2f7;
+}
+
+body[data-theme="dark"]::before {
+  opacity: 0.22;
+}
+
+body[data-theme="dark"] .panel,
+body[data-theme="dark"] .summary-item {
+  background: rgba(35, 51, 72, 0.94);
+  color: #edf2f7;
+}
+
+body[data-theme="dark"] .data-table {
+  background: #233348;
+  color: #edf2f7;
+}
+
+body[data-theme="dark"] .statistics-header {
+  background: transparent;
+}
+
+/* Impression toujours claire */
+@media print {
+  .statistics-header {
+    background: white !important;
+  }
+}

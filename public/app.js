@@ -2037,6 +2037,7 @@ function displayUser(user) {
   }
 }
 
+
 async function initialize() {
   try {
     clearMessage();
@@ -2053,18 +2054,28 @@ async function initialize() {
 
     try {
       const data = await api("/api/me");
+      const user = data.user || data;
 
-      if (data.mustChangePassword) {
-        currentUser = data.user || data;
+      if (
+        data.mustChangePassword ||
+        user.mustChangePassword ||
+        user.must_change_password
+      ) {
+        currentUser = user;
         showPanel("passwordPanel");
+
+        showMessage(
+          "Tu dois changer ton mot de passe avant de continuer."
+        );
+
         return;
       }
 
-      displayUser(data.user || data);
+      displayUser(user);
       showDashboardForRole();
       return;
 
-    } catch {
+    } catch (error) {
       showPanel("loginPanel");
     }
 
@@ -2073,6 +2084,7 @@ async function initialize() {
     showMessage(error.message, "error");
   }
 }
+
 
 function formObject(form) {
   return Object.fromEntries(

@@ -492,33 +492,13 @@ textarea:focus {
   border-top: 1px solid #777;
 }
 
-@media print {
-  .statistics-header {
-    /* =========================================
-   LOGO COSATHO EN FILIGRANE
-   SUR TOUTES LES PAGES
+
+/* =========================================
+   EN-TÊTE ET PIED DU RAPPORT
 ========================================= */
 
-body {
-  position: relative;
-  isolation: isolate;
-  background: #f2f5f9;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-
-  background-image: url("/logo%20cosatho.png");
-  background-repeat: no-repeat;
-  background-position: center center;
-  background-size: min(80vw, 520px) auto;
-
-  opacity: 0.25;
-}
+@media print {
+  .statistics-header {
     padding-top: 0;
   }
 
@@ -530,3 +510,137 @@ body::before {
     font-size: 13px;
   }
 }
+
+/* =========================================
+   FILIGRANE COSATHO SUR L'APPLICATION
+========================================= */
+
+body {
+  position: relative;
+  isolation: isolate;
+  background: #e9edf2;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("/logo%20cosatho.png");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: min(85vw, 560px) auto;
+  opacity: 0.22;
+}
+
+/* Panneaux moins blancs et légèrement translucides */
+
+.panel {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.summary-item {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+/* =========================================
+   MODE SOMBRE
+========================================= */
+
+body[data-theme="dark"] {
+  background: #111827;
+  color: #e5e7eb;
+}
+
+body[data-theme="dark"]::before {
+  opacity: 0.14;
+}
+
+body[data-theme="dark"] .panel {
+  background: rgba(31, 41, 55, 0.88);
+  color: #e5e7eb;
+}
+
+body[data-theme="dark"] .panel h2,
+body[data-theme="dark"] #adminDashboard h2,
+body[data-theme="dark"] #teacherDashboard h2,
+body[data-theme="dark"] .intro h1 {
+  color: #93c5fd;
+}
+
+body[data-theme="dark"] .help,
+body[data-theme="dark"] footer,
+body[data-theme="dark"] .table-count {
+  color: #cbd5e1;
+}
+
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea {
+  background: #1f2937;
+  color: #f9fafb;
+  border-color: #475569;
+}
+
+body[data-theme="dark"] .summary-item {
+  background: rgba(31, 41, 55, 0.88);
+  border-color: #475569;
+}
+
+body[data-theme="dark"] .summary-item span {
+  color: #cbd5e1;
+}
+
+body[data-theme="dark"] .summary-item strong {
+  color: #93c5fd;
+}
+
+body[data-theme="dark"] .data-table {
+  background: #1f2937;
+  color: #e5e7eb;
+}
+
+body[data-theme="dark"] .data-table th {
+  background: #334155;
+  color: #bfdbfe;
+}
+
+body[data-theme="dark"] .data-table td {
+  border-color: #475569;
+}
+
+body[data-theme="dark"] .data-table tbody tr:nth-child(even) {
+  background: #273449;
+}
+
+body[data-theme="dark"] #adminNavigation button,
+body[data-theme="dark"] #teacherNavigation button,
+body[data-theme="dark"] button.secondary {
+  background: #334155;
+  color: #f9fafb;
+}
+
+body[data-theme="dark"] #adminNavigation button.active,
+body[data-theme="dark"] #teacherNavigation button.active {
+  background: #2563eb;
+  color: white;
+}
+
+/* Le rapport imprimé reste toujours clair */
+
+@media print {
+  body {
+    background: white !important;
+  }
+
+  body::before {
+    display: none !important;
+  }
+
+  #statisticsReport {
+    background: white !important;
+    color: black !important;
+  }
+}
+

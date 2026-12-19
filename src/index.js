@@ -946,6 +946,10 @@ async function handleApi(request, env) {
       }, 403);
     }
 
+if (path.startsWith("/api/admin/statistics")) {
+  return handleStatistics(request, env, adminUser);
+}
+    
     if (path.startsWith("/api/admin/sessions")) {
       return handleSessions(request, env, adminUser);
     }

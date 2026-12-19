@@ -1209,6 +1209,26 @@ async function fetchResults(filters) {
   const publication = data.publication;
 
   output.innerHTML = `
+    <div id="resultsReport" class="print-report">
+
+      <header class="statistics-header">
+        <div class="statistics-institution">
+
+          <img
+            src="/logo%20cosatho.png"
+            alt="Logo du Collège Saint Thomas de Manjo"
+            class="statistics-logo"
+          >
+
+          <div class="statistics-institution-name">
+            <h2>DIOCÈSE DE NKONGSAMBA</h2>
+            <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+          </div>
+
+        </div>
+        <hr>
+      </header>
+
     <h3>Synthèse des résultats</h3>
 
     ${renderCards([
@@ -1303,7 +1323,9 @@ async function fetchResults(filters) {
       Consulter l'historique
     </button>
 
-    <div id="publicationHistory"></div>
+        <div id="publicationHistory"></div>
+
+    </div>
   `;
 }
 

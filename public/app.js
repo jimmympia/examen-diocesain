@@ -2456,6 +2456,26 @@ async function handleFormSubmit(event) {
   }
 }
 
+function printReport(reportId) {
+  const report = document.getElementById(reportId);
+
+  if (!report) {
+    showMessage(
+      "Le rapport à imprimer est introuvable.",
+      "error"
+    );
+    return;
+  }
+
+  document.body.dataset.printReport = reportId;
+  window.print();
+
+  window.addEventListener("afterprint", () => {
+    delete document.body.dataset.printReport;
+  }, { once: true });
+}
+
+
 async function handleClick(event) {
   const button = event.target.closest("[data-action]");
   if (!button) return;
@@ -2465,9 +2485,9 @@ async function handleClick(event) {
 
   // Impression du rapport statistique
   if (action === "print-statistics") {
-    window.print();
-    return;
-  }
+  printReport("statisticsReport");
+  return;
+}
 
   try {
     clearMessage();

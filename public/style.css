@@ -712,3 +712,116 @@ body[data-theme="dark"] .statistics-header {
     background: white !important;
   }
 }
+
+/* =========================================
+   IDENTITÉ VISUELLE COSATHO
+========================================= */
+
+:root {
+  background: #c4d1df;
+  color: #172334;
+}
+
+body {
+  background: #c4d1df !important;
+  position: relative;
+  isolation: isolate;
+}
+
+/* Filigrane centré et plus visible */
+body::before {
+  content: "";
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(90vw, 650px);
+  height: min(90vh, 650px);
+  transform: translate(-50%, -50%);
+  z-index: -1;
+  pointer-events: none;
+
+  background-image: url("/logo%20cosatho.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+
+  opacity: 0.48;
+}
+
+/* Panneaux bleu-gris */
+.panel {
+  background: rgba(180, 198, 218, 0.72) !important;
+  border: 1px solid rgba(75, 102, 132, 0.25);
+}
+
+.summary-item {
+  background: rgba(174, 194, 216, 0.78) !important;
+}
+
+.data-table {
+  background: rgba(190, 207, 225, 0.90);
+}
+
+/* Menus et zones secondaires */
+.loading-state,
+.empty-state {
+  background: rgba(173, 192, 213, 0.85);
+}
+
+/* =========================================
+   MODE SOMBRE
+========================================= */
+
+body[data-theme="dark"] {
+  background: #101a2a !important;
+  color: #f1f5f9;
+}
+
+body[data-theme="dark"]::before {
+  opacity: 0.30;
+}
+
+body[data-theme="dark"] .panel {
+  background: rgba(28, 43, 62, 0.88) !important;
+  color: #f1f5f9;
+}
+
+body[data-theme="dark"] .summary-item {
+  background: rgba(35, 53, 75, 0.92) !important;
+}
+
+body[data-theme="dark"] .data-table {
+  background: #1e3045;
+  color: #f1f5f9;
+}
+
+body[data-theme="dark"] .data-table th {
+  background: #304761;
+  color: #fff;
+}
+
+body[data-theme="dark"] .data-table td {
+  color: #f1f5f9;
+}
+
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea {
+  background: #1e3045;
+  color: white;
+  border-color: #53677e;
+}
+
+/* Impression du rapport */
+@media print {
+  body,
+  .panel,
+  #statisticsReport {
+    background: white !important;
+  }
+
+  body::before {
+    display: none !important;
+  }
+}
+

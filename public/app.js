@@ -1930,6 +1930,7 @@ async function loadTeacherCandidates(assignmentId) {
         id="markScore"
         name="score"
         type="number"
+        inputmode="decimal"
         min="0"
         max="20"
         step="0.01"

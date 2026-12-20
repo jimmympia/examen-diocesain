@@ -479,6 +479,7 @@ export async function handleTeacher(request, env, user) {
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
+        AND d.is_active = 1
         AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
         AND d.opens_at <= ?

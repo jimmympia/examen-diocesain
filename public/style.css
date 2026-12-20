@@ -1335,3 +1335,43 @@ body[data-theme="dark"] #candidateImportPreview {
   }
 }
 
+/* =========================================
+   TABLEAUX DE NOTES — VERSION MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+
+  #teacherDashboard .table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 9px;
+  }
+
+  #teacherDashboard .table-container table {
+    min-width: 560px;
+    font-size: 13px;
+  }
+
+  #teacherDashboard .table-container th,
+  #teacherDashboard .table-container td {
+    padding: 10px 9px;
+    white-space: nowrap;
+  }
+
+  #teacherDashboard .table-container input {
+    min-width: 75px;
+    min-height: 44px;
+    padding: 8px;
+    font-size: 16px;
+  }
+
+  #teacherDashboard .table-count {
+    font-size: 12px;
+    margin-top: 8px;
+  }
+}
+
+

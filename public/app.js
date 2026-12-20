@@ -2471,7 +2471,10 @@ console.log("Utilisateur :", user);
     throw new Error("Sélectionne d'abord un fichier valide.");
   }
 
-  const sessionId = Number($("importSession").value);
+  const activeSession = currentSessions.find(
+  row => Number(row.is_active) === 1
+);
+const sessionId = Number(activeSession?.id);
   const examId = Number($("importExam").value);
   const classId = Number($("importClass").value);
 

@@ -1,0 +1,17 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="100" fill="#17365d"/>
+  <path d="M256 90 L420 160 L256 230 L92 160 Z"
+        fill="#ffffff"/>
+  <path d="M145 190 V285
+           C145 345 210 385 256 385
+           C302 385 367 345 367 285 V190"
+        fill="none" stroke="#ffffff"
+        stroke-width="18" stroke-linecap="round"/>
+  <text x="256" y="320"
+        text-anchor="middle"
+        font-family="Arial, sans-serif"
+        font-size="100" font-weight="bold"
+        fill="#f2c94c">ED</text>
+</svg>

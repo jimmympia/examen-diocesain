@@ -904,16 +904,14 @@ async function renderCandidates(target) {
         </strong>
       </summary>
 
-      <div class="candidates-table-wrapper">
-        ${renderTable(currentCandidates, [
-          "class_name",
-          "table_number",
-          "last_name",
-          "first_name",
-          "sex",
-          "is_active"
-        ])}
-      </div>
+      ${renderTable(currentCandidates, [
+  "class_name",
+  "table_number",
+  "last_name",
+  "first_name",
+  "sex",
+  "is_active"
+])}
     </details>
   `;
 

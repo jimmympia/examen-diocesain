@@ -904,7 +904,7 @@ async function renderCandidates(target) {
         </strong>
       </summary>
 
-      <div class="table-container">
+      <div class="candidates-table-wrapper">
         ${renderTable(currentCandidates, [
           "class_name",
           "table_number",

@@ -190,6 +190,282 @@ export async function handleCandidates(request, env, user) {
     });
   }
 
+  
+  // =====================================================
+  // 2. IMPORTER PLUSIEURS CANDIDATS
+  // =====================================================
+
+  if (
+    path === "/api/admin/candidates/import" &&
+    request.method === "POST"
+  ) {
+    const body = await readBody(request);
+
+    if (!body) {
+      return json({
+        error: "Données JSON invalides ou trop volumineuses."
+      }, 400);
+    }
+
+    if (
+      !validId(body.sessionId) ||
+      !validId(body.examId) ||
+      !validId(body.classId)
+    ) {
+      return json({
+        error: "Session, examen ou classe invalide."
+      }, 400);
+    }
+
+    if (
+      !Array.isArray(body.candidates) ||
+      body.candidates.length === 0 ||
+      body.candidates.length > 200
+    ) {
+      return json({
+        error: "La liste doit contenir entre 1 et 200 candidats."
+      }, 400);
+    }
+
+    const sessionId = Number(body.sessionId);
+    const examId = Number(body.examId);
+    const classId = Number(body.classId);
+
+    const session = await db.prepare(`
+      SELECT id
+      FROM academic_sessions
+      WHERE id = ? AND is_active = 1
+    `).bind(sessionId).first();
+
+    if (!session) {
+      return json({
+        error: "Session inexistante ou inactive."
+      }, 400);
+    }
+
+    const schoolClass = await db.prepare(`
+      SELECT c.id
+      FROM school_classes c
+      JOIN exams e ON e.id = c.exam_id
+      WHERE c.id = ? AND e.id = ?
+    `).bind(classId, examId).first();
+
+    if (!schoolClass) {
+      return json({
+        error: "Cette classe ne correspond pas à l'examen sélectionné."
+      }, 400);
+    }
+
+    const existingResult = await db.prepare(`
+      SELECT last_name, first_name, sex, table_number
+      FROM candidates
+      WHERE session_id = ?
+    `).bind(sessionId).all();
+
+    const existing = existingResult.results || [];
+
+    const nameKey = (lastName, firstName, sex) =>
+      `${lastName.toLowerCase()}|${firstName.toLowerCase()}|${sex}`;
+
+    const knownNames = new Set(
+      existing.map(row =>
+        nameKey(row.last_name, row.first_name, row.sex)
+      )
+    );
+
+    const usedNumbers = new Set(
+      existing.map(row => row.table_number)
+    );
+
+    const accepted = [];
+    const rejected = [];
+
+    for (let i = 0; i < body.candidates.length; i++) {
+      const row = body.candidates[i];
+      const line = i + 1;
+
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        rejected.push({
+          line,
+          reason: "Données de candidat invalides."
+        });
+        continue;
+      }
+
+      const lastName = typeof row.lastName === "string"
+        ? normalizeName(row.lastName)
+        : "";
+
+      const firstName = typeof row.firstName === "string"
+        ? normalizeName(row.firstName)
+        : "";
+
+      const sex = typeof row.sex === "string"
+        ? row.sex.trim().toUpperCase()
+        : "";
+
+      if (
+        lastName.length < 2 ||
+        lastName.length > 80 ||
+        firstName.length < 2 ||
+        firstName.length > 100 ||
+        !["M", "F"].includes(sex)
+      ) {
+        rejected.push({
+          line,
+          reason: "Nom, prénom ou sexe invalide."
+        });
+        continue;
+      }
+
+      const key = nameKey(lastName, firstName, sex);
+
+      if (knownNames.has(key)) {
+        rejected.push({
+          line,
+          lastName,
+          firstName,
+          reason: "Un candidat portant les mêmes nom, prénom et sexe existe déjà dans cette session."
+        });
+        continue;
+      }
+
+      knownNames.add(key);
+
+      accepted.push({
+        lastName,
+        firstName,
+        sex
+      });
+    }
+
+    if (accepted.length === 0) {
+      return json({
+        success: true,
+        imported: 0,
+        rejected,
+        message: "Aucun candidat valide à importer."
+      });
+    }
+
+    const availableNumbers = [];
+
+    for (let number = 0; number < 10000; number++) {
+      const tableNumber = String(number).padStart(4, "0");
+
+      if (!usedNumbers.has(tableNumber)) {
+        availableNumbers.push(tableNumber);
+      }
+    }
+
+    if (availableNumbers.length < accepted.length) {
+      return json({
+        error: "Nombre insuffisant de numéros de table disponibles."
+      }, 409);
+    }
+
+    const statements = [];
+
+    for (const candidate of accepted) {
+      const tableNumber = randomTableNumber(availableNumbers);
+
+      const index = availableNumbers.indexOf(tableNumber);
+
+      if (index === -1) {
+        return json({
+          error: "Impossible de générer un numéro de table unique."
+        }, 503);
+      }
+
+      availableNumbers.splice(index, 1);
+
+      const details = {
+        sessionId,
+        examId,
+        classId,
+        tableNumber,
+        ...candidate
+      };
+
+      statements.push(
+        db.prepare(`
+          INSERT INTO candidates (
+            session_id,
+            class_id,
+            table_number,
+            last_name,
+            first_name,
+            sex
+          )
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).bind(
+          sessionId,
+          classId,
+          tableNumber,
+          candidate.lastName,
+          candidate.firstName,
+          candidate.sex
+        )
+      );
+
+      statements.push(
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            ?,
+            'CANDIDATE_IMPORTED',
+            'candidate',
+            id,
+            ?,
+            ?
+          FROM candidates
+          WHERE session_id = ?
+            AND table_number = ?
+        `).bind(
+          userId,
+          JSON.stringify(details),
+          ipAddress,
+          sessionId,
+          tableNumber
+        )
+      );
+    }
+
+    try {
+      const results = await db.batch(statements);
+
+      for (let i = 0; i < results.length; i += 2) {
+        if (
+          Number(results[i]?.meta?.changes || 0) !== 1 ||
+          Number(results[i + 1]?.meta?.changes || 0) !== 1
+        ) {
+          throw new Error("Une inscription n'a pas pu être confirmée.");
+        }
+      }
+
+      return json({
+        success: true,
+        imported: accepted.length,
+        rejected,
+        message: `${accepted.length} candidat(s) importé(s) avec succès.`
+      }, 201);
+
+    } catch (error) {
+      return json({
+        error: "L'importation a échoué. Aucun candidat de cette opération n'a été confirmé.",
+        details: String(error?.message || error)
+      }, 500);
+    }
+  }
+
+
   // =====================================================
   // 2. CRÉER UN CANDIDAT
   // =====================================================

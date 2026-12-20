@@ -813,6 +813,7 @@ async function renderAcademics(target) {
   `;
 }
 
+
 async function renderCandidates(target) {
   await loadAcademicData();
 
@@ -821,93 +822,105 @@ async function renderCandidates(target) {
   currentCandidates = findArray(data, ["candidates"]);
 
   target.innerHTML = `
-    <h3>Inscrire un candidat</h3>
+    <h2>Gestion des candidats</h2>
 
-    <form id="candidateForm">
-      <label for="candidateSession">Session active</label>
-      <select id="candidateSession" name="sessionId" required>
-        ${optionsForSessions()}
-      </select>
+    <details class="panel">
+      <summary>
+        <strong>Inscrire un candidat individuellement</strong>
+      </summary>
 
-      <label for="candidateClass">Classe</label>
-      <select id="candidateClass" name="classId" required>
-        ${optionsForClasses()}
-      </select>
+      <form id="candidateForm">
+        <label for="candidateSession">Session active</label>
+        <select id="candidateSession" name="sessionId" required>
+          ${optionsForSessions()}
+        </select>
 
-      <label for="candidateLastName">Nom</label>
-      <input id="candidateLastName" name="lastName"
-        required minlength="2" maxlength="80">
+        <label for="candidateClass">Classe</label>
+        <select id="candidateClass" name="classId" required>
+          ${optionsForClasses()}
+        </select>
 
-      <label for="candidateFirstName">Prénom</label>
-      <input id="candidateFirstName" name="firstName"
-        required minlength="2" maxlength="100">
+        <label for="candidateLastName">Nom</label>
+        <input id="candidateLastName" name="lastName"
+          required minlength="2" maxlength="80">
 
-      <label for="candidateSex">Sexe</label>
-      <select id="candidateSex" name="sex" required>
-        <option value="">Choisir</option>
-        <option value="M">Masculin</option>
-        <option value="F">Féminin</option>
-      </select>
+        <label for="candidateFirstName">Prénom</label>
+        <input id="candidateFirstName" name="firstName"
+          required minlength="2" maxlength="100">
 
-      <button type="submit">Enregistrer le candidat</button>
-    </form>
+        <label for="candidateSex">Sexe</label>
+        <select id="candidateSex" name="sex" required>
+          <option value="">Choisir</option>
+          <option value="M">Masculin</option>
+          <option value="F">Féminin</option>
+        </select>
 
-    <hr>
+        <button type="submit">Enregistrer le candidat</button>
+      </form>
+    </details>
 
-    <h3>Importer plusieurs candidats</h3>
+    <details class="panel">
+      <summary>
+        <strong>Importer plusieurs candidats (Excel)</strong>
+      </summary>
 
-    <p>
-      Prépare un fichier Excel ou CSV contenant trois colonnes :
-      Nom, Prénom et Sexe (M ou F).
-    </p>
+      <p>
+        Le fichier doit contenir trois colonnes :
+        Nom, Prénom et Sexe (M ou F).
+      </p>
 
-    <form id="candidateImportForm">
+      <form id="candidateImportForm">
+        <label for="importExam">Examen</label>
+        <select id="importExam" name="examId" required>
+          ${optionsForExams()}
+        </select>
 
-      <label for="importSession">Session académique</label>
-      <select id="importSession" name="sessionId" required>
-        ${optionsForSessions()}
-      </select>
+        <label for="importClass">Classe</label>
+        <select id="importClass" name="classId" required>
+          <option value="">Choisir d'abord un examen</option>
+        </select>
 
-      <label for="importExam">Examen</label>
-      <select id="importExam" name="examId" required>
-        ${optionsForExams()}
-      </select>
+        <label for="candidateImportFile">Fichier Excel</label>
+        <input
+          type="file"
+          id="candidateImportFile"
+          accept=".xlsx,.xls"
+          required
+        >
 
-      <label for="importClass">Classe</label>
-      <select id="importClass" name="classId" required>
-        <option value="">Choisir d'abord un examen</option>
-      </select>
+        <div id="candidateImportPreview"></div>
 
-      <label for="candidateImportFile">Fichier Excel ou CSV</label>
-      <input
-        type="file"
-        id="candidateImportFile"
-        accept=".xlsx,.xls,.csv"
-        required
-      >
+        <button type="submit" id="candidateImportButton" disabled>
+          Importer les candidats
+        </button>
+      </form>
+    </details>
 
-      <div id="candidateImportPreview"></div>
+    <details class="panel">
+      <summary>
+        <strong>
+          Liste des candidats enregistrés
+          (${currentCandidates.length})
+        </strong>
+      </summary>
 
-      <button type="submit" id="candidateImportButton" disabled>
-        Importer les candidats
-      </button>
-    </form>
-
-    <h3>Candidats enregistrés</h3>
-
-    ${renderTable(currentCandidates, [
-      "session_name",
-      "class_name",
-      "table_number",
-      "last_name",
-      "first_name",
-      "sex",
-      "is_active"
-    ])}
+      <div class="table-container">
+        ${renderTable(currentCandidates, [
+          "session_name",
+          "class_name",
+          "table_number",
+          "last_name",
+          "first_name",
+          "sex",
+          "is_active"
+        ])}
+      </div>
+    </details>
   `;
 
   updateClassOptions("importExam", "importClass");
 }
+
 
 async function renderDeadlines(target) {
   await loadAcademicData();

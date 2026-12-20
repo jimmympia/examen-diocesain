@@ -2153,6 +2153,140 @@ function localDateToIso(value) {
   return date.toISOString();
 }
 
+let importedCandidates = [];
+
+function readCandidateFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = event => {
+      try {
+        let workbook;
+
+        if (file.name.toLowerCase().endsWith(".csv")) {
+          workbook = XLSX.read(event.target.result, {
+            type: "string"
+          });
+        } else {
+          workbook = XLSX.read(event.target.result, {
+            type: "array"
+          });
+        }
+
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+
+        const rows = XLSX.utils.sheet_to_json(sheet, {
+          defval: "",
+          raw: false
+        });
+
+        resolve(rows);
+
+      } catch (error) {
+        reject(new Error("Impossible de lire ce fichier."));
+      }
+    };
+
+    reader.onerror = () => {
+      reject(new Error("Erreur pendant la lecture du fichier."));
+    };
+
+    if (file.name.toLowerCase().endsWith(".csv")) {
+      reader.readAsText(file, "UTF-8");
+    } else {
+      reader.readAsArrayBuffer(file);
+    }
+  });
+}
+
+function normalizeCandidateRows(rows) {
+  return rows.map(row => {
+    const values = {};
+
+    for (const [key, value] of Object.entries(row)) {
+      const normalized = key
+        .toString()
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+
+      values[normalized] = value;
+    }
+
+    return {
+      lastName: String(
+        values.nom ?? values.lastname ?? ""
+      ).trim(),
+
+      firstName: String(
+        values.prenom ?? values.firstname ?? ""
+      ).trim(),
+
+      sex: String(
+        values.sexe ?? values.sex ?? ""
+      ).trim().toUpperCase()
+    };
+  }).filter(row =>
+    row.lastName || row.firstName || row.sex
+  );
+}
+
+document.addEventListener("change", async event => {
+  if (event.target.id === "importExam") {
+    updateClassOptions("importExam", "importClass");
+    return;
+  }
+
+  if (event.target.id !== "candidateImportFile") return;
+
+  const file = event.target.files?.[0];
+  const preview = $("candidateImportPreview");
+  const button = $("candidateImportButton");
+
+  importedCandidates = [];
+  button.disabled = true;
+  preview.textContent = "";
+
+  if (!file) return;
+
+  try {
+    const rows = await readCandidateFile(file);
+
+    importedCandidates = normalizeCandidateRows(rows);
+
+    if (!importedCandidates.length) {
+      throw new Error("Aucun candidat trouvé dans le fichier.");
+    }
+
+    if (importedCandidates.length > 200) {
+      throw new Error("Le fichier ne peut pas contenir plus de 200 candidats.");
+    }
+
+    const validCount = importedCandidates.filter(row =>
+      row.lastName.length >= 2 &&
+      row.lastName.length <= 80 &&
+      row.firstName.length >= 2 &&
+      row.firstName.length <= 100 &&
+      ["M", "F"].includes(row.sex)
+    ).length;
+
+    preview.innerHTML = `
+      <p>
+        <strong>${importedCandidates.length}</strong>
+        candidat(s) détecté(s).
+      </p>
+      <p>${validCount} ligne(s) semblent valides.</p>
+      <p>Vérifie les colonnes avant de lancer l'importation.</p>
+    `;
+
+    button.disabled = validCount === 0;
+
+  } catch (error) {
+    importedCandidates = [];
+    preview.textContent = error.message;
+  }
+});
 async function handleFormSubmit(event) {
   event.preventDefault();
 
@@ -2323,6 +2457,60 @@ console.log("Utilisateur :", user);
       return;
     }
 
+    if (id === "candidateImportForm") {
+  event.preventDefault();
+
+  if (!importedCandidates.length) {
+    throw new Error("Sélectionne d'abord un fichier valide.");
+  }
+
+  const sessionId = Number($("importSession").value);
+  const examId = Number($("importExam").value);
+  const classId = Number($("importClass").value);
+
+  if (!sessionId || !examId || !classId) {
+    throw new Error(
+      "Sélectionne la session, l'examen et la classe."
+    );
+  }
+
+  if (!confirm(
+    `Confirmer l'importation de ${importedCandidates.length} candidat(s) ?`
+  )) {
+    return;
+  }
+
+  const result = await api("/api/admin/candidates/import", {
+    method: "POST",
+    body: JSON.stringify({
+      sessionId,
+      examId,
+      classId,
+      candidates: importedCandidates
+    })
+  });
+
+  importedCandidates = [];
+
+  form.reset();
+
+  const preview = $("candidateImportPreview");
+
+  if (preview) {
+    preview.textContent =
+      `${result.imported} candidat(s) importé(s). ` +
+      `${result.rejected?.length || 0} ligne(s) rejetée(s).`;
+  }
+
+  showMessage(
+    result.message || "Importation terminée.",
+    "success"
+  );
+
+  await renderCandidates($("candidatesContent"));
+
+  return;
+}
     if (id === "candidateForm") {
       event.preventDefault();
 

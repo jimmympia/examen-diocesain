@@ -9,7 +9,7 @@ function json(data, status = 200) {
   });
 }
 
-const MAX_JSON_BODY_SIZE = 16 * 1024;
+const MAX_JSON_BODY_SIZE = 128 * 1024;
 
 function validId(value) {
   if (

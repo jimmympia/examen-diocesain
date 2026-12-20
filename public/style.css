@@ -1198,3 +1198,20 @@ body[data-theme="dark"] #candidateImportPreview {
   color: #e6edf5;
 }
 
+.table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-container table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+}
+
+.table-container th,
+.table-container td {
+  white-space: nowrap;
+}

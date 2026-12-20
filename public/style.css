@@ -1236,3 +1236,49 @@ body[data-theme="dark"] #candidateImportPreview {
 .candidates-table-wrapper td {
   white-space: nowrap;
 }
+
+
+/* =========================================
+   EN-TÊTE MOBILE — INSTALLATION ET THÈME
+========================================= */
+
+#installAppButton {
+  width: auto;
+  max-width: 100%;
+  min-height: 42px;
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 13px;
+  white-space: normal;
+}
+
+.topbar .theme-toggle {
+  width: auto;
+  min-height: 42px;
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 10px;
+  }
+
+  .topbar .brand {
+    width: 100%;
+    justify-content: center;
+  }
+
+  #installAppButton,
+  .topbar .theme-toggle {
+    width: min(100%, 260px);
+    position: static;
+    transform: none;
+    margin: 0 auto;
+  }
+}

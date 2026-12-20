@@ -825,58 +825,72 @@ async function renderCandidates(target) {
 
     <form id="candidateForm">
       <label for="candidateSession">Session active</label>
-
-      <select
-        id="candidateSession"
-        name="sessionId"
-        required
-      >
+      <select id="candidateSession" name="sessionId" required>
         ${optionsForSessions()}
       </select>
 
       <label for="candidateClass">Classe</label>
-
-      <select
-        id="candidateClass"
-        name="classId"
-        required
-      >
+      <select id="candidateClass" name="classId" required>
         ${optionsForClasses()}
       </select>
 
       <label for="candidateLastName">Nom</label>
-
-      <input
-        id="candidateLastName"
-        name="lastName"
-        required
-        minlength="2"
-        maxlength="80"
-      >
+      <input id="candidateLastName" name="lastName"
+        required minlength="2" maxlength="80">
 
       <label for="candidateFirstName">Prénom</label>
-
-      <input
-        id="candidateFirstName"
-        name="firstName"
-        required
-        minlength="2"
-        maxlength="100"
-      >
+      <input id="candidateFirstName" name="firstName"
+        required minlength="2" maxlength="100">
 
       <label for="candidateSex">Sexe</label>
-
-      <select
-        id="candidateSex"
-        name="sex"
-        required
-      >
+      <select id="candidateSex" name="sex" required>
         <option value="">Choisir</option>
         <option value="M">Masculin</option>
         <option value="F">Féminin</option>
       </select>
 
       <button type="submit">Enregistrer le candidat</button>
+    </form>
+
+    <hr>
+
+    <h3>Importer plusieurs candidats</h3>
+
+    <p>
+      Prépare un fichier Excel ou CSV contenant trois colonnes :
+      Nom, Prénom et Sexe (M ou F).
+    </p>
+
+    <form id="candidateImportForm">
+
+      <label for="importSession">Session académique</label>
+      <select id="importSession" name="sessionId" required>
+        ${optionsForSessions()}
+      </select>
+
+      <label for="importExam">Examen</label>
+      <select id="importExam" name="examId" required>
+        ${optionsForExams()}
+      </select>
+
+      <label for="importClass">Classe</label>
+      <select id="importClass" name="classId" required>
+        <option value="">Choisir d'abord un examen</option>
+      </select>
+
+      <label for="candidateImportFile">Fichier Excel ou CSV</label>
+      <input
+        type="file"
+        id="candidateImportFile"
+        accept=".xlsx,.xls,.csv"
+        required
+      >
+
+      <div id="candidateImportPreview"></div>
+
+      <button type="submit" id="candidateImportButton" disabled>
+        Importer les candidats
+      </button>
     </form>
 
     <h3>Candidats enregistrés</h3>
@@ -891,6 +905,8 @@ async function renderCandidates(target) {
       "is_active"
     ])}
   `;
+
+  updateClassOptions("importExam", "importClass");
 }
 
 async function renderDeadlines(target) {

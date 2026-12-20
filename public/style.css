@@ -1215,3 +1215,24 @@ body[data-theme="dark"] #candidateImportPreview {
 .table-container td {
   white-space: nowrap;
 }
+
+/* Tableau des candidats uniquement */
+.candidates-table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+
+.candidates-table-wrapper table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+}
+
+.candidates-table-wrapper th,
+.candidates-table-wrapper td {
+  white-space: nowrap;
+}

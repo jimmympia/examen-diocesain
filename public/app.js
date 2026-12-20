@@ -906,7 +906,6 @@ async function renderCandidates(target) {
 
       <div class="table-container">
         ${renderTable(currentCandidates, [
-          "session_name",
           "class_name",
           "table_number",
           "last_name",

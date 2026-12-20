@@ -1,12 +1,23 @@
+
 {
+  "id": "/",
   "name": "Examens Diocésains",
   "short_name": "Examens",
-  "description": "Gestion sécurisée des examens diocésains",
+  "description": "Application de gestion des examens diocésains",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f2f5f9",
-  "theme_color": "#123b65",
-  "lang": "fr"
+  "background_color": "#ffffff",
+  "theme_color": "#17365d",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
+

@@ -2489,7 +2489,14 @@ const sessionId = Number(activeSession?.id);
   )) {
     return;
   }
-
+if (!sessionId) {
+  showMessage(
+    "Aucune session académique active. Veuillez en activer une avant l'importation.",
+    "error"
+  );
+  return;
+}
+      
   const result = await api("/api/admin/candidates/import", {
     method: "POST",
     body: JSON.stringify({

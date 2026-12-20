@@ -2532,6 +2532,7 @@ console.log("Utilisateur :", user);
   }
 }
 
+document.addEventListener("submit", handleFormSubmit);
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 

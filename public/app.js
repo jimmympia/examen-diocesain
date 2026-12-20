@@ -2263,13 +2263,10 @@ document.addEventListener("change", async event => {
       throw new Error("Le fichier ne peut pas contenir plus de 200 candidats.");
     }
 
-    const validCount = importedCandidates.filter(row =>
-      row.lastName.length >= 2 &&
-      row.lastName.length <= 80 &&
-      row.firstName.length >= 2 &&
-      row.firstName.length <= 100 &&
-      ["M", "F"].includes(row.sex)
-    ).length;
+    const validCount = importedCandidates.length;
+
+console.log("Candidats détectés :", importedCandidates);
+console.log("Nombre de candidats :", validCount);
 
     preview.innerHTML = `
       <p>

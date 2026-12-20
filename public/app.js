@@ -471,7 +471,7 @@ function setView(viewId, role) {
 }
 
 function showDashboardForRole() {
-  $("dashboardPanel")?.classList.remove("hidden");
+  showPanel("dashboardPanel");
 
   const isAdmin = currentUser?.role === "admin";
 
@@ -482,7 +482,10 @@ function showDashboardForRole() {
     !isAdmin && currentUser?.role !== "teacher"
   );
 
-  const name = currentUser?.full_name || currentUser?.username || "";
+  const name =
+    currentUser?.full_name ||
+    currentUser?.username ||
+    "";
 
   $("userInfo").textContent =
     `${name} — ${isAdmin ? "Administrateur" : "Enseignant"}`;

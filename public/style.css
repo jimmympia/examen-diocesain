@@ -1104,3 +1104,97 @@ body[data-theme="dark"]::before {
   }
 
 }
+
+
+/* =========================================
+   FORMULAIRE D'IMPORTATION DES CANDIDATS
+   ADAPTATION MOBILE ET ORDINATEUR
+========================================= */
+
+#candidateImportForm {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 16px;
+  margin: 15px 0;
+  border: 1px solid rgba(70, 95, 125, 0.25);
+  border-radius: 12px;
+  background: rgba(225, 234, 243, 0.65);
+}
+
+#candidateImportForm h3 {
+  margin-top: 0;
+  color: #123b65;
+}
+
+#candidateImportForm label {
+  margin-top: 14px;
+}
+
+#candidateImportForm input,
+#candidateImportForm select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+#candidateImportFile {
+  min-height: auto;
+  padding: 10px;
+  font-size: 14px;
+}
+
+#candidateImportPreview {
+  width: 100%;
+  min-width: 0;
+  margin-top: 15px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#candidateImportPreview p {
+  margin: 5px 0;
+}
+
+#candidateImportButton {
+  width: 100%;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#candidateImportButton:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 600px) {
+  #candidateImportForm {
+    padding: 12px;
+  }
+
+  #candidateImportForm button {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  #candidateImportPreview {
+    font-size: 13px;
+  }
+}
+
+/* MODE SOMBRE */
+
+body[data-theme="dark"] #candidateImportForm {
+  background: rgba(35, 53, 75, 0.92);
+  border-color: #53677e;
+}
+
+body[data-theme="dark"] #candidateImportPreview {
+  background: rgba(20, 32, 48, 0.85);
+  color: #e6edf5;
+}
+

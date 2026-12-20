@@ -3130,3 +3130,49 @@ $("logoutButton")?.addEventListener(
 
 initializeTheme();
 initialize();
+
+
+let deferredInstallPrompt = null;
+
+const installAppButton = document.getElementById("installAppButton");
+
+if (installAppButton) {
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+
+    deferredInstallPrompt = event;
+    installAppButton.classList.remove("hidden");
+  });
+
+  installAppButton.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) {
+      alert(
+        "Pour installer l'application, ouvre le menu de ton navigateur puis choisis « Installer l'application » ou « Ajouter à l'écran d'accueil »."
+      );
+      return;
+    }
+
+    deferredInstallPrompt.prompt();
+
+    const choice = await deferredInstallPrompt.userChoice;
+
+    if (choice.outcome === "accepted") {
+      installAppButton.classList.add("hidden");
+    }
+
+    deferredInstallPrompt = null;
+  });
+
+  window.addEventListener("appinstalled", () => {
+    installAppButton.classList.add("hidden");
+    deferredInstallPrompt = null;
+  });
+
+  if (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true
+  ) {
+    installAppButton.classList.add("hidden");
+  }
+}
+

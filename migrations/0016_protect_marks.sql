@@ -53,8 +53,7 @@ END;
 CREATE TRIGGER IF NOT EXISTS trg_marks_score_protection
 BEFORE UPDATE OF score ON marks
 FOR EACH ROW
-WHEN OLD.is_locked = 1
- AND NEW.score IS NOT OLD.score
+WHEN NEW.score IS NOT OLD.score
  AND NOT EXISTS (
     SELECT 1
     FROM mark_correction_authorizations a

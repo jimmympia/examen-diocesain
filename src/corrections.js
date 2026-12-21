@@ -550,91 +550,135 @@ export async function handleCorrections(request, env, user) {
     // APPROBATION
     // -----------------------------------------------------
 
-    if (body.decision === "approved") {
-      try {
-        const result = await env.DB.batch([
-          env.DB.prepare(`
-            UPDATE marks
-            SET score = ?,
-                updated_at = ?
-            WHERE id = ?
-              AND score = ?
-              AND is_locked = 1
-              AND EXISTS (
-                SELECT 1
-                FROM mark_correction_requests cr
-                WHERE cr.id = ?
-                  AND cr.mark_id = marks.id
-                  AND cr.status = 'pending'
-                  AND cr.old_score = marks.score
-                  AND cr.proposed_score = ?
-              )
-          `).bind(
-            newScore,
-            now,
-            correction.mark_id,
-            oldScore,
-            requestId,
-            newScore
-          ),
+    
+if (body.decision === "approved") {
+  try {
+    const result = await env.DB.batch([
 
-          env.DB.prepare(`
-            UPDATE mark_correction_requests
-            SET status = 'approved',
-                reviewed_by = ?,
-                reviewed_at = ?,
-                review_ip_address = ?
-            WHERE id = ?
-              AND status = 'pending'
-              AND old_score = ?
-              AND proposed_score = ?
-              AND EXISTS (
-                SELECT 1
-                FROM marks m
-                WHERE m.id = mark_correction_requests.mark_id
-                  AND m.score = ?
-                  AND m.updated_at = ?
-              )
-          `).bind(
-            userId,
-            now,
-            reviewIp,
-            requestId,
-            oldScore,
-            newScore,
-            newScore,
-            now
+      // 1. Créer l'autorisation temporaire.
+      env.DB.prepare(`
+        INSERT INTO mark_correction_authorizations (
+          request_id,
+          mark_id,
+          reviewer_id,
+          old_score,
+          new_score
+        )
+        VALUES (?, ?, ?, ?, ?)
+      `).bind(
+        requestId,
+        correction.mark_id,
+        userId,
+        oldScore,
+        newScore
+      ),
+
+      // 2. Modifier la note.
+      env.DB.prepare(`
+        UPDATE marks
+        SET score = ?,
+            updated_at = ?
+        WHERE id = ?
+          AND score = ?
+          AND is_locked = 1
+          AND EXISTS (
+            SELECT 1
+            FROM mark_correction_requests cr
+            WHERE cr.id = ?
+              AND cr.mark_id = marks.id
+              AND cr.status = 'pending'
+              AND cr.old_score = marks.score
+              AND cr.proposed_score = ?
           )
-        ]);
+      `).bind(
+        newScore,
+        now,
+        correction.mark_id,
+        oldScore,
+        requestId,
+        newScore
+      ),
 
-        const markUpdated = Number(
-          result[0]?.meta?.changes || 0
-        );
+      // 3. Approuver officiellement la demande.
+      env.DB.prepare(`
+        UPDATE mark_correction_requests
+        SET status = 'approved',
+            reviewed_by = ?,
+            reviewed_at = ?,
+            review_ip_address = ?
+        WHERE id = ?
+          AND status = 'pending'
+          AND old_score = ?
+          AND proposed_score = ?
+          AND EXISTS (
+            SELECT 1
+            FROM marks m
+            WHERE m.id = mark_correction_requests.mark_id
+              AND m.score = ?
+              AND m.updated_at = ?
+          )
+      `).bind(
+        userId,
+        now,
+        reviewIp,
+        requestId,
+        oldScore,
+        newScore,
+        newScore,
+        now
+      ),
 
-        const requestUpdated = Number(
-          result[1]?.meta?.changes || 0
-        );
+      // 4. Supprimer l'autorisation temporaire.
+      env.DB.prepare(`
+        DELETE FROM mark_correction_authorizations
+        WHERE request_id = ?
+          AND mark_id = ?
+      `).bind(
+        requestId,
+        correction.mark_id
+      )
 
-        if (
-          markUpdated !== 1 ||
-          requestUpdated !== 1
-        ) {
-          return json({
-            error: "La correction n'a pas pu être confirmée. Vérifiez l'état de la demande avant toute nouvelle tentative."
-          }, 409);
-        }
+    ]);
 
-      } catch (error) {
-        return json({
-          error: "Impossible d'appliquer la correction."
-        }, 500);
-      }
+    const authorizationCreated = Number(
+      result[0]?.meta?.changes || 0
+    );
 
+    const markUpdated = Number(
+      result[1]?.meta?.changes || 0
+    );
+
+    const requestUpdated = Number(
+      result[2]?.meta?.changes || 0
+    );
+
+    const authorizationDeleted = Number(
+      result[3]?.meta?.changes || 0
+    );
+
+    if (
+      authorizationCreated !== 1 ||
+      markUpdated !== 1 ||
+      requestUpdated !== 1 ||
+      authorizationDeleted !== 1
+    ) {
       return json({
-        success: true,
-        message: "Correction approuvée. La note a été mise à jour."
-      });
+        error: "La correction n'a pas pu être confirmée. Vérifiez l'état de la demande avant toute nouvelle tentative."
+      }, 409);
     }
+
+  } catch (error) {
+    return json({
+      error: "Impossible d'appliquer la correction."
+    }, 500);
+  }
+
+  return json({
+    success: true,
+    message: "Correction approuvée. La note a été mise à jour."
+  });
+}
+
 
     // -----------------------------------------------------
     // REJET

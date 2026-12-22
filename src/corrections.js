@@ -506,6 +506,7 @@ export async function handleCorrections(request, env, user) {
       SELECT
         cr.id,
         cr.mark_id,
+        cr.requested_by,
         cr.old_score,
         cr.proposed_score,
         cr.reason,
@@ -522,6 +523,11 @@ export async function handleCorrections(request, env, user) {
         error: "Demande introuvable."
       }, 404);
     }
+    if (Number(correction.requested_by) === userId) {
+  return json({
+    error: "Vous ne pouvez pas approuver ou rejeter votre propre demande de correction."
+  }, 403);
+}
 
     if (correction.status !== "pending") {
       return json({

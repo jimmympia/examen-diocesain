@@ -145,7 +145,7 @@ export async function handleDeadlines(request, env, user) {
   const path = url.pathname;
 
   const isDeadlinesRoute =
-    path === "/api/admin/deadlines";
+  path === "/api/admin/deadlines";
 
   // Laisser les autres modules traiter leurs propres routes.
   if (!isDeadlinesRoute && !extensionMatch) {

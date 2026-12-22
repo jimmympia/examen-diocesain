@@ -182,7 +182,7 @@ WHEN NOT EXISTS (
 BEGIN
     SELECT RAISE(
         ABORT,
-        'Autorisation conservée : la correction officielle n'est pas terminée.'
+        'Autorisation conservée : la correction officielle n''est pas terminée.'
     );
 END;
 

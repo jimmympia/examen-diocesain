@@ -322,7 +322,7 @@ function resultFromSnapshot(snapshot) {
   };
 }
 
-async function getLatestPublication(
+export async function getLatestPublication(
   env,
   sessionId,
   examId,

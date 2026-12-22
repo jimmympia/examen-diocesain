@@ -524,11 +524,6 @@ export async function handleCorrections(request, env, user) {
         error: "Demande introuvable."
       }, 404);
     }
-    if (Number(correction.requested_by) === userId) {
-  return json({
-    error: "Vous ne pouvez pas approuver ou rejeter votre propre demande de correction."
-  }, 403);
-}
 
     if (correction.status !== "pending") {
       return json({

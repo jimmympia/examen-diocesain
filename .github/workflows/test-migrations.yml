@@ -53,7 +53,7 @@ jobs:
           migration_dir = Path("migrations")
           files = sorted(migration_dir.glob("*.sql"))
 
-          expected = 16
+          expected = 18
           if len(files) != expected:
               raise SystemExit(
                   f"ERREUR : {expected} migrations attendues, "

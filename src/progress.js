@@ -29,21 +29,23 @@ function validDate(value) {
 }
 
 export async function handleProgress(request, env, user) {
-  if (user.role !== "admin") {
-    return json({
-      error: "Accès interdit."
-    }, 403);
-  }
-
-  if (request.method !== "GET") {
-    return null;
-  }
-
   const url = new URL(request.url);
 
-  if (url.pathname !== "/api/admin/progress") {
-    return null;
-  }
+if (url.pathname !== "/api/admin/progress") {
+  return null;
+}
+
+if (request.method !== "GET") {
+  return json({
+    error: "Méthode non autorisée."
+  }, 405);
+}
+
+if (user.role !== "admin") {
+  return json({
+    error: "Accès interdit."
+  }, 403);
+}
 
   // =====================================================
   // VALIDATION DES FILTRES
@@ -92,11 +94,13 @@ export async function handleProgress(request, env, user) {
       d.closes_at,
       d.is_active AS deadline_active,
 
-      (
-        SELECT MAX(de.new_closing_at)
-        FROM deadline_extensions de
-        WHERE de.assignment_id = a.id
-      ) AS extension_closing_at
+    (
+  SELECT de.new_closing_at
+  FROM deadline_extensions de
+  WHERE de.assignment_id = a.id
+  ORDER BY julianday(de.new_closing_at) DESC
+  LIMIT 1
+) AS extension_closing_at
 
     FROM assignments a
 
@@ -200,15 +204,20 @@ export async function handleProgress(request, env, user) {
     // La date de clôture effective est la plus tardive
     // entre le délai initial et les prolongations.
     const closingCandidates = [
-      item.closes_at,
-      item.extension_closing_at
-    ].filter(value => typeof value === "string" && value);
+  item.closes_at,
+  item.extension_closing_at
+]
+  .filter(value => typeof value === "string" && value)
+  .map(value => ({
+    value,
+    timestamp: validDate(value)
+  }))
+  .filter(item => item.timestamp !== null)
+  .sort((a, b) => b.timestamp - a.timestamp);
 
-    const effectiveClosing = closingCandidates.length > 0
-      ? closingCandidates.reduce((latest, current) => {
-          return current > latest ? current : latest;
-        })
-      : null;
+const effectiveClosing = closingCandidates.length > 0
+  ? closingCandidates[0].value
+  : null;
 
     const openingTime = validDate(item.opens_at);
     const closingTime = validDate(effectiveClosing);

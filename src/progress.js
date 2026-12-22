@@ -91,10 +91,10 @@ if (user.role !== "admin") {
       COUNT(DISTINCT m.id) AS entered_marks,
 
       d.opens_at,
-      d.closes_at,
-      d.is_active AS deadline_active,
+d.closes_at,
+d.is_active AS deadline_active,
 
-    (
+(
   SELECT de.new_closing_at
   FROM deadline_extensions de
   WHERE de.assignment_id = a.id
@@ -203,7 +203,7 @@ if (user.role !== "admin") {
 
     // La date de clôture effective est la plus tardive
     // entre le délai initial et les prolongations.
-        const closingCandidates = [
+            const closingCandidates = [
       item.closes_at,
       item.extension_closing_at
     ]

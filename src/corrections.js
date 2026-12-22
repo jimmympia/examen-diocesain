@@ -913,8 +913,9 @@ if (body.decision === "approved") {
   } catch (error) {
     return json({
       error: "La correction ou la republication a échoué. Les opérations du batch ont été annulées.",
-      details: String(error?.message || "")
-    }, 500);
+      return json({
+  error: "La correction ou la republication a échoué. Les opérations du batch ont été annulées."
+}, 500);
   }
 }
 

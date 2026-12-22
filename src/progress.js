@@ -203,21 +203,21 @@ if (user.role !== "admin") {
 
     // La date de clôture effective est la plus tardive
     // entre le délai initial et les prolongations.
-    const closingCandidates = [
-  item.closes_at,
-  item.extension_closing_at
-]
-  .filter(value => typeof value === "string" && value)
-  .map(value => ({
-    value,
-    timestamp: validDate(value)
-  }))
-  .filter(item => item.timestamp !== null)
-  .sort((a, b) => b.timestamp - a.timestamp);
+        const closingCandidates = [
+      item.closes_at,
+      item.extension_closing_at
+    ]
+      .filter(value => typeof value === "string" && value)
+      .map(value => ({
+        value,
+        timestamp: validDate(value)
+      }))
+      .filter(item => item.timestamp !== null)
+      .sort((a, b) => b.timestamp - a.timestamp);
 
-const effectiveClosing = closingCandidates.length > 0
-  ? closingCandidates[0].value
-  : null;
+    const effectiveClosing = closingCandidates.length > 0
+      ? closingCandidates[0].value
+      : null;
 
     const openingTime = validDate(item.opens_at);
     const closingTime = validDate(effectiveClosing);

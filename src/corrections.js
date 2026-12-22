@@ -564,12 +564,69 @@ export async function handleCorrections(request, env, user) {
     // APPROBATION
     // -----------------------------------------------------
 
-    
 if (body.decision === "approved") {
   try {
-    const result = await env.DB.batch([
+    // 1. Vérifier si des résultats ont déjà été publiés.
+    const latestPublication = await getLatestPublication(
+      env,
+      Number(correction.session_id),
+      Number(correction.exam_id),
+      Number(correction.class_id)
+    );
 
-      // 1. Créer l'autorisation temporaire.
+    const mustRepublish = Boolean(latestPublication);
+
+    if (
+      mustRepublish &&
+      Number(correction.session_active) !== 1
+    ) {
+      return json({
+        error: "La session est inactive. Impossible d'approuver cette correction avec republication automatique."
+      }, 409);
+    }
+
+    // 2. Calculer les résultats de toute la classe
+    // avec la nouvelle note, sans modifier la note en base.
+    let calculated = null;
+    let publicationNumber = null;
+    let publicationReason = null;
+
+    if (mustRepublish) {
+      calculated = await calculateResults(
+        env,
+        Number(correction.session_id),
+        Number(correction.exam_id),
+        Number(correction.class_id),
+        {
+          markId: Number(correction.mark_id),
+          score: newScore
+        }
+      );
+
+      if (
+        !calculated ||
+        calculated.error ||
+        !Array.isArray(calculated.results) ||
+        calculated.results.length === 0 ||
+        !calculated.summary
+      ) {
+        return json({
+          error: "Le recalcul des résultats a échoué. La correction n'a pas été approuvée."
+        }, 409);
+      }
+
+      publicationNumber =
+        Number(latestPublication.publication_number) + 1;
+
+      publicationReason =
+        "Republication automatique après correction de note";
+    }
+
+    // 3. Préparer un batch atomique.
+    const statements = [];
+
+    // Autorisation temporaire de correction.
+    statements.push(
       env.DB.prepare(`
         INSERT INTO mark_correction_authorizations (
           request_id,
@@ -585,9 +642,11 @@ if (body.decision === "approved") {
         userId,
         oldScore,
         newScore
-      ),
+      )
+    );
 
-      // 2. Modifier la note.
+    // Mise à jour de la note.
+    statements.push(
       env.DB.prepare(`
         UPDATE marks
         SET score = ?,
@@ -611,9 +670,11 @@ if (body.decision === "approved") {
         oldScore,
         requestId,
         newScore
-      ),
+      )
+    );
 
-      // 3. Approuver officiellement la demande.
+    // Approbation officielle.
+    statements.push(
       env.DB.prepare(`
         UPDATE mark_correction_requests
         SET status = 'approved',
@@ -640,9 +701,12 @@ if (body.decision === "approved") {
         newScore,
         newScore,
         now
-      ),
+      )
+    );
 
-      // 4. Supprimer l'autorisation temporaire.
+    // Supprimer l'autorisation temporaire.
+    // Le trigger SQL vérifie que la correction est terminée.
+    statements.push(
       env.DB.prepare(`
         DELETE FROM mark_correction_authorizations
         WHERE request_id = ?
@@ -651,48 +715,208 @@ if (body.decision === "approved") {
         requestId,
         correction.mark_id
       )
-
-    ]);
-
-    const authorizationCreated = Number(
-      result[0]?.meta?.changes || 0
     );
 
-    const markUpdated = Number(
-      result[1]?.meta?.changes || 0
-    );
+    // 4. Si les résultats avaient été publiés,
+    // préparer une nouvelle publication.
+    if (mustRepublish) {
+      const summary = calculated.summary;
 
-    const requestUpdated = Number(
-      result[2]?.meta?.changes || 0
-    );
+      // Créer l'historique de la nouvelle publication.
+      statements.push(
+        env.DB.prepare(`
+          INSERT INTO result_publication_history (
+            session_id,
+            exam_id,
+            class_id,
+            publication_number,
+            published_by,
+            reason,
+            total_candidates,
+            classified,
+            not_classified,
+            admitted,
+            failed,
+            total_subjects,
+            total_coefficient,
+            created_at,
+            is_finalized
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        `).bind(
+          Number(correction.session_id),
+          Number(correction.exam_id),
+          Number(correction.class_id),
+          publicationNumber,
+          userId,
+          publicationReason,
+          summary.totalCandidates,
+          summary.classified,
+          summary.notClassified,
+          summary.admitted,
+          summary.failed,
+          summary.totalSubjects,
+          summary.totalCoefficient,
+          now
+        )
+      );
 
-    const authorizationDeleted = Number(
-      result[3]?.meta?.changes || 0
-    );
+      // Créer un nouvel instantané pour chaque candidat.
+      for (const candidate of calculated.results) {
+        statements.push(
+          env.DB.prepare(`
+            INSERT INTO result_snapshots (
+              publication_id,
+              candidate_id,
+              table_number,
+              last_name,
+              first_name,
+              sex,
+              average,
+              decision,
+              rank,
+              missing_count,
+              marks_json
+            )
+            SELECT
+              h.id,
+              ?,
+              ?,
+              ?,
+              ?,
+              ?,
+              ?,
+              ?,
+              ?,
+              ?,
+              ?
+            FROM result_publication_history h
+            WHERE h.session_id = ?
+              AND h.exam_id = ?
+              AND h.class_id = ?
+              AND h.publication_number = ?
+              AND h.is_finalized = 0
+          `).bind(
+            candidate.candidateId,
+            candidate.tableNumber,
+            candidate.lastName,
+            candidate.firstName,
+            candidate.sex,
+            candidate.average,
+            candidate.decision,
+            candidate.rank,
+            candidate.missingCount,
+            JSON.stringify(candidate.marks),
+            Number(correction.session_id),
+            Number(correction.exam_id),
+            Number(correction.class_id),
+            publicationNumber
+          )
+        );
+      }
 
-    if (
-      authorizationCreated !== 1 ||
-      markUpdated !== 1 ||
-      requestUpdated !== 1 ||
-      authorizationDeleted !== 1
-    ) {
-      return json({
-        error: "La correction n'a pas pu être confirmée. Vérifiez l'état de la demande avant toute nouvelle tentative."
-      }, 409);
+      // Mettre à jour le pointeur vers la publication courante.
+      statements.push(
+        env.DB.prepare(`
+          INSERT INTO result_publications (
+            session_id,
+            exam_id,
+            class_id,
+            published_by,
+            published_at
+          )
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(session_id, exam_id, class_id)
+          DO UPDATE SET
+            published_by = excluded.published_by,
+            published_at = excluded.published_at
+        `).bind(
+          Number(correction.session_id),
+          Number(correction.exam_id),
+          Number(correction.class_id),
+          userId,
+          now
+        )
+      );
+
+      // Journaliser la republication.
+      statements.push(
+        env.DB.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address,
+            created_at
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          userId,
+          "RESULTS_REPUBLISHED",
+          "result_publication",
+          null,
+          JSON.stringify({
+            session_id: Number(correction.session_id),
+            exam_id: Number(correction.exam_id),
+            class_id: Number(correction.class_id),
+            publication_number: publicationNumber,
+            correction_request_id: requestId,
+            mark_id: Number(correction.mark_id),
+            old_score: oldScore,
+            new_score: newScore,
+            reason: publicationReason
+          }),
+          reviewIp,
+          now
+        )
+      );
+
+      // Finaliser la publication.
+      // Le trigger SQL vérifie l'intégrité des instantanés.
+      statements.push(
+        env.DB.prepare(`
+          UPDATE result_publication_history
+          SET is_finalized = 1
+          WHERE session_id = ?
+            AND exam_id = ?
+            AND class_id = ?
+            AND publication_number = ?
+            AND is_finalized = 0
+        `).bind(
+          Number(correction.session_id),
+          Number(correction.exam_id),
+          Number(correction.class_id),
+          publicationNumber
+        )
+      );
     }
+
+    // 5. Exécuter toutes les opérations dans un batch.
+    // Toute erreur SQL annule l'ensemble du batch.
+    await env.DB.batch(statements);
+
+    return json({
+      success: true,
+      message: mustRepublish
+        ? "Correction approuvée. Les résultats de toute la classe ont été recalculés et republiés."
+        : "Correction approuvée. La note a été mise à jour.",
+      correctionRequestId: requestId,
+      markId: Number(correction.mark_id),
+      oldScore,
+      newScore,
+      republished: mustRepublish,
+      publicationNumber
+    });
 
   } catch (error) {
     return json({
-      error: "Impossible d'appliquer la correction."
+      error: "La correction ou la republication a échoué. Les opérations du batch ont été annulées.",
+      details: String(error?.message || "")
     }, 500);
   }
-
-  return json({
-    success: true,
-    message: "Correction approuvée. La note a été mise à jour."
-  });
 }
-
 
     // -----------------------------------------------------
     // REJET

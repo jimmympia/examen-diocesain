@@ -105,6 +105,39 @@ async function readBody(request) {
 }
 
 export async function handleTeacher(request, env, user) {
+  const method = request.method;
+  const url = new URL(request.url);
+  const pathname = url.pathname;
+
+  const isAssignmentsRoute =
+    pathname === "/api/teacher/assignments";
+
+  const candidatesMatch = pathname.match(
+    /^\/api\/teacher\/assignments\/(\d+)\/candidates$/
+  );
+
+  const isMarksRoute =
+    pathname === "/api/teacher/marks";
+
+  // Laisser les autres modules traiter leurs routes.
+  if (
+    !isAssignmentsRoute &&
+    !candidatesMatch &&
+    !isMarksRoute
+  ) {
+    return null;
+  }
+
+  if (
+    (isAssignmentsRoute && method !== "GET") ||
+    (candidatesMatch && method !== "GET") ||
+    (isMarksRoute && method !== "POST")
+  ) {
+    return json({
+      error: "Méthode non autorisée."
+    }, 405);
+  }
+
   const rawUserId = user.id ?? user.user_id;
 
   if (
@@ -118,6 +151,20 @@ export async function handleTeacher(request, env, user) {
 
   const userId = Number(rawUserId);
   const db = env.DB;
+
+  const activeTeacher = await db.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role IN ('teacher', 'admin')
+      AND is_active = 1
+  `).bind(userId).first();
+
+  if (!activeTeacher) {
+    return json({
+      error: "Compte enseignant inactif ou inexistant."
+    }, 403);
+  }
 
   // Vérifier que le compte est toujours actif.
 
@@ -482,7 +529,7 @@ export async function handleTeacher(request, env, user) {
         AND d.is_active = 1
         AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
-        AND d.opens_at <= ?
+AND d.opens_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND (
           CASE
             WHEN (
@@ -497,7 +544,7 @@ export async function handleTeacher(request, env, user) {
             )
             ELSE d.closes_at
           END
-        ) >= ?
+        ) >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND NOT EXISTS (
           SELECT 1
           FROM marks existing
@@ -512,8 +559,6 @@ export async function handleTeacher(request, env, user) {
       candidateId,
       assignmentId,
       userId,
-      timestamp,
-      timestamp
     );
 
     try {
@@ -554,7 +599,5 @@ export async function handleTeacher(request, env, user) {
     }
   }
 
-  return json({
-    error: "Route enseignant introuvable."
-  }, 404);
+  return null;
 }

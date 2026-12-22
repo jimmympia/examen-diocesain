@@ -97,7 +97,14 @@ async function readBody(request) {
   }
 }
 
-async function calculateResults(env, sessionId, examId, classId) {
+export async function calculateResults(
+  env,
+  sessionId,
+  examId,
+  classId,
+  scoreOverride = null
+) {
+
   const assignmentsResult = await env.DB.prepare(`
     SELECT
       a.id,
@@ -160,9 +167,10 @@ async function calculateResults(env, sessionId, examId, classId) {
 
   const marksResult = await env.DB.prepare(`
     SELECT
-      m.candidate_id,
-      m.assignment_id,
-      m.score,
+  m.id AS mark_id,
+  m.candidate_id,
+  m.assignment_id,
+  m.score,
       s.name AS subject_name,
       a.coefficient
     FROM marks m
@@ -182,11 +190,12 @@ async function calculateResults(env, sessionId, examId, classId) {
     }
 
     marksByCandidate.get(mark.candidate_id).push({
-      assignmentId: mark.assignment_id,
-      subjectName: mark.subject_name,
-      coefficient: Number(mark.coefficient),
-      score: Number(mark.score)
-    });
+  markId: mark.mark_id,
+  assignmentId: mark.assignment_id,
+  subjectName: mark.subject_name,
+  coefficient: Number(mark.coefficient),
+  score: Number(mark.score)
+});
   }
 
   const results = candidates.map(candidate => {
@@ -204,7 +213,14 @@ async function calculateResults(env, sessionId, examId, classId) {
         assignmentId: assignment.id,
         subjectName: assignment.subject_name,
         coefficient: Number(assignment.coefficient),
-        score: mark ? Number(mark.score) : null
+        score: mark
+  ? (
+      scoreOverride &&
+      Number(mark.markId) === Number(scoreOverride.markId)
+        ? Number(scoreOverride.score)
+        : Number(mark.score)
+    )
+  : null
       };
     });
 

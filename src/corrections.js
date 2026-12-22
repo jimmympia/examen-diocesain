@@ -401,6 +401,7 @@ export async function handleCorrections(request, env, user) {
       SELECT
         cr.id,
         cr.mark_id,
+        cr.requested_by,
         cr.old_score,
         cr.proposed_score,
         cr.reason,

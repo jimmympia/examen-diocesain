@@ -164,11 +164,17 @@ async function getClassRecords(
   }
 
   const records = await getLiveClassResults(
-    db,
-    sessionId,
-    examId,
-    classId
-  );
+  env,
+  sessionId,
+  examId,
+  classId
+);
+
+if (records.error) {
+  return {
+    error: records.error
+  };
+}
 
   return {
     records: records.map(record => ({
@@ -349,11 +355,17 @@ export async function handleStatistics(request, env, user) {
 
     for (const schoolClass of classes) {
       const recordsResult = await getClassRecords(
-        db,
-        selectedSessionId,
-        Number(schoolClass.exam_id),
-        Number(schoolClass.id)
-      );
+  env,
+  selectedSessionId,
+  Number(schoolClass.exam_id),
+  Number(schoolClass.id)
+);
+
+if (recordsResult.error) {
+  return json({
+    error: recordsResult.error
+  }, 400);
+}
 
       sources.push({
         classId: schoolClass.id,

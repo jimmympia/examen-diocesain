@@ -79,145 +79,34 @@ function buildStats(records) {
 }
 
 async function getLiveClassResults(
-  db,
+  env,
   sessionId,
   examId,
   classId
 ) {
-  const candidatesResult = await db.prepare(`
-    SELECT
-      id,
-      table_number,
-      last_name,
-      first_name,
-      sex
-    FROM candidates
-    WHERE session_id = ?
-      AND class_id = ?
-      AND is_active = 1
-    ORDER BY last_name, first_name
-  `).bind(sessionId, classId).all();
-
-  const candidates = candidatesResult.results || [];
-
-  if (candidates.length === 0) {
-    return [];
-  }
-
-  const assignmentsResult = await db.prepare(`
-    SELECT
-      id,
-      coefficient
-    FROM assignments
-    WHERE session_id = ?
-      AND exam_id = ?
-      AND class_id = ?
-    ORDER BY id
-  `).bind(sessionId, examId, classId).all();
-
-  const assignments = assignmentsResult.results || [];
-
-  if (assignments.length === 0) {
-    return candidates.map(candidate => ({
-      candidateId: candidate.id,
-      tableNumber: candidate.table_number,
-      lastName: candidate.last_name,
-      firstName: candidate.first_name,
-      sex: candidate.sex,
-      average: null,
-      decision: "NON CLASSÉ"
-    }));
-  }
-
-  const marksResult = await db.prepare(`
-    SELECT
-      m.candidate_id,
-      m.assignment_id,
-      m.score
-    FROM marks m
-    JOIN assignments a
-      ON a.id = m.assignment_id
-    WHERE a.session_id = ?
-      AND a.exam_id = ?
-      AND a.class_id = ?
-  `).bind(sessionId, examId, classId).all();
-
-  const marks = marksResult.results || [];
-
-  const marksMap = new Map();
-
-  for (const mark of marks) {
-    marksMap.set(
-      `${mark.candidate_id}:${mark.assignment_id}`,
-      Number(mark.score)
-    );
-  }
-
-  const totalCoefficient = assignments.reduce(
-    (total, assignment) => total + Number(assignment.coefficient),
-    0
+  const calculated = await calculateResults(
+    env,
+    sessionId,
+    examId,
+    classId
   );
 
-  if (totalCoefficient <= 0) {
-    return candidates.map(candidate => ({
-      candidateId: candidate.id,
-      tableNumber: candidate.table_number,
-      lastName: candidate.last_name,
-      firstName: candidate.first_name,
-      sex: candidate.sex,
-      average: null,
-      decision: "NON CLASSÉ"
-    }));
+  if (calculated.error) {
+    return {
+      error: calculated.error
+    };
   }
 
-  return candidates.map(candidate => {
-    let weightedTotal = 0;
-    let missingCount = 0;
-
-    for (const assignment of assignments) {
-      const key = `${candidate.id}:${assignment.id}`;
-
-      if (!marksMap.has(key)) {
-        missingCount++;
-        continue;
-      }
-
-      const score = marksMap.get(key);
-
-      weightedTotal +=
-        score * Number(assignment.coefficient);
-    }
-
-    let average = null;
-    let decision = "NON CLASSÉ";
-
-    if (missingCount === 0) {
-      average = round2(weightedTotal / totalCoefficient);
-
-      decision = average >= 10
-        ? "ADMIS"
-        : "ÉCHOUE";
-    }
-
-    return {
-      candidateId: candidate.id,
-      tableNumber: candidate.table_number,
-      lastName: candidate.last_name,
-      firstName: candidate.first_name,
-      sex: candidate.sex,
-      average,
-      decision
-    };
-  });
+  return calculated.results;
 }
 
 async function getClassRecords(
-  db,
+  env,
   sessionId,
   examId,
   classId
 ) {
-  const publication = await db.prepare(`
+  const publication = await env.DB.prepare(`
     SELECT
       id,
       publication_number,
@@ -232,7 +121,7 @@ async function getClassRecords(
   `).bind(sessionId, examId, classId).first();
 
   if (publication) {
-    const snapshotsResult = await db.prepare(`
+    const snapshotsResult = await env.DB.prepare(`
       SELECT
         candidate_id,
         table_number,

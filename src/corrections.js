@@ -508,20 +508,28 @@ export async function handleCorrections(request, env, user) {
     }
 
     const correction = await env.DB.prepare(`
-      SELECT
-        cr.id,
-        cr.mark_id,
-        cr.requested_by,
-        cr.old_score,
-        cr.proposed_score,
-        cr.reason,
-        cr.status,
-        m.score AS current_score
-      FROM mark_correction_requests cr
-      INNER JOIN marks m
-        ON m.id = cr.mark_id
-      WHERE cr.id = ?
-    `).bind(requestId).first();
+  SELECT
+    cr.id,
+    cr.mark_id,
+    cr.requested_by,
+    cr.old_score,
+    cr.proposed_score,
+    cr.reason,
+    cr.status,
+    m.score AS current_score,
+    a.session_id,
+    a.exam_id,
+    a.class_id,
+    ac.is_active AS session_active
+  FROM mark_correction_requests cr
+  INNER JOIN marks m
+    ON m.id = cr.mark_id
+  INNER JOIN assignments a
+    ON a.id = m.assignment_id
+  INNER JOIN academic_sessions ac
+    ON ac.id = a.session_id
+  WHERE cr.id = ?
+`).bind(requestId).first();
 
     if (!correction) {
       return json({

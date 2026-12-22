@@ -141,6 +141,29 @@ function validReason(value) {
 }
 
 export async function handleDeadlines(request, env, user) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  const isDeadlinesRoute =
+    path === "/api/admin/deadlines";
+
+  // Laisser les autres modules traiter leurs propres routes.
+  if (!isDeadlinesRoute && !extensionMatch) {
+    return null;
+  }
+
+  // Vérifier la méthode avant le traitement.
+  if (
+    (isDeadlinesRoute &&
+      request.method !== "GET" &&
+      request.method !== "POST") ||
+    (extensionMatch && request.method !== "POST")
+  ) {
+    return json({
+      error: "Méthode non autorisée."
+    }, 405);
+  }
+
   if (user.role !== "admin") {
     return json({
       error: "Accès réservé à l'administration."
@@ -156,8 +179,6 @@ export async function handleDeadlines(request, env, user) {
   }
 
   const db = env.DB;
-  const url = new URL(request.url);
-  const path = url.pathname;
   const ipAddress = getClientIp(request);
 
   // =====================================================
@@ -531,8 +552,5 @@ export async function handleDeadlines(request, env, user) {
       message: "Prolongation accordée et audit enregistré."
     });
   }
-
-  return json({
-    error: "Route délais introuvable."
-  }, 404);
+return null;
 }

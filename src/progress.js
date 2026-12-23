@@ -45,7 +45,7 @@ export async function handleProgress(request, env, user) {
     }, 405);
   }
 
-  if (user.role !== "admin") {
+  if (!user || user.role !== "admin") {
     return json({
       error: "Accès interdit."
     }, 403);
@@ -118,7 +118,8 @@ export async function handleProgress(request, env, user) {
       ON e.id = a.exam_id
 
     INNER JOIN school_classes c
-      ON c.id = a.class_id
+  ON c.id = a.class_id
+  AND c.exam_id = a.exam_id
 
     INNER JOIN subjects s
       ON s.id = a.subject_id

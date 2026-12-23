@@ -67,9 +67,11 @@ async function readBody(request) {
       offset += chunk.byteLength;
     }
 
-    const body = JSON.parse(
-      new TextDecoder().decode(combined)
-    );
+    const decoded = new TextDecoder("utf-8", {
+  fatal: true
+}).decode(combined);
+
+const body = JSON.parse(decoded);
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return null;
@@ -91,7 +93,7 @@ function parseDate(value) {
   }
 
   const match = value.match(
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|([+-])(\d{2}):(\d{2}))$/
   );
 
   if (!match) {
@@ -105,12 +107,18 @@ function parseDate(value) {
   const minute = Number(match[5]);
   const second = Number(match[6] || 0);
 
+  const offsetHour = Number(match[10] || 0);
+  const offsetMinute = Number(match[11] || 0);
+
   if (
+    year < 1000 ||
     month < 1 ||
     month > 12 ||
     hour > 23 ||
     minute > 59 ||
-    second > 59
+    second > 59 ||
+    offsetHour > 23 ||
+    offsetMinute > 59
   ) {
     return null;
   }

@@ -259,10 +259,12 @@ export async function handleCandidates(request, env, user) {
     }
 
     const existingResult = await db.prepare(`
-      SELECT last_name, first_name, sex, table_number
-      FROM c);
+  SELECT last_name, first_name, sex, table_number
+  FROM candidates
+  WHERE session_id = ?
+`).bind(sessionId).all();
 
-    const existing = existingResult.results || [];
+const existing = existingResult.results || [];
 
         const nameKey = (lastName, firstName, sex) =>
       `${normalizeName(lastName).toLowerCase()}|${normalizeName(firstName).toLowerCase()}|${String(sex).trim().toUpperCase()}`;

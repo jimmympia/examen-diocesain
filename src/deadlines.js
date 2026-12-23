@@ -145,7 +145,12 @@ export async function handleDeadlines(request, env, user) {
   const path = url.pathname;
 
   const isDeadlinesRoute =
-  path === "/api/admin/deadlines";
+    path === "/api/admin/deadlines";
+
+  // Détecter la route de prolongation avant de l'utiliser.
+  const extensionMatch = path.match(
+    /^\/api\/admin\/assignments\/(\d+)\/extension$/
+  );
 
   // Laisser les autres modules traiter leurs propres routes.
   if (!isDeadlinesRoute && !extensionMatch) {
@@ -164,7 +169,7 @@ export async function handleDeadlines(request, env, user) {
     }, 405);
   }
 
-  if (user.role !== "admin") {
+  if (!user || user.role !== "admin") {
     return json({
       error: "Accès réservé à l'administration."
     }, 403);
@@ -386,10 +391,6 @@ export async function handleDeadlines(request, env, user) {
   // 3. ACCORDER UNE PROLONGATION INDIVIDUELLE
   // =====================================================
 
-  const extensionMatch = path.match(
-    /^\/api\/admin\/assignments\/(\d+)\/extension$/
-  );
-
   if (
     extensionMatch &&
     request.method === "POST"
@@ -552,5 +553,6 @@ export async function handleDeadlines(request, env, user) {
       message: "Prolongation accordée et audit enregistré."
     });
   }
-return null;
+
+  return null;
 }

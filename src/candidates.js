@@ -260,14 +260,12 @@ export async function handleCandidates(request, env, user) {
 
     const existingResult = await db.prepare(`
       SELECT last_name, first_name, sex, table_number
-      FROM candidates
-      WHERE session_id = ?
-    `).bind(sessionId).all();
+      FROM c);
 
     const existing = existingResult.results || [];
 
-    const nameKey = (lastName, firstName, sex) =>
-      `${lastName.toLowerCase()}|${firstName.toLowerCase()}|${sex}`;
+        const nameKey = (lastName, firstName, sex) =>
+      `${normalizeName(lastName).toLowerCase()}|${normalizeName(firstName).toLowerCase()}|${String(sex).trim().toUpperCase()}`;
 
     const knownNames = new Set(
       existing.map(row =>
@@ -412,24 +410,25 @@ export async function handleCandidates(request, env, user) {
 
       statements.push(
         db.prepare(`
-          INSERT INTO audit_logs (
-            user_id,
-            action,
-            entity_type,
-            entity_id,
-            details,
-            ip_address
-          )
-          SELECT
-            ?,
-            'CANDIDATE_IMPORTED',
-            'candidate',
-            id,
-            ?,
-            ?
-          FROM candidates
-          WHERE session_id = ?
-            AND table_number = ?
+                INSERT INTO audit_logs (
+          user_id,
+          action,
+          entity_type,
+          entity_id,
+          details,
+          ip_address
+        )
+        SELECT
+          ?,
+          'CANDIDATE_IMPORTED',
+          'candidate',
+          id,
+          ?,
+          ?
+        FROM candidates
+        WHERE session_id = ?
+          AND table_number = ?
+          AND changes() = 1
         `).bind(
           userId,
           JSON.stringify(details),

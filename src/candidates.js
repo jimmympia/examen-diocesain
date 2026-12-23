@@ -88,7 +88,6 @@ async function readBody(request) {
 function getClientIp(request) {
   return request.headers.get("CF-Connecting-IP") || "unavailable";
 }
-}
 
 function normalizeName(value) {
   return value
@@ -460,12 +459,15 @@ export async function handleCandidates(request, env, user) {
         message: `${accepted.length} candidat(s) importé(s) avec succès.`
       }, 201);
 
-    } catch (error) {
-    console.error("Erreur importation candidats :", error);
+        } catch (error) {
+      console.error(
+        "Erreur importation candidats :",
+        error
+      );
 
-return json({
-  error: "L'importation a échoué. Vérifiez les données et réessayez."
-}, 500);
+      return json({
+        error: "L'importation a échoué. Vérifiez les données et réessayez."
+      }, 500);
     }
   }
 

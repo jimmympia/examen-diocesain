@@ -31,21 +31,25 @@ function validDate(value) {
 export async function handleProgress(request, env, user) {
   const url = new URL(request.url);
 
-if (url.pathname !== "/api/admin/progress") {
-  return null;
-}
+  // =====================================================
+  // ROUTE ET AUTORISATIONS
+  // =====================================================
 
-if (request.method !== "GET") {
-  return json({
-    error: "Méthode non autorisée."
-  }, 405);
-}
+  if (url.pathname !== "/api/admin/progress") {
+    return null;
+  }
 
-if (user.role !== "admin") {
-  return json({
-    error: "Accès interdit."
-  }, 403);
-}
+  if (request.method !== "GET") {
+    return json({
+      error: "Méthode non autorisée."
+    }, 405);
+  }
+
+  if (user.role !== "admin") {
+    return json({
+      error: "Accès interdit."
+    }, 403);
+  }
 
   // =====================================================
   // VALIDATION DES FILTRES
@@ -91,16 +95,19 @@ if (user.role !== "admin") {
       COUNT(DISTINCT m.id) AS entered_marks,
 
       d.opens_at,
-d.closes_at,
-d.is_active AS deadline_active,
+      d.closes_at,
+      d.is_active AS deadline_active,
 
-(
-  SELECT de.new_closing_at
-  FROM deadline_extensions de
-  WHERE de.assignment_id = a.id
-  ORDER BY julianday(de.new_closing_at) DESC
-  LIMIT 1
-) AS extension_closing_at
+      (
+        SELECT de.new_closing_at
+        FROM deadline_extensions de
+        WHERE de.assignment_id = a.id
+          AND de.new_closing_at IS NOT NULL
+        ORDER BY
+          julianday(de.new_closing_at) DESC,
+          de.id DESC
+        LIMIT 1
+      ) AS extension_closing_at
 
     FROM assignments a
 
@@ -193,17 +200,25 @@ d.is_active AS deadline_active,
     const expected = Number(item.expected_marks) || 0;
     const entered = Number(item.entered_marks) || 0;
 
-    const missing = Math.max(0, expected - entered);
+    const missing = Math.max(
+      0,
+      expected - entered
+    );
 
     const percentage = expected > 0
       ? Math.round(
-          (Math.min(entered, expected) / expected) * 10000
+          (
+            Math.min(entered, expected) /
+            expected
+          ) * 10000
         ) / 100
       : 0;
 
-    // La date de clôture effective est la plus tardive
-    // entre le délai initial et les prolongations.
-            const closingCandidates = [
+    // -----------------------------------------------------
+    // DATE DE CLÔTURE EFFECTIVE
+    // -----------------------------------------------------
+
+    const closingCandidates = [
       item.closes_at,
       item.extension_closing_at
     ]
@@ -222,6 +237,10 @@ d.is_active AS deadline_active,
     const openingTime = validDate(item.opens_at);
     const closingTime = validDate(effectiveClosing);
 
+    // -----------------------------------------------------
+    // ÉTAT DE L'ÉCHÉANCE
+    // -----------------------------------------------------
+
     let deadlineStatus = "non_configurée";
 
     if (item.deadline_active !== null) {
@@ -231,6 +250,8 @@ d.is_active AS deadline_active,
         openingTime === null ||
         closingTime === null
       ) {
+        deadlineStatus = "dates_invalides";
+      } else if (closingTime < openingTime) {
         deadlineStatus = "dates_invalides";
       } else if (now < openingTime) {
         deadlineStatus = "à_venir";
@@ -283,6 +304,10 @@ d.is_active AS deadline_active,
         ) * 10000
       ) / 100
     : 0;
+
+  // =====================================================
+  // RÉPONSE
+  // =====================================================
 
   return json({
     totals,

@@ -70,8 +70,10 @@ async function readBody(request) {
     }
 
     const body = JSON.parse(
-      new TextDecoder().decode(combined)
-    );
+  new TextDecoder("utf-8", {
+    fatal: true
+  }).decode(combined)
+);
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return null;
@@ -84,7 +86,8 @@ async function readBody(request) {
 }
 
 function getClientIp(request) {
-  return request.headers.get("CF-Connecting-IP") || null;
+  return request.headers.get("CF-Connecting-IP") || "unavailable";
+}
 }
 
 function normalizeName(value) {
@@ -458,10 +461,11 @@ export async function handleCandidates(request, env, user) {
       }, 201);
 
     } catch (error) {
-      return json({
-        error: "L'importation a échoué. Aucun candidat de cette opération n'a été confirmé.",
-        details: String(error?.message || error)
-      }, 500);
+    console.error("Erreur importation candidats :", error);
+
+return json({
+  error: "L'importation a échoué. Vérifiez les données et réessayez."
+}, 500);
     }
   }
 

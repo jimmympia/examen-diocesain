@@ -12,7 +12,7 @@ function json(data, status = 200) {
 const MAX_JSON_BODY_SIZE = 16 * 1024;
 
 function getIp(request) {
-  return request.headers.get("CF-Connecting-IP") || null;
+  return request.headers.get("CF-Connecting-IP") || "unavailable";
 }
 
 async function readBody(request) {

@@ -166,26 +166,6 @@ export async function handleTeacher(request, env, user) {
     }, 403);
   }
 
-  // Vérifier que le compte est toujours actif.
-
-  const activeTeacher = await db.prepare(`
-    SELECT id
-    FROM users
-    WHERE id = ?
-      AND role IN ('teacher', 'admin')
-      AND is_active = 1
-  `).bind(userId).first();
-
-  if (!activeTeacher) {
-    return json({
-      error: "Compte enseignant inactif ou inexistant."
-    }, 403);
-  }
-
-  const method = request.method;
-  const url = new URL(request.url);
-  const pathname = url.pathname;
-
   // ==========================================================
   // 1. LISTE DES ATTRIBUTIONS DE L'ENSEIGNANT
   // GET /api/teacher/assignments
@@ -269,10 +249,6 @@ export async function handleTeacher(request, env, user) {
   // 2. CANDIDATS ANONYMES D'UNE ATTRIBUTION
   // GET /api/teacher/assignments/:id/candidates
   // ==========================================================
-
-  const candidatesMatch = pathname.match(
-    /^\/api\/teacher\/assignments\/(\d+)\/candidates$/
-  );
 
   if (
     method === "GET" &&

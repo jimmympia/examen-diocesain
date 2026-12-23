@@ -19,13 +19,18 @@ function validId(value) {
 }
 
 function validDate(value) {
-  if (typeof value !== "string" || !value) {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+  ) {
     return null;
   }
 
   const timestamp = new Date(value).getTime();
 
-  return Number.isFinite(timestamp) ? timestamp : null;
+  return Number.isFinite(timestamp)
+    ? timestamp
+    : null;
 }
 
 export async function handleProgress(request, env, user) {

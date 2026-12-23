@@ -2406,10 +2406,10 @@ console.log("Utilisateur :", user);
       return;
     }
 
-if (id === "teacherForm") {
+    if (id === "teacherForm") {
   event.preventDefault();
 
-  const result = await api("/api/admin/teachers", {
+  await api("/api/admin/teachers", {
     method: "POST",
     body: JSON.stringify({
       fullName: $("teacherFullName").value,
@@ -2417,18 +2417,12 @@ if (id === "teacherForm") {
     })
   });
 
-  if (!result.temporaryPassword) {
-    throw new Error(
-      "Le compte a été créé, mais le mot de passe provisoire n'a pas été retourné."
-    );
-  }
-
   form.reset();
 
   await renderTeachers($("teachersContent"));
 
   showMessage(
-    `Compte enseignant créé avec succès. Mot de passe provisoire : ${result.temporaryPassword}. Communique-le à l'enseignant de manière sécurisée. Il devra le modifier à sa première connexion.`,
+    "Compte enseignant créé avec succès. Mot de passe provisoire : 123456. L'enseignant devra le modifier à sa première connexion.",
     "success"
   );
 
@@ -2854,27 +2848,21 @@ async function handleClick(event) {
     if (action === "teacher-reset") {
   if (
     !confirm(
-      "Réinitialiser le mot de passe de cet enseignant ?"
+      "Réinitialiser le mot de passe de cet enseignant à 123456 ?"
     )
   ) {
     return;
   }
 
-  const result = await api(
+  await api(
     `/api/admin/teachers/${id}/reset-password`,
     {
       method: "POST"
     }
   );
 
-  if (!result.temporaryPassword) {
-    throw new Error(
-      "Le mot de passe provisoire n'a pas été retourné."
-    );
-  }
-
   showMessage(
-    `Mot de passe réinitialisé. Nouveau mot de passe provisoire : ${result.temporaryPassword}. Communique-le à l'enseignant de manière sécurisée. Il devra le modifier à sa prochaine connexion.`,
+    "Mot de passe réinitialisé à 123456. L'enseignant devra le modifier à sa prochaine connexion.",
     "success"
   );
 

@@ -1,4 +1,3 @@
-
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -26,7 +25,9 @@ function validId(value) {
 
 async function readBody(request) {
   try {
-    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    const contentLength = Number(
+      request.headers.get("Content-Length") || 0
+    );
 
     if (contentLength > MAX_JSON_BODY_SIZE) {
       return null;
@@ -44,9 +45,7 @@ async function readBody(request) {
       while (true) {
         const { done, value } = await reader.read();
 
-        if (done) {
-          break;
-        }
+        if (done) break;
 
         totalSize += value.byteLength;
 
@@ -69,13 +68,17 @@ async function readBody(request) {
       offset += chunk.byteLength;
     }
 
-    const body = JSON.parse(
-  new TextDecoder("utf-8", {
-    fatal: true
-  }).decode(combined)
-);
+    const decoded = new TextDecoder("utf-8", {
+      fatal: true
+    }).decode(combined);
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    const body = JSON.parse(decoded);
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
       return null;
     }
 
@@ -90,20 +93,30 @@ function getClientIp(request) {
 }
 
 function normalizeName(value) {
-  return value
-    .trim()
-    .replace(/\s+/g, " ");
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function nameKey(lastName, firstName, sex) {
+  return [
+    normalizeName(lastName).toLowerCase(),
+    normalizeName(firstName).toLowerCase(),
+    String(sex).trim().toUpperCase()
+  ].join("|");
 }
 
 function randomTableNumber(availableNumbers) {
-  if (!Array.isArray(availableNumbers) || availableNumbers.length === 0) {
+  if (
+    !Array.isArray(availableNumbers) ||
+    availableNumbers.length === 0
+  ) {
     return null;
   }
 
   const values = new Uint32Array(1);
-  const limit = Math.floor(
-    0x100000000 / availableNumbers.length
-  ) * availableNumbers.length;
+
+  const limit =
+    Math.floor(0x100000000 / availableNumbers.length) *
+    availableNumbers.length;
 
   let value;
 
@@ -113,6 +126,30 @@ function randomTableNumber(availableNumbers) {
   } while (value >= limit);
 
   return availableNumbers[value % availableNumbers.length];
+}
+
+function isTableNumberConflict(error) {
+  const message = String(error?.message || error).toLowerCase();
+
+  return (
+    message.includes("unique") &&
+    message.includes("candidates.session_id") &&
+    message.includes("candidates.table_number")
+  );
+}
+
+function getAvailableNumbers(usedNumbers) {
+  const available = [];
+
+  for (let number = 0; number < 10000; number++) {
+    const tableNumber = String(number).padStart(4, "0");
+
+    if (!usedNumbers.has(tableNumber)) {
+      available.push(tableNumber);
+    }
+  }
+
+  return available;
 }
 
 export async function handleCandidates(request, env, user) {
@@ -192,7 +229,6 @@ export async function handleCandidates(request, env, user) {
     });
   }
 
-  
   // =====================================================
   // 2. IMPORTER PLUSIEURS CANDIDATS
   // =====================================================
@@ -258,16 +294,19 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
+    // Récupérer les candidats déjà inscrits dans la session.
+
     const existingResult = await db.prepare(`
-  SELECT last_name, first_name, sex, table_number
-  FROM candidates
-  WHERE session_id = ?
-`).bind(sessionId).all();
+      SELECT
+        last_name,
+        first_name,
+        sex,
+        table_number
+      FROM candidates
+      WHERE session_id = ?
+    `).bind(sessionId).all();
 
-const existing = existingResult.results || [];
-
-        const nameKey = (lastName, firstName, sex) =>
-      `${normalizeName(lastName).toLowerCase()}|${normalizeName(firstName).toLowerCase()}|${String(sex).trim().toUpperCase()}`;
+    const existing = existingResult.results || [];
 
     const knownNames = new Set(
       existing.map(row =>
@@ -286,7 +325,11 @@ const existing = existingResult.results || [];
       const row = body.candidates[i];
       const line = i + 1;
 
-      if (!row || typeof row !== "object" || Array.isArray(row)) {
+      if (
+        !row ||
+        typeof row !== "object" ||
+        Array.isArray(row)
+      ) {
         rejected.push({
           line,
           reason: "Données de candidat invalides."
@@ -327,7 +370,8 @@ const existing = existingResult.results || [];
           line,
           lastName,
           firstName,
-          reason: "Un candidat portant les mêmes nom, prénom et sexe existe déjà dans cette session."
+          reason:
+            "Un candidat portant les mêmes nom, prénom et sexe existe déjà dans cette session."
         });
         continue;
       }
@@ -350,15 +394,7 @@ const existing = existingResult.results || [];
       });
     }
 
-    const availableNumbers = [];
-
-    for (let number = 0; number < 10000; number++) {
-      const tableNumber = String(number).padStart(4, "0");
-
-      if (!usedNumbers.has(tableNumber)) {
-        availableNumbers.push(tableNumber);
-      }
-    }
+    const availableNumbers = getAvailableNumbers(usedNumbers);
 
     if (availableNumbers.length < accepted.length) {
       return json({
@@ -379,6 +415,7 @@ const existing = existingResult.results || [];
         }, 503);
       }
 
+      // Retirer immédiatement le numéro choisi.
       availableNumbers.splice(index, 1);
 
       const details = {
@@ -410,27 +447,28 @@ const existing = existingResult.results || [];
         )
       );
 
+      // Le numéro de table est unique dans la session.
+      // L'audit retrouve donc précisément le candidat inséré.
       statements.push(
         db.prepare(`
-                INSERT INTO audit_logs (
-          user_id,
-          action,
-          entity_type,
-          entity_id,
-          details,
-          ip_address
-        )
-        SELECT
-          ?,
-          'CANDIDATE_IMPORTED',
-          'candidate',
-          id,
-          ?,
-          ?
-        FROM candidates
-        WHERE session_id = ?
-          AND table_number = ?
-          AND changes() = 1
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            ?,
+            'CANDIDATE_IMPORTED',
+            'candidate',
+            id,
+            ?,
+            ?
+          FROM candidates
+          WHERE session_id = ?
+            AND table_number = ?
         `).bind(
           userId,
           JSON.stringify(details),
@@ -444,12 +482,18 @@ const existing = existingResult.results || [];
     try {
       const results = await db.batch(statements);
 
+      if (!results || results.length !== accepted.length * 2) {
+        throw new Error("Résultat de lot incomplet.");
+      }
+
       for (let i = 0; i < results.length; i += 2) {
         if (
           Number(results[i]?.meta?.changes || 0) !== 1 ||
           Number(results[i + 1]?.meta?.changes || 0) !== 1
         ) {
-          throw new Error("Une inscription n'a pas pu être confirmée.");
+          throw new Error(
+            "Une inscription ou sa journalisation a échoué."
+          );
         }
       }
 
@@ -457,24 +501,32 @@ const existing = existingResult.results || [];
         success: true,
         imported: accepted.length,
         rejected,
-        message: `${accepted.length} candidat(s) importé(s) avec succès.`
+        message:
+          `${accepted.length} candidat(s) importé(s) avec succès.`
       }, 201);
 
-        } catch (error) {
+    } catch (error) {
       console.error(
         "Erreur importation candidats :",
         error
       );
 
+      if (isTableNumberConflict(error)) {
+        return json({
+          error:
+            "Un conflit de numéros de table est survenu. Relancez l'importation."
+        }, 409);
+      }
+
       return json({
-        error: "L'importation a échoué. Vérifiez les données et réessayez."
+        error:
+          "L'importation a échoué. Aucune inscription du lot ne doit être conservée."
       }, 500);
     }
   }
 
-
   // =====================================================
-  // 2. CRÉER UN CANDIDAT
+  // 3. CRÉER UN CANDIDAT
   // =====================================================
 
   if (
@@ -489,7 +541,10 @@ const existing = existingResult.results || [];
       }, 400);
     }
 
-    if (!validId(body.sessionId) || !validId(body.classId)) {
+    if (
+      !validId(body.sessionId) ||
+      !validId(body.classId)
+    ) {
       return json({
         error: "Identifiant de session ou de classe invalide."
       }, 400);
@@ -522,9 +577,7 @@ const existing = existingResult.results || [];
       }, 400);
     }
 
-    // =================================================
-    // 3. VÉRIFIER LA SESSION ACTIVE
-    // =================================================
+    // Vérifier la session active.
 
     const session = await db.prepare(`
       SELECT id
@@ -539,9 +592,7 @@ const existing = existingResult.results || [];
       }, 400);
     }
 
-    // =================================================
-    // 4. VÉRIFIER LA CLASSE
-    // =================================================
+    // Vérifier la classe.
 
     const schoolClass = await db.prepare(`
       SELECT
@@ -558,9 +609,7 @@ const existing = existingResult.results || [];
       }, 400);
     }
 
-    // =================================================
-    // 5. DÉTECTER LES HOMONYMES
-    // =================================================
+    // Détecter les homonymes.
 
     const duplicate = await db.prepare(`
       SELECT
@@ -583,15 +632,14 @@ const existing = existingResult.results || [];
     if (duplicate && body.confirmDuplicate !== true) {
       return json({
         duplicateWarning: true,
-        message: "Un candidat portant les mêmes nom, prénom et sexe existe déjà dans cette session. Vérifiez qu'il ne s'agit pas de la même personne avant de confirmer.",
+        message:
+          "Un candidat portant les mêmes nom, prénom et sexe existe déjà dans cette session. Vérifiez qu'il ne s'agit pas de la même personne avant de confirmer.",
         existingClassId: duplicate.class_id,
         existingTableNumber: duplicate.table_number
       }, 409);
     }
 
-    // =================================================
-    // 6. RECHERCHER LES NUMÉROS DISPONIBLES
-    // =================================================
+    // Récupérer les numéros déjà utilisés.
 
     const usedResult = await db.prepare(`
       SELECT table_number
@@ -603,25 +651,16 @@ const existing = existingResult.results || [];
       (usedResult.results || []).map(row => row.table_number)
     );
 
-    const availableNumbers = [];
-
-    for (let number = 0; number < 10000; number++) {
-      const tableNumber = String(number).padStart(4, "0");
-
-      if (!usedNumbers.has(tableNumber)) {
-        availableNumbers.push(tableNumber);
-      }
-    }
+    const availableNumbers = getAvailableNumbers(usedNumbers);
 
     if (availableNumbers.length === 0) {
       return json({
-        error: "Plus aucun numéro de table disponible pour cette session."
+        error:
+          "Plus aucun numéro de table disponible pour cette session."
       }, 409);
     }
 
-    // =================================================
-    // 7. CRÉER LE CANDIDAT ET SON AUDIT
-    // =================================================
+    // Créer le candidat et son audit dans une même opération.
 
     for (let attempt = 0; attempt < 10; attempt++) {
       const tableNumber = randomTableNumber(availableNumbers);
@@ -679,7 +718,6 @@ const existing = existingResult.results || [];
             FROM candidates
             WHERE session_id = ?
               AND table_number = ?
-              AND changes() = 1
           `).bind(
             userId,
             JSON.stringify(details),
@@ -695,9 +733,9 @@ const existing = existingResult.results || [];
           Number(results[0]?.meta?.changes || 0) !== 1 ||
           Number(results[1]?.meta?.changes || 0) !== 1
         ) {
-          return json({
-            error: "La création du candidat n'a pas pu être confirmée."
-          }, 500);
+          throw new Error(
+            "La création ou la journalisation du candidat a échoué."
+          );
         }
 
         const candidateId = results[0].meta.last_row_id;
@@ -717,16 +755,12 @@ const existing = existingResult.results || [];
         }, 201);
 
       } catch (error) {
-        const message = String(
-          error?.message || error
-        ).toLowerCase();
+        console.error(
+          "Erreur création candidat :",
+          error
+        );
 
-        const tableNumberConflict =
-          message.includes("unique") &&
-          message.includes("candidates.session_id") &&
-          message.includes("candidates.table_number");
-
-        if (tableNumberConflict) {
+        if (isTableNumberConflict(error)) {
           const index = availableNumbers.indexOf(tableNumber);
 
           if (index !== -1) {
@@ -742,18 +776,27 @@ const existing = existingResult.results || [];
           continue;
         }
 
-        if (message.includes("unique")) {
+        if (
+          String(error?.message || error)
+            .toLowerCase()
+            .includes("unique")
+        ) {
           return json({
-            error: "Une contrainte d'unicité empêche cette inscription."
+            error:
+              "Une contrainte d'unicité empêche cette inscription."
           }, 409);
         }
 
-        throw error;
+        return json({
+          error:
+            "La création du candidat a échoué. Réessayez."
+        }, 500);
       }
     }
 
     return json({
-      error: "Impossible de générer un numéro de table disponible. Réessayez."
+      error:
+        "Impossible de générer un numéro de table disponible. Réessayez."
     }, 503);
   }
 

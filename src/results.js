@@ -256,14 +256,18 @@ export async function calculateResults(
   });
 
   const classified = results
-    .filter(result => result.average !== null)
-    .sort((a, b) => {
-      if (b.average !== a.average) {
-        return b.average - a.average;
-      }
+  .filter(result => result.average !== null)
+  .sort((a, b) => {
+    if (b.average !== a.average) {
+      return b.average - a.average;
+    }
 
-      return a.tableNumber - b.tableNumber;
-    });
+    return String(a.tableNumber).localeCompare(
+      String(b.tableNumber),
+      "fr",
+      { numeric: true }
+    );
+  });
 
   let previousAverage = null;
   let currentRank = 0;
@@ -344,7 +348,7 @@ export async function handleResults(request, env, user) {
   const url = new URL(request.url);
   const path = url.pathname;
 
-  if (user.role !== "admin") {
+  if (!user || user.role !== "admin") {
     return json({
       error: "Accès réservé à l'administration."
     }, 403);

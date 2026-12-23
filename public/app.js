@@ -612,9 +612,10 @@ async function renderTeachers(target) {
     <h3>Créer un compte enseignant</h3>
 
     <p class="help">
-      Le mot de passe provisoire est 123456.
-      Le changement sera obligatoire à la première connexion.
-    </p>
+  Un mot de passe provisoire sécurisé sera généré
+  automatiquement à la création du compte.
+  Son changement sera obligatoire à la première connexion.
+</p>
 
     <form id="teacherForm">
       <label for="teacherFullName">Nom complet</label>
@@ -2405,25 +2406,34 @@ console.log("Utilisateur :", user);
       return;
     }
 
-    if (id === "teacherForm") {
-      event.preventDefault();
+if (id === "teacherForm") {
+  event.preventDefault();
 
-      await api("/api/admin/teachers", {
-        method: "POST",
-        body: JSON.stringify({
-          fullName: $("teacherFullName").value,
-          username: $("teacherUsername").value
-        })
-      });
+  const result = await api("/api/admin/teachers", {
+    method: "POST",
+    body: JSON.stringify({
+      fullName: $("teacherFullName").value,
+      username: $("teacherUsername").value
+    })
+  });
 
-      showMessage(
-        "Compte enseignant créé. Mot de passe provisoire : 123456.",
-        "success"
-      );
+  if (!result.temporaryPassword) {
+    throw new Error(
+      "Le compte a été créé, mais le mot de passe provisoire n'a pas été retourné."
+    );
+  }
 
-      await renderTeachers($("teachersContent"));
-      return;
-    }
+  form.reset();
+
+  await renderTeachers($("teachersContent"));
+
+  showMessage(
+    `Compte enseignant créé avec succès. Mot de passe provisoire : ${result.temporaryPassword}. Communique-le à l'enseignant de manière sécurisée. Il devra le modifier à sa première connexion.`,
+    "success"
+  );
+
+  return;
+}
 
     if (id === "subjectForm") {
       event.preventDefault();
@@ -2842,28 +2852,34 @@ async function handleClick(event) {
     }
 
     if (action === "teacher-reset") {
-      if (
-        !confirm(
-          "Réinitialiser le mot de passe de cet enseignant ?"
-        )
-      ) {
-        return;
-      }
+  if (
+    !confirm(
+      "Réinitialiser le mot de passe de cet enseignant ?"
+    )
+  ) {
+    return;
+  }
 
-      await api(
-        `/api/admin/teachers/${id}/reset-password`,
-        {
-          method: "POST"
-        }
-      );
-
-      showMessage(
-        "Mot de passe réinitialisé : 123456.",
-        "success"
-      );
-
-      return;
+  const result = await api(
+    `/api/admin/teachers/${id}/reset-password`,
+    {
+      method: "POST"
     }
+  );
+
+  if (!result.temporaryPassword) {
+    throw new Error(
+      "Le mot de passe provisoire n'a pas été retourné."
+    );
+  }
+
+  showMessage(
+    `Mot de passe réinitialisé. Nouveau mot de passe provisoire : ${result.temporaryPassword}. Communique-le à l'enseignant de manière sécurisée. Il devra le modifier à sa prochaine connexion.`,
+    "success"
+  );
+
+  return;
+}
 
     if (action === "subject-status") {
       const active = button.dataset.active === "true";

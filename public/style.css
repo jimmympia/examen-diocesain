@@ -1,38 +1,45 @@
 
 /* =========================================================
-   EXAMENS DIOCÉSAINS — STYLE PRINCIPAL
-   Identité visuelle COSATHO
-   Thème clair, thème sombre, mobile et impression A4
+   EXAMENS DIOCÉSAINS — IDENTITÉ PREMIUM INSTITUTIONNELLE
+   COSATHO | Bleu nuit • Or champagne • Ivoire
    ========================================================= */
 
-/* =========================================================
-   1. COULEURS ET BASE
-   ========================================================= */
+/* 1. IDENTITÉ ET VARIABLES */
 
 :root {
   color-scheme: light;
 
-  --primary: #244b70;
-  --primary-dark: #193b5b;
-  --primary-light: #e5eef7;
+  --navy: #102b49;
+  --navy-deep: #091e35;
+  --navy-soft: #1b4166;
+  --gold: #c6a45e;
+  --gold-light: #eadbb7;
 
-  --background: #eaf1f7;
+  --primary: #173e62;
+  --primary-dark: #102b49;
+  --primary-light: #e9eff5;
+
+  --background: #f2f0e9;
   --surface: #ffffff;
-  --surface-soft: #f4f7fa;
+  --surface-soft: #f8f7f2;
+  --surface-raised: #fbfaf6;
 
-  --text: #263445;
-  --text-muted: #617184;
+  --text: #263647;
+  --text-muted: #718091;
+  --border: #e2dfd5;
+  --focus: #c6a45e;
 
-  --border: #d5e0ea;
-  --focus: #77a9d4;
+  --success: #26775b;
+  --warning: #a87325;
+  --danger: #ad4242;
 
-  --success: #267a68;
-  --warning: #a66b17;
-  --danger: #a83232;
+  --shadow: 0 12px 32px rgba(16, 43, 73, .07);
+  --shadow-soft: 0 4px 15px rgba(16, 43, 73, .045);
 
-  --shadow: 0 4px 18px rgba(31, 55, 80, 0.08);
+  --radius: 15px;
+  --radius-small: 10px;
 
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--text);
   background: var(--background);
 }
@@ -51,186 +58,316 @@ body {
   isolation: isolate;
   min-height: 100vh;
   margin: 0;
-  background: var(--background);
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(198,164,94,.10), transparent 32%),
+    var(--background);
   color: var(--text);
-  line-height: 1.5;
-}
-
-/* =========================================================
-   2. FILIGRANE COSATHO
-   ========================================================= */
-
-body::before {
-  content: "";
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: min(90vw, 760px);
-  height: min(90vh, 760px);
-  transform: translate(-50%, -50%);
-  z-index: -1;
-  pointer-events: none;
-
-  background-image: url("/logo%20cosatho.png");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-
-  opacity: 0.10;
-}
-
-/* =========================================================
-   3. BARRE SUPÉRIEURE
-   ========================================================= */
-
-.topbar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 90px;
-  padding: 15px 20px;
-
-  background: var(--primary);
-  color: #ffffff;
-  box-shadow: 0 3px 12px rgba(20, 45, 70, 0.15);
-}
-
-.brand {
-  width: 100%;
-  max-width: 760px;
-  margin: auto;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.topbar .brand {
-  margin: 0 auto;
-  text-align: center;
-}
-
-.logo {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-
-  display: grid;
-  place-items: center;
-
-  border-radius: 10px;
-  background: #ffffff;
-  color: var(--primary);
-
-  font-weight: bold;
-}
-
-.brand strong,
-.brand small {
-  display: block;
-}
-
-.brand small {
-  margin-top: 4px;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-/* Bouton de changement de thème */
-
-.topbar .theme-toggle {
-  position: absolute;
-  top: 50%;
-  right: 20px;
-  transform: translateY(-50%);
-
-  width: auto;
-  min-height: 42px;
-  margin: 0;
-  padding: 9px 14px;
-
-  background: #ffffff;
-  color: var(--primary);
-  font-size: 13px;
-}
-
-/* Installation de l'application */
-
-#installAppButton {
-  width: auto;
-  max-width: 100%;
-  min-height: 42px;
-  margin: 0;
-  padding: 9px 14px;
-
-  font-size: 13px;
-  white-space: normal;
-}
-
-/* =========================================================
-   4. CONTENEUR ET INTRODUCTION
-   ========================================================= */
-
-.container {
-  width: min(100% - 28px, 540px);
-  margin: 30px auto;
-}
-
-.intro {
-  margin-bottom: 22px;
-  text-align: center;
-}
-
-.intro h1 {
-  margin-top: 0;
-  margin-bottom: 8px;
-  color: var(--primary);
-}
-
-/* =========================================================
-   5. PANNEAUX
-   ========================================================= */
-
-.panel {
-  min-width: 0;
-  margin-bottom: 18px;
-  padding: 22px;
-
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-
-  box-shadow: var(--shadow);
-}
-
-.panel h2 {
-  margin-top: 0;
-  color: var(--primary);
-  font-size: 21px;
-}
-
-.help {
-  color: var(--text-muted);
-  font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 .hidden {
   display: none !important;
 }
 
-/* =========================================================
-   6. FORMULAIRES ET CHAMPS
-   ========================================================= */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--primary);
+}
+
+/* 2. FILIGRANE COSATHO */
+
+body::before {
+  content: "";
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: min(75vw, 700px);
+  height: min(75vh, 700px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: url("/logo%20cosatho.png") center / contain no-repeat;
+  opacity: .035;
+}
+
+/* 3. BARRE INSTITUTIONNELLE */
+
+.topbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  min-height: 92px;
+  padding: 15px clamp(18px, 4vw, 58px);
+  color: #fff;
+  background:
+    linear-gradient(112deg, #091e35 0%, #102b49 58%, #1b4166 100%);
+  border-bottom: 3px solid var(--gold);
+  box-shadow: 0 7px 24px rgba(9,30,53,.18);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.brand-emblem {
+  display: grid;
+  place-items: center;
+  width: 61px;
+  height: 61px;
+  flex: 0 0 61px;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(234,219,183,.8);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 13px rgba(0,0,0,.16);
+}
+
+.brand-emblem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.brand-copy {
+  min-width: 0;
+}
+
+.brand-copy span,
+.brand-copy strong,
+.brand-copy small {
+  display: block;
+}
+
+.brand-kicker {
+  margin-bottom: 2px;
+  color: #e3c987;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+}
+
+.brand-copy strong {
+  color: #fff;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -.35px;
+}
+
+.brand-copy small {
+  margin-top: 2px;
+  color: rgba(255,255,255,.72);
+  font-size: 12px;
+  letter-spacing: .2px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.institution-status,
+.dashboard-secure-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255,255,255,.82);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #74d3a4;
+  box-shadow: 0 0 0 3px rgba(116,211,164,.13);
+}
+
+.topbar .theme-toggle,
+.topbar .install-button {
+  width: auto;
+  min-height: 39px;
+  margin: 0;
+  padding: 8px 13px;
+  border: 1px solid rgba(234,219,183,.55);
+  border-radius: 9px;
+  color: var(--navy);
+  background: #f8f4e9;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.topbar .theme-toggle:hover,
+.topbar .install-button:hover {
+  color: var(--navy-deep);
+  background: #eadbb7;
+  transform: none;
+}
+
+/* 4. CONTENEUR PRINCIPAL ET INTRODUCTION */
+
+.container {
+  width: min(100% - 44px, 1500px);
+  margin: 0 auto;
+}
+
+.intro {
+  position: relative;
+  padding: 30px 0 23px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.intro-kicker,
+.section-eyebrow,
+.sidebar-overline {
+  display: block;
+  color: #a17e3b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.65px;
+}
+
+.intro h1 {
+  margin: 7px 0 5px;
+  color: var(--navy);
+  font-size: clamp(23px, 3vw, 31px);
+  font-weight: 800;
+  letter-spacing: -.8px;
+}
+
+.intro p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* 5. PANNEAUX ET CARTES */
+
+.panel {
+  min-width: 0;
+  padding: 25px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255,255,255,.97);
+  box-shadow: var(--shadow-soft);
+}
+
+.panel h2 {
+  margin-top: 0;
+  color: var(--navy);
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -.35px;
+}
+
+.panel h3 {
+  margin: 25px 0 12px;
+  color: var(--navy-soft);
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.help {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.auth-panel {
+  width: min(100%, 520px);
+  margin: 25px auto 45px;
+  padding: clamp(22px, 4vw, 36px);
+}
+
+.auth-heading {
+  margin-bottom: 22px;
+}
+
+.auth-heading h2 {
+  margin: 7px 0;
+  font-size: 24px;
+}
+
+.auth-heading .help {
+  margin-bottom: 0;
+}
+
+/* 6. CHARGEMENT */
+
+.loading-state,
+.empty-state {
+  padding: 20px;
+  border: 1px dashed var(--border);
+  border-radius: 11px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+#loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-height: 105px;
+}
+
+#loading.hidden {
+  display: none !important;
+}
+
+#loading p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.loading-mark {
+  width: 21px;
+  height: 21px;
+  border: 3px solid #e7dfcb;
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 7. FORMULAIRES */
 
 label {
   display: block;
   margin: 16px 0 7px;
-
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 input,
@@ -240,29 +377,50 @@ textarea {
   width: 100%;
   min-width: 0;
   min-height: 46px;
-  padding: 11px;
-
-  border: 1px solid #c7d4e0;
-  border-radius: 8px;
-
-  background: #ffffff;
+  padding: 11px 13px;
+  border: 1px solid #d9dedf;
+  border-radius: 9px;
+  outline: none;
+  background: #fdfdfb;
   color: var(--text);
-
-  font-family: inherit;
-  font-size: 16px;
+  font-size: 15px;
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
 
 textarea {
-  min-height: 100px;
+  min-height: 105px;
   resize: vertical;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: #b7c4ce;
 }
 
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-  border-color: var(--primary);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(198,164,94,.17);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #9aa5ae;
+}
+
+input[type="file"] {
+  min-height: auto;
+  padding: 10px;
+  font-size: 13px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  display: inline-block;
+  width: auto;
+  min-height: auto;
 }
 
 .field-group {
@@ -273,317 +431,575 @@ textarea:focus {
   margin-top: 0;
 }
 
-/* =========================================================
-   7. BOUTONS
-   ========================================================= */
+/* 8. BOUTONS */
 
 button {
   width: 100%;
-  min-height: 46px;
-  margin-top: 22px;
-  padding: 11px 14px;
-
-  border: 0;
-  border-radius: 8px;
-
-  background: var(--primary);
-  color: #ffffff;
-
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 600;
-
-  cursor: pointer;
-  transition: background 0.2s ease, opacity 0.2s ease;
+  min-height: 44px;
+  padding: 10px 15px;
+  margin-top: 18px;
+  border: 1px solid #173e62;
+  border-radius: 9px;
+  color: #fff;
+  background: linear-gradient(135deg, #1b4166, #102b49);
+  box-shadow: 0 4px 11px rgba(16,43,73,.13);
+  font-size: 14px;
+  font-weight: 700;
+  transition: transform .16s ease, box-shadow .18s ease, background .18s ease;
 }
 
 button:hover:not(:disabled) {
-  background: var(--primary-dark);
+  background: linear-gradient(135deg, #28557d, #173e62);
+  box-shadow: 0 6px 15px rgba(16,43,73,.19);
+  transform: translateY(-1px);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 button:focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid rgba(198,164,94,.65);
   outline-offset: 2px;
 }
 
 button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
 }
 
 button.secondary {
-  background: #e7edf3;
-  color: var(--text);
+  border: 1px solid #d9dfdf;
+  color: var(--navy);
+  background: #f2f3f0;
+  box-shadow: none;
 }
 
 button.secondary:hover:not(:disabled) {
-  background: #d8e2ec;
+  border-color: #c6a45e;
+  color: var(--navy-deep);
+  background: #f4eddd;
+  box-shadow: none;
 }
 
-/* =========================================================
-   8. MESSAGES
-   ========================================================= */
+.action-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 12px 0 18px;
+}
+
+.action-list button {
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.action-list strong,
+.action-list span {
+  margin-right: 8px;
+}
+
+/* 9. MESSAGES */
 
 .message {
-  padding: 13px;
-  margin-bottom: 16px;
-
-  border: 1px solid #c9dced;
-  border-radius: 8px;
-
-  background: #eaf3fb;
-  color: #244b70;
-
-  line-height: 1.5;
+  padding: 13px 16px;
+  margin: 0 0 16px;
+  border: 1px solid #d7e5d8;
+  border-left: 4px solid var(--success);
+  border-radius: 9px;
+  color: #286348;
+  background: #edf6ed;
+  font-size: 13px;
 }
 
 .message.error {
-  border-color: #efcaca;
-  background: #fceeee;
-  color: #9a2929;
+  border-color: #edcece;
+  border-left-color: var(--danger);
+  color: #963b3b;
+  background: #fff0ef;
 }
 
-/* =========================================================
-   9. PIED DE PAGE
-   ========================================================= */
+/* 10. EN-TÊTE DU TABLEAU DE BORD */
 
-footer {
-  padding: 20px 5px;
+.dashboard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 24px;
+  margin: 10px 0 22px;
+  border: 1px solid #e3dfd3;
+  border-radius: 14px;
+  background:
+    linear-gradient(105deg, #fff 0%, #fbfaf5 72%, #f3ead6 100%);
+  box-shadow: var(--shadow-soft);
+}
 
+.dashboard-heading-copy h1 {
+  margin: 3px 0 2px;
+  color: var(--navy);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.5px;
+}
+
+.dashboard-heading-copy p {
+  margin: 0;
   color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.6;
-  text-align: center;
+  font-size: 13px;
 }
 
-/* =========================================================
-   10. TABLEAUX DE BORD ET NAVIGATION
-   ========================================================= */
+.dashboard-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
 
-#dashboardPanel,
-#adminDashboard,
-#teacherDashboard {
-  width: 100%;
+.dashboard-secure-label {
+  color: #60766b;
+}
+
+.logout-button {
+  width: auto;
+  min-height: 39px;
+  margin: 0;
+  padding: 8px 13px;
+  font-size: 12px;
+}
+
+/* 11. ESPACES DE TRAVAIL ET BARRE LATÉRALE */
+
+.workspace {
+  display: grid;
+  grid-template-columns: 258px minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
   min-width: 0;
 }
 
-#adminNavigation,
-#teacherNavigation {
+.workspace-sidebar {
+  position: sticky;
+  top: 15px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 590px;
+  padding: 20px 13px 15px;
+  border: 1px solid #d9d7cf;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #fff 0%, #f8f7f1 100%);
+  box-shadow: var(--shadow-soft);
+}
+
+.sidebar-heading {
+  padding: 3px 9px 13px;
+}
+
+.sidebar-overline {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+}
+
+.sidebar-heading h2 {
+  margin: 7px 0 3px;
+  color: var(--navy);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.4px;
+}
+
+.sidebar-heading p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.sidebar-divider {
+  height: 1px;
+  margin: 4px 8px 12px;
+  background: linear-gradient(90deg, var(--gold), #e9e5dc);
+}
+
+.dashboard-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nav-section-label {
+  display: block;
+  padding: 13px 10px 5px;
+  color: #9a8a69;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.dashboard-navigation button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 41px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #536477;
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  transform: none;
+}
+
+.dashboard-navigation button:hover:not(:disabled) {
+  border-color: #e9e2d2;
+  color: var(--navy);
+  background: #f5f1e7;
+  box-shadow: none;
+  transform: none;
+}
+
+.dashboard-navigation button.active {
+  border-color: rgba(198,164,94,.35);
+  color: #fff;
+  background: linear-gradient(105deg, #173e62, #102b49);
+  box-shadow: 0 4px 10px rgba(16,43,73,.14);
+}
+
+.dashboard-navigation button.active:hover:not(:disabled) {
+  color: #fff;
+  background: linear-gradient(105deg, #1d4b72, #173e62);
+}
+
+.nav-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 7px;
+  color: #a17e3b;
+  background: #f2ecdf;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.dashboard-navigation button.active .nav-icon {
+  color: #f4dfad;
+  background: rgba(255,255,255,.13);
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 18px 9px 4px;
+  border-top: 1px solid #e6e2d8;
+}
+
+.sidebar-footer-mark {
+  color: var(--navy);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.sidebar-footer small {
+  color: #8b918d;
+  font-size: 9px;
+  letter-spacing: .25px;
+}
+
+/* 12. ZONE DE CONTENU */
+
+.workspace-content {
+  min-width: 0;
+}
+
+.workspace-content > .panel {
+  min-height: 330px;
+  padding: clamp(19px, 2.5vw, 31px);
+}
+
+.view-heading {
+  padding-bottom: 17px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #ece8df;
+}
+
+.view-heading h2 {
+  margin: 5px 0 3px;
+  color: var(--navy);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -.5px;
+}
+
+.view-heading p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+#adminDashboard,
+#teacherDashboard,
+#dashboardPanel {
+  min-width: 0;
+}
+
+/* 13. CARTES STATISTIQUES */
+
+.summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-
-  margin: 16px 0 22px;
+  gap: 13px;
+  margin: 15px 0;
 }
 
-#adminNavigation button,
-#teacherNavigation button {
+.summary-item,
+.summary-card {
+  position: relative;
   min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  padding: 10px;
+  padding: 17px;
+  overflow: hidden;
+  border: 1px solid #e5e1d7;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #fff, #faf8f2);
+}
 
-  background: #e4edf5;
-  color: var(--primary);
+.summary-item::before,
+.summary-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 100%;
+  background: var(--gold);
+}
 
-  font-size: 14px;
+.summary-item span,
+.summary-item strong,
+.summary-card strong,
+.summary-card p {
+  display: block;
   overflow-wrap: anywhere;
 }
 
-#adminNavigation button:hover:not(:disabled),
-#teacherNavigation button:hover:not(:disabled) {
-  background: #d5e3ef;
-}
-
-#adminNavigation button.active,
-#teacherNavigation button.active {
-  background: var(--primary);
-  color: #ffffff;
-}
-
-#adminDashboard h2,
-#teacherDashboard h2 {
-  color: var(--primary);
-  font-size: 21px;
-}
-
-#adminDashboard section,
-#teacherDashboard section {
-  min-width: 0;
-}
-
-/* États de chargement et absence de données */
-
-.loading-state,
-.empty-state {
-  padding: 18px;
-
-  border-radius: 8px;
-  background: var(--surface-soft);
-
+.summary-item span,
+.summary-card strong {
+  margin-bottom: 7px;
   color: var(--text-muted);
-  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
 }
 
-/* =========================================================
-   11. TABLEAUX
-   ========================================================= */
+.summary-item strong,
+.summary-card p {
+  margin-top: 0;
+  margin-bottom: 0;
+  color: var(--navy);
+  font-size: 24px;
+  font-weight: 850;
+  letter-spacing: -.5px;
+}
 
-.table-wrap,
+/* 14. TABLEAUX */
+
 .table-container,
+.table-wrap,
 .candidates-table-wrapper {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-
   overflow-x: auto;
+  margin: 14px 0;
+  border: 1px solid #e3e1d9;
+  border-radius: 10px;
+  background: #fff;
   -webkit-overflow-scrolling: touch;
 }
 
-.table-wrap {
-  margin: 14px 0;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-}
-
-.data-table {
+.table-container table,
+.table-wrap table,
+.candidates-table-wrapper table {
   width: 100%;
-  min-width: 520px;
-
+  min-width: 580px;
   border-collapse: collapse;
-
-  background: #ffffff;
   color: var(--text);
-
+  background: #fff;
   font-size: 13px;
 }
 
-.data-table th,
-.data-table td {
+.table-container th,
+.table-container td,
+.table-wrap th,
+.table-wrap td,
+.candidates-table-wrapper th,
+.candidates-table-wrapper td {
   padding: 11px 12px;
-
-  border-bottom: 1px solid #e4eaf0;
-
+  border-bottom: 1px solid #eceae3;
   text-align: left;
-  vertical-align: top;
-  white-space: normal;
+  vertical-align: middle;
 }
 
-.data-table th {
-  background: #eaf1f7;
-  color: var(--primary);
-  font-weight: 700;
+.table-container th,
+.table-wrap th,
+.candidates-table-wrapper th {
+  color: #294965;
+  background: #f0eee6;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.data-table tbody tr:nth-child(even) {
-  background: #f7f9fb;
+.table-container tbody tr:nth-child(even),
+.table-wrap tbody tr:nth-child(even),
+.candidates-table-wrapper tbody tr:nth-child(even) {
+  background: #faf9f5;
 }
 
-.data-table tbody tr:last-child td {
+.table-container tbody tr:hover,
+.table-wrap tbody tr:hover,
+.candidates-table-wrapper tbody tr:hover {
+  background: #f5f0e3;
+}
+
+.table-container tbody tr:last-child td,
+.table-wrap tbody tr:last-child td,
+.candidates-table-wrapper tbody tr:last-child td {
   border-bottom: 0;
 }
 
 .table-count {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
   text-align: right;
 }
 
-/* Tableaux généraux */
+/* 15. LISTES ET BLOCS DÉROULANTS */
 
-.table-container table {
+details.panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+details.panel summary {
+  padding: 16px 19px;
+  color: var(--navy);
+  background: #faf9f5;
+  cursor: pointer;
+  font-size: 14px;
+  list-style-position: inside;
+}
+
+details.panel[open] summary {
+  border-bottom: 1px solid var(--border);
+  background: #f5f1e7;
+}
+
+details.panel > form,
+details.panel > p,
+details.panel > div,
+details.panel > .table-container {
+  margin-right: 18px;
+  margin-left: 18px;
+}
+
+details.panel > form {
+  padding-bottom: 18px;
+}
+
+details.panel > p {
+  padding-top: 12px;
+}
+
+/* 16. IMPORTATION DES CANDIDATS */
+
+#candidateImportForm {
   width: 100%;
-  min-width: 600px;
-  border-collapse: collapse;
-}
-
-.table-container th,
-.table-container td {
-  white-space: nowrap;
-}
-
-/* Tableau des candidats */
-
-.candidates-table-wrapper {
-  overflow-y: hidden;
-  border-radius: 9px;
-}
-
-.candidates-table-wrapper table {
-  width: 100%;
-  min-width: 650px;
-  border-collapse: collapse;
-}
-
-.candidates-table-wrapper th,
-.candidates-table-wrapper td {
-  white-space: nowrap;
-}
-
-/* =========================================================
-   12. CARTES ET INDICATEURS STATISTIQUES
-   ========================================================= */
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-
-  margin: 14px 0;
-}
-
-.summary-item {
+  max-width: 100%;
   min-width: 0;
-  padding: 14px;
-
-  border: 1px solid var(--border);
-  border-radius: 9px;
-
-  background: #ffffff;
+  padding: 17px;
+  margin: 15px 0;
+  border: 1px solid #e0dfd6;
+  border-radius: 12px;
+  background: #f8f7f1;
 }
 
-.summary-item span,
-.summary-item strong {
-  display: block;
+#candidateImportForm h3 {
+  margin-top: 0;
+  color: var(--navy);
+}
+
+#candidateImportForm input,
+#candidateImportForm select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+#candidateImportFile {
+  min-height: auto;
+  padding: 10px;
+  font-size: 13px;
+}
+
+#candidateImportPreview {
+  width: 100%;
+  min-width: 0;
+  padding: 13px;
+  margin-top: 14px;
+  border: 1px solid #e4e1d7;
+  border-radius: 9px;
+  background: #fff;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#candidateImportPreview p {
+  margin: 5px 0;
+}
+
+#candidateImportButton {
+  width: 100%;
+  max-width: 100%;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.summary-item span {
-  margin-bottom: 7px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.summary-item strong {
-  color: var(--primary);
-  font-size: 19px;
-}
-
-/* =========================================================
-   13. RAPPORTS STATISTIQUES
-   ========================================================= */
+/* 17. RAPPORTS STATISTIQUES */
 
 .statistics-header {
-  padding: 20px 10px;
+  padding: 20px 12px;
   margin-bottom: 20px;
-
-  background: #ffffff;
-  color: #000000;
-
+  border: 1px solid #e3e0d7;
+  border-radius: 10px;
+  color: #172b3d;
+  background: #fff;
   text-align: center;
 }
 
 .statistics-header h2 {
   margin: 8px 0;
   font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 1px;
+  font-weight: 850;
+  letter-spacing: .6px;
 }
 
 .statistics-header h3 {
   margin: 8px 0;
+  color: #263647;
   font-size: 15px;
-  font-weight: 700;
 }
 
 .statistics-header p {
@@ -594,30 +1010,15 @@ footer {
 .statistics-header hr {
   max-width: 90%;
   margin: 15px auto;
-
   border: 0;
-  border-top: 2px solid #333333;
+  border-top: 2px solid #333;
 }
-
-.statistics-footer {
-  margin-top: 25px;
-  padding-top: 10px;
-
-  border-top: 1px solid #777777;
-
-  font-size: 10px;
-  font-style: italic;
-  text-align: center;
-}
-
-/* En-tête institutionnel */
 
 .statistics-institution {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 18px;
-
   margin: 15px auto 20px;
   text-align: left;
 }
@@ -634,480 +1035,575 @@ footer {
   margin: 5px 0;
 }
 
-/* =========================================================
-   14. FORMULAIRE D'IMPORTATION DES CANDIDATS
-   ========================================================= */
-
-#candidateImportForm {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-
-  padding: 16px;
-  margin: 15px 0;
-
-  border: 1px solid var(--border);
-  border-radius: 12px;
-
-  background: #f1f6fa;
+.statistics-footer {
+  padding-top: 10px;
+  margin-top: 25px;
+  border-top: 1px solid #777;
+  font-size: 10px;
+  font-style: italic;
+  text-align: center;
 }
 
-#candidateImportForm h3 {
-  margin-top: 0;
-  color: var(--primary);
+/* 18. PIED DE PAGE */
+
+footer {
+  padding: 28px 5px 35px;
+  color: #7b858b;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: center;
 }
 
-#candidateImportForm label {
-  margin-top: 14px;
+footer p {
+  margin: 3px 0;
 }
 
-#candidateImportForm input,
-#candidateImportForm select {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
+footer p:first-child {
+  color: #536779;
+  font-weight: 750;
 }
 
-#candidateImportFile {
-  min-height: auto;
-  padding: 10px;
-  font-size: 14px;
-}
-
-#candidateImportPreview {
-  width: 100%;
-  min-width: 0;
-
-  margin-top: 15px;
-  padding: 12px;
-
-  border-radius: 8px;
-  background: #ffffff;
-
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-#candidateImportPreview p {
-  margin: 5px 0;
-}
-
-#candidateImportButton {
-  width: 100%;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-#candidateImportButton:disabled {
-  opacity: 0.5;
-}
-
-/* =========================================================
-   15. ESPACE ENSEIGNANT — CONFORT MOBILE
-   ========================================================= */
-
-@media (max-width: 600px) {
-  #teacherDashboard .panel {
-    padding: 14px;
-    margin-bottom: 14px;
-    border-radius: 12px;
-  }
-
-  #teacherDashboard h2 {
-    font-size: 19px;
-    line-height: 1.4;
-  }
-
-  #teacherDashboard label {
-    margin-top: 13px;
-    font-size: 14px;
-  }
-
-  #teacherDashboard input,
-  #teacherDashboard select,
-  #teacherDashboard textarea {
-    min-height: 48px;
-    border-radius: 9px;
-    font-size: 16px;
-  }
-
-  #teacherDashboard button {
-    min-height: 48px;
-    padding: 11px;
-    font-size: 15px;
-    white-space: normal;
-  }
-
-  #teacherNavigation {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-
-    padding: 8px;
-    border-radius: 10px;
-
-    background: var(--background);
-  }
-
-  #teacherDashboard .table-container {
-    width: 100%;
-    max-width: 100%;
-
-    overflow-x: auto;
-    overflow-y: hidden;
-
-    border-radius: 9px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  #teacherDashboard .table-container table {
-    min-width: 560px;
-    font-size: 13px;
-  }
-
-  #teacherDashboard .table-container th,
-  #teacherDashboard .table-container td {
-    padding: 10px 9px;
-    white-space: nowrap;
-  }
-
-  #teacherDashboard .table-container input {
-    min-width: 75px;
-    min-height: 44px;
-    padding: 8px;
-    font-size: 16px;
-  }
-
-  #teacherDashboard .table-count {
-    margin-top: 8px;
-    font-size: 12px;
-  }
-}
-
-/* =========================================================
-   16. MODE SOMBRE
-   ========================================================= */
+/* 19. MODE SOMBRE */
 
 body[data-theme="dark"] {
   color-scheme: dark;
 
-  --primary: #8ebce5;
-  --primary-dark: #a9cef0;
-  --primary-light: #263c52;
+  --navy: #e4edf5;
+  --navy-deep: #d3e1ed;
+  --navy-soft: #b7cee0;
 
-  --background: #101923;
-  --surface: #1f2d3d;
-  --surface-soft: #26384b;
+  --primary: #9bc3e3;
+  --primary-dark: #b2d2ec;
+  --primary-light: #243a4c;
 
-  --text: #e6edf5;
-  --text-muted: #bdcada;
+  --background: #0d1722;
+  --surface: #172431;
+  --surface-soft: #1e2d3a;
+  --surface-raised: #1b2a37;
 
-  --border: #43566c;
-  --focus: #8ebce5;
+  --text: #e4ebf1;
+  --text-muted: #a9b8c5;
+  --border: #344555;
+  --focus: #d2b36d;
 
-  background: var(--background);
+  --success: #6dc39a;
+  --warning: #e5bb70;
+  --danger: #ee9292;
+
+  --shadow: 0 12px 32px rgba(0,0,0,.2);
+  --shadow-soft: 0 4px 15px rgba(0,0,0,.15);
+
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(198,164,94,.07), transparent 32%),
+    var(--background);
   color: var(--text);
 }
 
 body[data-theme="dark"]::before {
-  opacity: 0.13;
-  filter: grayscale(100%) brightness(1.5);
+  opacity: .025;
+  filter: grayscale(1) brightness(1.7);
 }
 
-/* Panneaux */
+body[data-theme="dark"] .intro h1,
+body[data-theme="dark"] .panel h2,
+body[data-theme="dark"] .panel h3,
+body[data-theme="dark"] .view-heading h2,
+body[data-theme="dark"] .sidebar-heading h2,
+body[data-theme="dark"] label {
+  color: #d8e7f2;
+}
 
-body[data-theme="dark"] .panel {
-  background: rgba(31, 45, 61, 0.96);
-  border-color: var(--border);
+body[data-theme="dark"] .intro p,
+body[data-theme="dark"] .help {
+  color: #a9b8c5;
+}
+
+body[data-theme="dark"] .panel,
+body[data-theme="dark"] .auth-panel {
+  border-color: #344555;
+  background: rgba(23,36,49,.97);
   color: var(--text);
 }
 
-body[data-theme="dark"] .panel h2,
-body[data-theme="dark"] #adminDashboard h2,
-body[data-theme="dark"] #teacherDashboard h2,
-body[data-theme="dark"] .intro h1 {
-  color: #a9cef0;
+body[data-theme="dark"] .dashboard-heading {
+  border-color: #344555;
+  background: linear-gradient(105deg, #172431, #1b2b39 72%, #343226);
 }
 
-body[data-theme="dark"] .help,
-body[data-theme="dark"] footer,
-body[data-theme="dark"] .table-count,
-body[data-theme="dark"] label {
-  color: var(--text-muted);
+body[data-theme="dark"] .dashboard-heading-copy h1 {
+  color: #e4edf5;
 }
 
-/* Formulaires */
+body[data-theme="dark"] .dashboard-heading-copy p,
+body[data-theme="dark"] .dashboard-secure-label {
+  color: #a9c0ce;
+}
+
+body[data-theme="dark"] .workspace-sidebar {
+  border-color: #344555;
+  background: linear-gradient(180deg, #172431, #1b2a37);
+}
+
+body[data-theme="dark"] .sidebar-heading h2,
+body[data-theme="dark"] .sidebar-footer-mark {
+  color: #e1ebf3;
+}
+
+body[data-theme="dark"] .sidebar-heading p,
+body[data-theme="dark"] .sidebar-footer small {
+  color: #a9b8c5;
+}
+
+body[data-theme="dark"] .sidebar-divider,
+body[data-theme="dark"] .sidebar-footer,
+body[data-theme="dark"] .view-heading {
+  border-color: #344555;
+}
+
+body[data-theme="dark"] .dashboard-navigation button {
+  color: #b5c5d1;
+}
+
+body[data-theme="dark"] .dashboard-navigation button:hover:not(:disabled) {
+  border-color: #4b5964;
+  color: #f0dfb5;
+  background: #263746;
+}
+
+body[data-theme="dark"] .dashboard-navigation button.active {
+  border-color: #806d45;
+  color: #fff;
+  background: linear-gradient(105deg, #244c6c, #17344d);
+}
+
+body[data-theme="dark"] .nav-icon {
+  color: #e2c783;
+  background: #35404a;
+}
+
+body[data-theme="dark"] .dashboard-navigation button.active .nav-icon {
+  color: #f5dfaa;
+  background: rgba(255,255,255,.12);
+}
 
 body[data-theme="dark"] input,
 body[data-theme="dark"] select,
 body[data-theme="dark"] textarea {
-  background: #26384b;
-  color: #f1f5f9;
-  border-color: #526a83;
+  border-color: #435667;
+  color: #e4ebf1;
+  background: #12202c;
+}
+
+body[data-theme="dark"] input:focus,
+body[data-theme="dark"] select:focus,
+body[data-theme="dark"] textarea:focus {
+  border-color: #c6a45e;
+  box-shadow: 0 0 0 3px rgba(198,164,94,.15);
 }
 
 body[data-theme="dark"] input::placeholder,
 body[data-theme="dark"] textarea::placeholder {
-  color: #aab9c9;
+  color: #91a3b2;
 }
-
-/* Boutons */
 
 body[data-theme="dark"] button {
-  background: #315f88;
-  color: #ffffff;
+  border-color: #42627d;
+  color: #fff;
+  background: linear-gradient(135deg, #285477, #173e62);
 }
 
-body[data-theme="dark"] button:hover:not(:disabled) {
-  background: #3d739f;
+body[data-theme="dark"] button.secondary {
+  border-color: #435667;
+  color: #d6e2ec;
+  background: #263746;
 }
 
-body[data-theme="dark"] button.secondary,
-body[data-theme="dark"] #adminNavigation button,
-body[data-theme="dark"] #teacherNavigation button {
-  background: #33485e;
-  color: #e6edf5;
+body[data-theme="dark"] button.secondary:hover:not(:disabled) {
+  border-color: #927b4e;
+  color: #f1dfb8;
+  background: #354554;
 }
 
-body[data-theme="dark"] button.secondary:hover:not(:disabled),
-body[data-theme="dark"] #adminNavigation button:hover:not(:disabled),
-body[data-theme="dark"] #teacherNavigation button:hover:not(:disabled) {
-  background: #405a73;
+body[data-theme="dark"] .topbar .theme-toggle,
+body[data-theme="dark"] .topbar .install-button {
+  border-color: #927b4e;
+  color: #17344d;
+  background: #eadbb7;
 }
 
-body[data-theme="dark"] #adminNavigation button.active,
-body[data-theme="dark"] #teacherNavigation button.active {
-  background: #315f88;
-  color: #ffffff;
+body[data-theme="dark"] .summary-item,
+body[data-theme="dark"] .summary-card {
+  border-color: #40505c;
+  background: linear-gradient(145deg, #20313f, #1a2935);
 }
 
-/* Messages */
-
-body[data-theme="dark"] .message {
-  background: #233c55;
-  border-color: #3b6388;
-  color: #d6eaff;
+body[data-theme="dark"] .summary-item span,
+body[data-theme="dark"] .summary-card strong {
+  color: #aebfca;
 }
 
-body[data-theme="dark"] .message.error {
-  background: #492b32;
-  border-color: #75434b;
-  color: #ffdada;
+body[data-theme="dark"] .summary-item strong,
+body[data-theme="dark"] .summary-card p {
+  color: #e3cc91;
 }
 
-/* Chargement et absence de données */
+body[data-theme="dark"] .table-container,
+body[data-theme="dark"] .table-wrap,
+body[data-theme="dark"] .candidates-table-wrapper {
+  border-color: #3b4d5b;
+  background: #172431;
+}
+
+body[data-theme="dark"] .table-container table,
+body[data-theme="dark"] .table-wrap table,
+body[data-theme="dark"] .candidates-table-wrapper table {
+  color: #e4ebf1;
+  background: #172431;
+}
+
+body[data-theme="dark"] .table-container th,
+body[data-theme="dark"] .table-wrap th,
+body[data-theme="dark"] .candidates-table-wrapper th {
+  color: #e7d29e;
+  background: #2b3d4b;
+  border-color: #405260;
+}
+
+body[data-theme="dark"] .table-container td,
+body[data-theme="dark"] .table-wrap td,
+body[data-theme="dark"] .candidates-table-wrapper td {
+  border-color: #344555;
+}
+
+body[data-theme="dark"] .table-container tbody tr:nth-child(even),
+body[data-theme="dark"] .table-wrap tbody tr:nth-child(even),
+body[data-theme="dark"] .candidates-table-wrapper tbody tr:nth-child(even) {
+  background: #1d2c39;
+}
+
+body[data-theme="dark"] .table-container tbody tr:hover,
+body[data-theme="dark"] .table-wrap tbody tr:hover,
+body[data-theme="dark"] .candidates-table-wrapper tbody tr:hover {
+  background: #293b49;
+}
+
+body[data-theme="dark"] details.panel summary {
+  color: #e3edf4;
+  background: #20313f;
+}
+
+body[data-theme="dark"] details.panel[open] summary {
+  background: #2a3d4b;
+  border-color: #405260;
+}
+
+body[data-theme="dark"] #candidateImportForm,
+body[data-theme="dark"] #candidateImportPreview {
+  border-color: #405260;
+  background: #20313f;
+  color: #e4ebf1;
+}
+
+body[data-theme="dark"] .statistics-header {
+  border-color: #405260;
+  color: #e4ebf1;
+  background: #172431;
+}
+
+body[data-theme="dark"] .statistics-header h2,
+body[data-theme="dark"] .statistics-header h3 {
+  color: #e4ebf1;
+}
 
 body[data-theme="dark"] .loading-state,
 body[data-theme="dark"] .empty-state {
-  background: #26384b;
-  color: #c3d2e2;
+  border-color: #405260;
+  color: #a9b8c5;
+  background: #20313f;
 }
 
-/* Indicateurs */
-
-body[data-theme="dark"] .summary-item {
-  background: #26384b;
-  border-color: var(--border);
+body[data-theme="dark"] .message {
+  border-color: #41644f;
+  border-left-color: #6dc39a;
+  color: #b8e8c9;
+  background: #1b382d;
 }
 
-body[data-theme="dark"] .summary-item span {
-  color: #bdcada;
+body[data-theme="dark"] .message.error {
+  border-color: #70474a;
+  border-left-color: #ee9292;
+  color: #ffc6c6;
+  background: #3b252b;
 }
 
-body[data-theme="dark"] .summary-item strong {
-  color: #a9cef0;
+body[data-theme="dark"] footer,
+body[data-theme="dark"] footer p:first-child {
+  color: #9aabb8;
 }
-
-/* Tableaux */
-
-body[data-theme="dark"] .table-wrap {
-  border-color: var(--border);
-}
-
-body[data-theme="dark"] .data-table {
-  background: #1c2a39;
-  color: #e6edf5;
-}
-
-body[data-theme="dark"] .data-table th,
-body[data-theme="dark"] table th {
-  background: #30465d;
-  color: #ffffff;
-}
-
-body[data-theme="dark"] .data-table td,
-body[data-theme="dark"] table td {
-  border-color: #43566c;
-  color: #e6edf5;
-}
-
-body[data-theme="dark"] .data-table tbody tr:nth-child(even) {
-  background: #26384b;
-}
-
-/* Importation des candidats */
-
-body[data-theme="dark"] #candidateImportForm {
-  background: #26384b;
-  border-color: #526a83;
-}
-
-body[data-theme="dark"] #candidateImportForm h3 {
-  color: #a9cef0;
-}
-
-body[data-theme="dark"] #candidateImportPreview {
-  background: #172433;
-  color: #e6edf5;
-}
-
-/* Rapports */
-
-body[data-theme="dark"] .statistics-header {
-  background: #1f2d3d;
-  color: #e6edf5;
-}
-
-body[data-theme="dark"] .statistics-header hr {
-  border-top-color: #aab9c9;
-}
-
-body[data-theme="dark"] .statistics-footer {
-  border-top-color: #64778c;
-}
-
-body[data-theme="dark"] .statistics-institution-name {
-  color: #e6edf5;
-}
-
-/* Liens */
 
 body[data-theme="dark"] a {
-  color: #8fc5ff;
+  color: #a8d2f0;
 }
 
-/* =========================================================
-   17. RESPONSIVE — TABLETTES ET ORDINATEURS
-   ========================================================= */
+/* 20. RESPONSIVE — TABLETTES */
 
-@media (min-width: 760px) {
+@media (max-width: 1050px) {
   .container {
-    width: min(100% - 40px, 1100px);
+    width: min(100% - 32px, 1100px);
   }
 
-  #adminNavigation,
-  #teacherNavigation {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .workspace {
+    grid-template-columns: 225px minmax(0, 1fr);
+    gap: 15px;
   }
 
-  .summary-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .workspace-sidebar {
+    padding: 16px 10px;
   }
 
-  .data-table {
-    font-size: 14px;
+  .dashboard-navigation button {
+    gap: 8px;
+    padding: 8px;
+    font-size: 11px;
+  }
+
+  .workspace-content > .panel {
+    padding: 20px;
   }
 }
 
-/* =========================================================
-   18. RESPONSIVE — PETITS ÉCRANS
-   ========================================================= */
+/* 21. RESPONSIVE — MOBILES */
 
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .topbar {
+    align-items: flex-start;
     flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 10px;
+    gap: 12px;
+    padding: 14px 17px;
   }
 
-  .topbar .brand {
+  .brand-emblem {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+  }
+
+  .brand-copy strong {
+    font-size: 18px;
+  }
+
+  .topbar-actions {
     width: 100%;
-    justify-content: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
   }
 
-  .topbar .theme-toggle {
-    position: static;
-    transform: none;
-    margin: 0 auto;
+  .institution-status {
+    display: none;
   }
 
-  #installAppButton,
-  .topbar .theme-toggle {
-    width: min(100%, 260px);
+  .topbar .theme-toggle,
+  .topbar .install-button {
+    flex: 1;
   }
 
-  body::before {
-    width: 96vw;
-    height: 80vh;
-  }
-
-  #candidateImportForm {
-    padding: 12px;
-  }
-
-  #candidateImportForm button {
-    min-height: 48px;
-    font-size: 14px;
-  }
-
-  #candidateImportPreview {
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 420px) {
   .container {
-    width: calc(100% - 20px);
+    width: calc(100% - 24px);
   }
 
-  .panel {
+  .intro {
+    padding: 22px 0 16px;
+  }
+
+  .intro h1 {
+    font-size: 23px;
+  }
+
+  .dashboard-heading {
+    align-items: flex-start;
+    flex-direction: column;
     padding: 17px;
   }
 
-  #adminNavigation,
-  #teacherNavigation {
+  .dashboard-heading-copy h1 {
+    font-size: 21px;
+  }
+
+  .dashboard-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .workspace-sidebar {
+    position: static;
+    width: 100%;
+    min-height: 0;
+    padding: 13px;
+  }
+
+  .sidebar-heading {
+    padding: 2px 5px 9px;
+  }
+
+  .sidebar-heading h2 {
+    font-size: 17px;
+  }
+
+  .sidebar-divider {
+    margin-bottom: 7px;
+  }
+
+  .dashboard-navigation {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 
-  #adminNavigation button,
-  #teacherNavigation button {
-    min-height: 42px;
-    padding: 8px 5px;
-    font-size: 12px;
+  .nav-section-label {
+    grid-column: 1 / -1;
+    padding: 9px 5px 3px;
+  }
+
+  .dashboard-navigation button {
+    min-height: 43px;
+    padding: 7px;
+    font-size: 11px;
+  }
+
+  .nav-icon {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+
+  .workspace-content {
+    width: 100%;
+  }
+
+  .workspace-content > .panel {
+    padding: 17px;
+    margin-bottom: 13px;
+  }
+
+  .view-heading h2 {
+    font-size: 20px;
   }
 
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .summary-item,
+  .summary-card {
+    padding: 13px;
+  }
+
+  .summary-item strong,
+  .summary-card p {
+    font-size: 20px;
+  }
+
+  .auth-panel {
+    margin-top: 15px;
+  }
+
+  #teacherDashboard .workspace-sidebar {
+    padding: 12px;
+  }
+
+  #teacherNavigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 22. PETITS TÉLÉPHONES */
+
+@media (max-width: 420px) {
+  .container {
+    width: calc(100% - 18px);
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .brand-copy strong {
+    font-size: 16px;
+  }
+
+  .brand-copy small {
+    font-size: 10px;
+  }
+
+  .brand-kicker {
+    font-size: 9px;
+  }
+
+  .topbar-actions {
     gap: 7px;
   }
 
-  .summary-item {
+  .topbar .theme-toggle,
+  .topbar .install-button {
+    padding: 8px 7px;
+    font-size: 11px;
+  }
+
+  .dashboard-navigation button {
+    font-size: 10px;
+  }
+
+  .summary-grid {
+    gap: 7px;
+  }
+
+  .summary-item,
+  .summary-card {
     padding: 10px;
   }
 
-  .summary-item strong {
-    font-size: 16px;
+  .summary-item strong,
+  .summary-card p {
+    font-size: 18px;
   }
-}
 
-@media (max-width: 380px) {
   .panel {
-    padding: 15px;
+    padding: 16px;
+  }
+
+  .action-list {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .action-list button {
+    width: 100%;
+  }
+
+  .statistics-institution {
+    gap: 10px;
+  }
+
+  .statistics-logo {
+    width: 65px;
+    height: 65px;
   }
 }
 
-/* =========================================================
-   19. IMPRESSION DES RAPPORTS OFFICIELS
-   ========================================================= */
-
-
+/* 23. IMPRESSION DES RAPPORTS OFFICIELS */
 
 @media print {
-
   @page {
     size: A4 portrait;
     margin: 15mm;
@@ -1115,28 +1611,20 @@ body[data-theme="dark"] a {
 
   html,
   body {
-    background: #ffffff !important;
-    color: #000000 !important;
     min-height: auto !important;
     height: auto !important;
     overflow: visible !important;
+    color: #000 !important;
+    background: #fff !important;
   }
 
   body::before {
     display: none !important;
   }
 
-  /* ==================================================
-     MASQUER LE RESTE DE L'APPLICATION
-  ================================================== */
-
   body[data-print-report] * {
     visibility: hidden !important;
   }
-
-  /* ==================================================
-     AFFICHER LES QUATRE RAPPORTS
-  ================================================== */
 
   body[data-print-report] #statisticsReport,
   body[data-print-report] #resultsReport,
@@ -1149,10 +1637,6 @@ body[data-theme="dark"] a {
     visibility: visible !important;
   }
 
-  /* ==================================================
-     POSITIONNEMENT DES RAPPORTS
-  ================================================== */
-
   body[data-print-report] #statisticsReport,
   body[data-print-report] #resultsReport,
   body[data-print-report] #roomDrawReport,
@@ -1160,28 +1644,20 @@ body[data-theme="dark"] a {
     position: absolute !important;
     top: 0 !important;
     left: 0 !important;
-
     display: block !important;
-
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
-
     overflow: visible !important;
-
     margin: 0 !important;
     padding: 0 !important;
-
-    background: #ffffff !important;
-    color: #000000 !important;
-
+    color: #000 !important;
+    background: #fff !important;
     font-size: 11pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-
-  /* ==================================================
-     MASQUER LES COMMANDES
-  ================================================== */
 
   body[data-print-report] button,
   body[data-print-report] form,
@@ -1189,50 +1665,41 @@ body[data-theme="dark"] a {
     display: none !important;
   }
 
-  /* ==================================================
-     EN-TÊTES INSTITUTIONNELS
-  ================================================== */
-
-  .statistics-header {
+  body[data-print-report] .statistics-header {
     padding-top: 0;
-    background: #ffffff !important;
-    color: #000000 !important;
+    color: #000 !important;
+    background: #fff !important;
   }
 
-  .statistics-header h2 {
+  body[data-print-report] .statistics-header h2 {
     font-size: 18px;
   }
 
-  .statistics-header h3 {
+  body[data-print-report] .statistics-header h3 {
     font-size: 13px;
   }
 
-  .statistics-institution {
+  body[data-print-report] .statistics-institution {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 15px;
-
     margin: 10px auto 18px;
     text-align: left;
   }
 
-  .statistics-logo {
+  body[data-print-report] .statistics-logo {
     width: 60px !important;
     height: 60px !important;
     flex-shrink: 0;
     object-fit: contain !important;
   }
 
-  .statistics-institution-name h2,
-  .statistics-institution-name h3 {
+  body[data-print-report] .statistics-institution-name h2,
+  body[data-print-report] .statistics-institution-name h3 {
     margin: 4px 0;
-    color: #000000 !important;
+    color: #000 !important;
   }
-
-  /* ==================================================
-     FILIGRANE INSTITUTIONNEL
-  ================================================== */
 
   body[data-print-report] #statisticsReport::before,
   body[data-print-report] #resultsReport::before,
@@ -1241,23 +1708,13 @@ body[data-theme="dark"] a {
     content: "";
     position: fixed;
     inset: 0;
-
-    background-image: url("/logo%20cosatho.png");
-    background-repeat: no-repeat;
-    background-position: center center;
-    background-size: 230px 230px;
-
-    opacity: 0.06;
-    pointer-events: none;
     z-index: 0;
-
+    pointer-events: none;
+    background: url("/logo%20cosatho.png") center / 230px 230px no-repeat;
+    opacity: .06;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-
-  /* ==================================================
-     TABLEAUX
-  ================================================== */
 
   body[data-print-report] table {
     display: table !important;
@@ -1275,24 +1732,20 @@ body[data-theme="dark"] a {
   }
 
   body[data-print-report] tr {
-    page-break-inside: avoid;
     break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   body[data-print-report] th,
   body[data-print-report] td {
     padding: 6px;
-    border: 1px solid #555555;
-    color: #000000 !important;
+    border: 1px solid #555;
+    color: #000 !important;
   }
 
   body[data-print-report] th {
     background: #e8e8e8 !important;
   }
-
-  /* ==================================================
-     IMAGES ET LOGOS
-  ================================================== */
 
   body[data-print-report] img {
     max-width: 100%;
@@ -1301,26 +1754,11 @@ body[data-theme="dark"] a {
     print-color-adjust: exact;
   }
 
-  /* ==================================================
-     COULEURS ET AFFICHAGE
-  ================================================== */
-
-  body[data-print-report] #statisticsReport,
-  body[data-print-report] #resultsReport,
-  body[data-print-report] #roomDrawReport,
-  body[data-print-report] #candidateListReport {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  /* ==================================================
-     ÉVITER LES DÉBORDEMENTS
-  ================================================== */
-
-  body[data-print-report] .table-container {
-    overflow: visible !important;
-    max-height: none !important;
+  body[data-print-report] .table-container,
+  body[data-print-report] .table-wrap {
     height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   body[data-print-report] .section-card {
@@ -1328,783 +1766,17 @@ body[data-theme="dark"] a {
     break-inside: auto;
     page-break-inside: auto;
   }
-
-}
-
-
-
-
-/* =========================================================
-   20. NOUVELLE IDENTITÉ VISUELLE COSATHO
-   Émeraude • Bleu pétrole • Or champagne
-   ========================================================= */
-
-:root {
-  color-scheme: light;
-
-  --primary: #087f70;
-  --primary-dark: #056457;
-  --primary-light: #e1f3ed;
-
-  --background: #f4f6f1;
-  --surface: #ffffff;
-  --surface-soft: #eaf1ec;
-
-  --text: #20332f;
-  --text-muted: #657872;
-
-  --border: #d6e3dc;
-  --focus: #31a68c;
-
-  --success: #138363;
-  --warning: #a66a12;
-  --danger: #c0444b;
-
-  --accent: #c49a45;
-  --accent-light: #f6edda;
-
-  --shadow:
-    0 8px 28px rgba(27, 62, 50, 0.07);
-
-  font-family:
-    "Segoe UI",
-    Roboto,
-    Arial,
-    Helvetica,
-    sans-serif;
-}
-
-/* Fond général */
-
-body {
-  background:
-    radial-gradient(
-      ellipse at top right,
-      rgba(8, 127, 112, 0.07),
-      transparent 45%
-    ),
-    var(--background);
-
-  color: var(--text);
-}
-
-/* Filigrane */
-
-body::before {
-  opacity: 0.045;
-}
-
-/* Barre supérieure */
-
-.topbar {
-  background:
-    linear-gradient(
-      125deg,
-      #073e3b 0%,
-      #087f70 55%,
-      #126b63 100%
-    );
-
-  border-bottom: 3px solid var(--accent);
-
-  box-shadow:
-    0 5px 22px rgba(7, 62, 59, 0.18);
-}
-
-.brand strong {
-  font-size: 19px;
-  letter-spacing: 0.3px;
-}
-
-.brand small {
-  letter-spacing: 0.2px;
-}
-
-.logo {
-  border: 2px solid rgba(196, 154, 69, 0.7);
-  border-radius: 13px;
-
-  background:
-    linear-gradient(145deg, #ffffff, #e9f4ee);
-
-  color: #087f70;
-
-  box-shadow:
-    0 3px 12px rgba(0, 0, 0, 0.12);
-}
-
-.topbar .theme-toggle,
-#installAppButton {
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 10px;
-
-  background: rgba(255, 255, 255, 0.95);
-  color: #075c51;
-
-  font-weight: 700;
-}
-
-.topbar .theme-toggle:hover,
-#installAppButton:hover {
-  background: #f5ead2;
-  color: #064d43;
-}
-
-/* Titres */
-
-.intro h1 {
-  color: #075f54;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-}
-
-.panel h2,
-#adminDashboard h2,
-#teacherDashboard h2 {
-  color: #087568;
-  font-weight: 750;
-  letter-spacing: -0.3px;
-}
-
-h3 {
-  color: #28645a;
-}
-
-/* Cartes et panneaux */
-
-.panel {
-  background: rgba(255, 255, 255, 0.96);
-
-  border: 1px solid #d9e6de;
-  border-radius: 17px;
-
-  box-shadow:
-    0 6px 24px rgba(32, 69, 54, 0.055),
-    0 1px 3px rgba(32, 69, 54, 0.04);
-
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.panel:hover {
-  border-color: #bfd9cd;
-
-  box-shadow:
-    0 9px 30px rgba(32, 69, 54, 0.085);
-}
-
-/* Champs */
-
-input,
-select,
-textarea {
-  background: #fbfdfb;
-  color: #20332f;
-
-  border: 1px solid #cfddd5;
-  border-radius: 10px;
-
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    background 0.2s ease;
-}
-
-input:hover,
-select:hover,
-textarea:hover {
-  border-color: #9fc8b6;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  outline: none;
-
-  border-color: #078875;
-
-  box-shadow:
-    0 0 0 3px rgba(8, 127, 112, 0.13);
-
-  background: #ffffff;
-}
-
-/* Boutons principaux */
-
-button {
-  background:
-    linear-gradient(
-      135deg,
-      #098776,
-      #06695d
-    );
-
-  color: #ffffff;
-
-  border: 1px solid rgba(5, 100, 87, 0.35);
-  border-radius: 11px;
-
-  font-weight: 700;
-  letter-spacing: 0.15px;
-
-  box-shadow:
-    0 3px 9px rgba(8, 127, 112, 0.13);
-
-  transition:
-    transform 0.16s ease,
-    box-shadow 0.2s ease,
-    background 0.2s ease;
-}
-
-button:hover:not(:disabled) {
-  background:
-    linear-gradient(
-      135deg,
-      #0a9784,
-      #087568
-    );
-
-  box-shadow:
-    0 5px 14px rgba(8, 127, 112, 0.22);
-
-  transform: translateY(-1px);
-}
-
-button:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-button.secondary {
-  background: #e8f1ec;
-  color: #176253;
-
-  border: 1px solid #d0e1d7;
-  box-shadow: none;
-}
-
-button.secondary:hover:not(:disabled) {
-  background: #d9eae0;
-  color: #075447;
-}
-
-/* Navigation */
-
-#adminNavigation,
-#teacherNavigation {
-  padding: 7px;
-
-  border: 1px solid #d8e5dd;
-  border-radius: 14px;
-
-  background: #e9f0eb;
-}
-
-#adminNavigation button,
-#teacherNavigation button {
-  background: #ffffff;
-
-  border: 1px solid #d9e5dd;
-  border-radius: 9px;
-
-  color: #43665b;
-
-  box-shadow: none;
-  font-weight: 650;
-}
-
-#adminNavigation button:hover:not(:disabled),
-#teacherNavigation button:hover:not(:disabled) {
-  background: #dceee4;
-  color: #075f51;
-
-  border-color: #b9d8c8;
-}
-
-#adminNavigation button.active,
-#teacherNavigation button.active {
-  background:
-    linear-gradient(
-      135deg,
-      #087f70,
-      #075c51
-    );
-
-  border-color: #075c51;
-  color: #ffffff;
-
-  box-shadow:
-    0 3px 10px rgba(8, 127, 112, 0.2);
-}
-
-/* Messages */
-
-.message {
-  background: #e4f4ec;
-  border-color: #b9dfcc;
-  color: #176346;
-
-  border-radius: 11px;
-}
-
-.message.error {
-  background: #fff0ef;
-  border-color: #f0c6c2;
-  color: #a52e38;
-}
-
-/* Chargement et absence de données */
-
-.loading-state,
-.empty-state {
-  background: #eaf2ed;
-  color: #637a70;
-
-  border: 1px dashed #c9ddd0;
-  border-radius: 12px;
-}
-
-/* Tableaux */
-
-.table-wrap {
-  border: 1px solid #d5e3da;
-  border-radius: 12px;
-
-  box-shadow:
-    0 2px 8px rgba(32, 69, 54, 0.035);
-}
-
-.data-table {
-  background: #ffffff;
-  color: #263c34;
-}
-
-.data-table th,
-.table-container th,
-.candidates-table-wrapper th {
-  background: #e1eee6;
-  color: #145b4c;
-
-  border-bottom: 1px solid #cbded2;
-
-  font-weight: 750;
-}
-
-.data-table td,
-.table-container td,
-.candidates-table-wrapper td {
-  border-color: #e3ebe5;
-}
-
-.data-table tbody tr:nth-child(even) {
-  background: #f5f9f6;
-}
-
-.data-table tbody tr:hover {
-  background: #e9f5ee;
-}
-
-/* Cartes statistiques */
-
-.summary-item {
-  background:
-    linear-gradient(
-      145deg,
-      #ffffff,
-      #f5faf6
-    );
-
-  border: 1px solid #d7e5db;
-  border-radius: 13px;
-
-  box-shadow:
-    0 3px 10px rgba(32, 69, 54, 0.04);
-}
-
-.summary-item span {
-  color: #708279;
-}
-
-.summary-item strong {
-  color: #087568;
-  font-weight: 800;
-}
-
-/* Import candidats */
-
-#candidateImportForm {
-  background: #edf5ef;
-  border-color: #d1e2d6;
-  border-radius: 14px;
-}
-
-#candidateImportForm h3 {
-  color: #087568;
-}
-
-#candidateImportPreview {
-  background: #ffffff;
-  border: 1px solid #dce8df;
-  border-radius: 10px;
-}
-
-/* Rapports */
-
-.statistics-header {
-  background: #ffffff;
-  border: 1px solid #dce5de;
-  border-radius: 12px;
-}
-
-.statistics-header h2,
-.statistics-header h3 {
-  color: #20332f;
-}
-
-/* =========================================================
-   21. MODE SOMBRE — BLEU NUIT ET ÉMERAUDE
-   ========================================================= */
-
-body[data-theme="dark"] {
-  color-scheme: dark;
-
-  --primary: #48c5a5;
-  --primary-dark: #2ca88a;
-  --primary-light: #1a3935;
-
-  --background: #0c141d;
-  --surface: #182530;
-  --surface-soft: #203541;
-
-  --text: #e8f1f0;
-  --text-muted: #a8bfbd;
-
-  --border: #304b55;
-  --focus: #48c5a5;
-
-  --success: #58d2a2;
-  --warning: #edc16b;
-  --danger: #ff858b;
-
-  --accent: #d5b36b;
-  --accent-light: #403727;
-
-  --shadow:
-    0 8px 28px rgba(0, 0, 0, 0.23);
-
-  background: var(--background);
-  color: var(--text);
-}
-
-body[data-theme="dark"] {
-  background:
-    radial-gradient(
-      ellipse at top right,
-      rgba(34, 143, 119, 0.10),
-      transparent 45%
-    ),
-    #0c141d;
-}
-
-/* Filigrane sombre */
-
-body[data-theme="dark"]::before {
-  opacity: 0.055;
-  filter: grayscale(100%) brightness(1.7);
-}
-
-/* Barre supérieure */
-
-body[data-theme="dark"] .topbar {
-  background:
-    linear-gradient(
-      125deg,
-      #071c25,
-      #103b3c 55%,
-      #075c51
-    );
-
-  border-bottom-color: #c5a15a;
-}
-
-body[data-theme="dark"] .logo {
-  background: #e6f2ec;
-  color: #087568;
-
-  border-color: #d5b36b;
-}
-
-body[data-theme="dark"] .topbar .theme-toggle,
-body[data-theme="dark"] #installAppButton {
-  background: #e7f1eb;
-  color: #075c51;
-
-  border-color: #d5b36b;
-}
-
-/* Titres */
-
-body[data-theme="dark"] .intro h1,
-body[data-theme="dark"] .panel h2,
-body[data-theme="dark"] #adminDashboard h2,
-body[data-theme="dark"] #teacherDashboard h2 {
-  color: #63d5b4;
-}
-
-body[data-theme="dark"] h3 {
-  color: #9adbc6;
-}
-
-/* Panneaux */
-
-body[data-theme="dark"] .panel {
-  background: rgba(24, 37, 48, 0.96);
-
-  border-color: #304b55;
-
-  box-shadow:
-    0 7px 25px rgba(0, 0, 0, 0.17);
-}
-
-body[data-theme="dark"] .panel:hover {
-  border-color: #456c70;
-}
-
-/* Champs */
-
-body[data-theme="dark"] input,
-body[data-theme="dark"] select,
-body[data-theme="dark"] textarea {
-  background: #12212c;
-  color: #e8f1f0;
-
-  border-color: #38535e;
-}
-
-body[data-theme="dark"] input:hover,
-body[data-theme="dark"] select:hover,
-body[data-theme="dark"] textarea:hover {
-  border-color: #4b9b8b;
-}
-
-body[data-theme="dark"] input:focus,
-body[data-theme="dark"] select:focus,
-body[data-theme="dark"] textarea:focus {
-  border-color: #48c5a5;
-
-  box-shadow:
-    0 0 0 3px rgba(72, 197, 165, 0.15);
-
-  background: #152833;
-}
-
-body[data-theme="dark"] input::placeholder,
-body[data-theme="dark"] textarea::placeholder {
-  color: #8fa9a9;
-}
-
-/* Boutons */
-
-body[data-theme="dark"] button {
-  background:
-    linear-gradient(
-      135deg,
-      #168e78,
-      #106b5d
-    );
-
-  color: #ffffff;
-  border-color: #247e6c;
-
-  box-shadow:
-    0 3px 10px rgba(0, 0, 0, 0.16);
-}
-
-body[data-theme="dark"] button:hover:not(:disabled) {
-  background:
-    linear-gradient(
-      135deg,
-      #20a88c,
-      #16816d
-    );
-}
-
-body[data-theme="dark"] button.secondary {
-  background: #263c49;
-  color: #c6e8db;
-
-  border-color: #3c5963;
-}
-
-body[data-theme="dark"] button.secondary:hover:not(:disabled) {
-  background: #304e5b;
-}
-
-/* Navigation */
-
-body[data-theme="dark"] #adminNavigation,
-body[data-theme="dark"] #teacherNavigation {
-  background: #13232e;
-  border-color: #304b55;
-}
-
-body[data-theme="dark"] #adminNavigation button,
-body[data-theme="dark"] #teacherNavigation button {
-  background: #203541;
-  color: #b4cfca;
-
-  border-color: #304b55;
-}
-
-body[data-theme="dark"] #adminNavigation button:hover:not(:disabled),
-body[data-theme="dark"] #teacherNavigation button:hover:not(:disabled) {
-  background: #294c50;
-  color: #d8f4e9;
-}
-
-body[data-theme="dark"] #adminNavigation button.active,
-body[data-theme="dark"] #teacherNavigation button.active {
-  background:
-    linear-gradient(
-      135deg,
-      #168e78,
-      #106b5d
-    );
-
-  color: #ffffff;
-  border-color: #329c83;
-}
-
-/* Messages */
-
-body[data-theme="dark"] .message {
-  background: #173a35;
-  border-color: #2b6c58;
-  color: #a8f0d1;
-}
-
-body[data-theme="dark"] .message.error {
-  background: #40272f;
-  border-color: #74434b;
-  color: #ffc3c7;
-}
-
-/* États vides */
-
-body[data-theme="dark"] .loading-state,
-body[data-theme="dark"] .empty-state {
-  background: #1c303b;
-  border-color: #35535d;
-  color: #afc8c3;
-}
-
-/* Tableaux */
-
-body[data-theme="dark"] .table-wrap {
-  border-color: #304b55;
-}
-
-body[data-theme="dark"] .data-table {
-  background: #172630;
-  color: #e3eeeb;
-}
-
-body[data-theme="dark"] .data-table th,
-body[data-theme="dark"] .table-container th,
-body[data-theme="dark"] .candidates-table-wrapper th {
-  background: #24413f;
-  color: #9ce1c8;
-
-  border-color: #385a57;
-}
-
-body[data-theme="dark"] .data-table td,
-body[data-theme="dark"] .table-container td,
-body[data-theme="dark"] .candidates-table-wrapper td {
-  border-color: #304650;
-  color: #dce9e6;
-}
-
-body[data-theme="dark"] .data-table tbody tr:nth-child(even) {
-  background: #1d303c;
-}
-
-body[data-theme="dark"] .data-table tbody tr:hover {
-  background: #25433f;
-}
-
-/* Statistiques */
-
-body[data-theme="dark"] .summary-item {
-  background:
-    linear-gradient(
-      145deg,
-      #1c303b,
-      #182832
-    );
-
-  border-color: #35515a;
-}
-
-body[data-theme="dark"] .summary-item span {
-  color: #a8bfbd;
-}
-
-body[data-theme="dark"] .summary-item strong {
-  color: #63d5b4;
-}
-
-/* Import candidats */
-
-body[data-theme="dark"] #candidateImportForm {
-  background: #1c303b;
-  border-color: #35515a;
-}
-
-body[data-theme="dark"] #candidateImportForm h3 {
-  color: #63d5b4;
-}
-
-body[data-theme="dark"] #candidateImportPreview {
-  background: #12212c;
-  border-color: #304b55;
-  color: #e3eeeb;
-}
-
-/* Rapports */
-
-body[data-theme="dark"] .statistics-header {
-  background: #182530;
-  color: #e8f1f0;
-  border-color: #304b55;
-}
-
-body[data-theme="dark"] .statistics-header h2,
-body[data-theme="dark"] .statistics-header h3 {
-  color: #e8f1f0;
-}
-
-/* Liens */
-
-body[data-theme="dark"] a {
-  color: #73dfbd;
-}
-
-/* Pied de page */
-
-body[data-theme="dark"] footer {
-  color: #92aaa6;
 }
 
-/* Animation réduite si souhaitée par l'utilisateur */
+/* 24. ACCESSIBILITÉ ET MOUVEMENTS */
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
-

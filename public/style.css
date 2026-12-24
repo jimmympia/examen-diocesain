@@ -1834,6 +1834,128 @@ body[data-theme="dark"]::before {
     print-color-adjust: exact;
   }
 }
+/* =========================================
+   AMÉLIORATION DE LA LISIBILITÉ
+   ========================================= */
+
+/* Texte général */
+body {
+  font-size: 17px !important;
+  line-height: 1.6;
+}
+
+/* Paragraphes et textes secondaires */
+p,
+.help,
+label,
+small,
+.intro,
+.message,
+#userInfo,
+#connectionStatus {
+  font-size: 16px !important;
+  line-height: 1.6;
+}
+
+/* Titres */
+h1 {
+  font-size: 30px !important;
+}
+
+h2 {
+  font-size: 25px !important;
+}
+
+h3 {
+  font-size: 21px !important;
+}
+
+/* Navigation */
+.dashboard-navigation button,
+#adminNavigation button,
+#teacherNavigation button {
+  font-size: 16px !important;
+  min-height: 46px;
+}
+
+/* Boutons */
+button,
+.button,
+input[type="submit"] {
+  font-size: 16px !important;
+  min-height: 44px;
+}
+
+/* Champs de saisie */
+input,
+select,
+textarea {
+  font-size: 16px !important;
+  min-height: 44px;
+}
+
+/* Tableaux */
+.data-table {
+  font-size: 15px !important;
+}
+
+.data-table th {
+  font-size: 15px !important;
+  line-height: 1.4;
+}
+
+.data-table td {
+  font-size: 15px !important;
+  line-height: 1.5;
+}
+
+/* Résumés et indicateurs */
+.summary-item {
+  font-size: 16px !important;
+}
+
+.summary-item strong {
+  font-size: 24px !important;
+}
+
+/* Téléphones */
+@media (max-width: 600px) {
+  body {
+    font-size: 17px !important;
+  }
+
+  p,
+  label,
+  .help,
+  small {
+    font-size: 16px !important;
+  }
+
+  h1 {
+    font-size: 25px !important;
+  }
+
+  h2 {
+    font-size: 22px !important;
+  }
+
+  h3 {
+    font-size: 19px !important;
+  }
+
+  .data-table,
+  .data-table th,
+  .data-table td {
+    font-size: 14px !important;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
 
 /* 24. ACCESSIBILITÉ ET MOUVEMENTS */
 
@@ -1847,3 +1969,4 @@ body[data-theme="dark"]::before {
     animation-iteration-count: 1 !important;
   }
 }
+

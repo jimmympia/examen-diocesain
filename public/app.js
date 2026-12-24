@@ -57,6 +57,11 @@ const adminViews = {
     title: "Statistiques",
     endpoint: "/api/admin/statistics",
     target: "statisticsContent"
+  },
+  roomsView: {
+    title: "Tirage des salles",
+    endpoint: "/api/admin/rooms/draws",
+    target: "roomsContent"
   }
 };
 
@@ -152,6 +157,8 @@ let currentDeadlines = [];
 let currentStatistics = null;
 let selectedTeacherAssignment = null;
 let selectedHistoryPublication = null;
+let currentRoomDraws = [];
+let currentRoomDraw = null;
 
 const $ = id => document.getElementById(id);
 
@@ -552,6 +559,11 @@ async function loadAdminView(viewId) {
 
   if (viewId === "statisticsView") {
     await renderStatistics(target);
+    return;
+  }
+
+  if (viewId === "roomsView") {
+    await renderRooms(target);
     return;
   }
 }
@@ -1097,6 +1109,376 @@ async function generateCandidateList(type) {
       Imprimer la liste
     </button>
   `;
+}
+
+
+
+// ============================================================
+// TIRAGE AU SORT DES SALLES
+// ============================================================
+
+async function renderRooms(target) {
+  await loadAcademicData();
+
+  const activeSession = currentSessions.find(
+    row => Number(row.is_active) === 1
+  );
+
+  const sessionOptions = optionsForSessions();
+  const examOptions = optionsForExams();
+
+  target.innerHTML = `
+    <h3>Générer un nouveau tirage</h3>
+
+    <p class="help">
+      Capacité : 5 salles, 20 bancs par salle et 2 places par banc,
+      soit 200 places. Deux candidats d'une même classe ne peuvent
+      pas partager le même banc.
+    </p>
+
+    <div class="room-draw-controls">
+      <label for="roomDrawSession">Session académique</label>
+      <select id="roomDrawSession" required>
+        ${sessionOptions}
+      </select>
+
+      <label for="roomDrawExam">Examen</label>
+      <select id="roomDrawExam" required>
+        ${examOptions}
+      </select>
+
+      <button
+        type="button"
+        data-action="generate-room-draw"
+      >
+        Générer le tirage aléatoire
+      </button>
+    </div>
+
+    <hr>
+
+    <h3>Historique des tirages</h3>
+    <div id="roomDrawHistory">
+      <p class="help">Chargement des tirages...</p>
+    </div>
+
+    <hr>
+
+    <div id="roomDrawDetail">
+      <p class="help">
+        Génère un tirage ou sélectionne un tirage existant pour consulter
+        les placements par salle.
+      </p>
+    </div>
+  `;
+
+  if (activeSession && $("roomDrawSession")) {
+    $("roomDrawSession").value = String(activeSession.id);
+  }
+
+  await loadRoomDrawHistory();
+}
+
+async function loadRoomDrawHistory() {
+  const target = $("roomDrawHistory");
+  if (!target) return;
+
+  target.innerHTML = `<p class="help">Chargement des tirages...</p>`;
+
+  const data = await api("/api/admin/rooms/draws");
+  currentRoomDraws = findArray(data, ["draws"]);
+
+  if (!currentRoomDraws.length) {
+    target.innerHTML = `
+      <p class="help">Aucun tirage n'a encore été créé.</p>
+    `;
+    return;
+  }
+
+  target.innerHTML = `
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Session</th>
+            <th>Examen</th>
+            <th>Candidats</th>
+            <th>Statut</th>
+            <th>Date de création</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${currentRoomDraws.map(draw => {
+            const session = currentSessions.find(
+              row => Number(row.id) === Number(draw.session_id)
+            );
+            const exam = currentAcademicData?.exams?.find(
+              row => Number(row.id) === Number(draw.exam_id)
+            );
+
+            return `
+              <tr>
+                <td>${escapeHtml(draw.id)}</td>
+                <td>${escapeHtml(session?.name || draw.session_id)}</td>
+                <td>${escapeHtml(exam?.name || draw.exam_id)}</td>
+                <td>${escapeHtml(draw.candidate_count ?? "—")}</td>
+                <td>${draw.status === "frozen" ? "Validé" : "Brouillon"}</td>
+                <td>${escapeHtml(formatDate(draw.created_at))}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="secondary"
+                    data-action="view-room-draw"
+                    data-id="${escapeHtml(draw.id)}"
+                  >
+                    Consulter
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function generateRoomDraw() {
+  const sessionId = Number($("roomDrawSession")?.value);
+  const examId = Number($("roomDrawExam")?.value);
+
+  if (!Number.isSafeInteger(sessionId) || sessionId <= 0 ||
+      !Number.isSafeInteger(examId) || examId <= 0) {
+    throw new Error("Sélectionne une session et un examen valides.");
+  }
+
+  const session = currentSessions.find(
+    row => Number(row.id) === sessionId
+  );
+  const exam = currentAcademicData?.exams?.find(
+    row => Number(row.id) === examId
+  );
+
+  if (!confirm(
+    `Générer un nouveau tirage pour la session ${session?.name || sessionId}, ` +
+    `${exam?.name || "l'examen sélectionné"} ?`
+  )) {
+    return;
+  }
+
+  const detail = $("roomDrawDetail");
+  if (detail) {
+    detail.innerHTML = `<p class="help">Génération du tirage en cours...</p>`;
+  }
+
+  const result = await api("/api/admin/rooms/draws", {
+    method: "POST",
+    body: JSON.stringify({ sessionId, examId })
+  });
+
+  showMessage(
+    result.message || "Tirage généré avec succès.",
+    "success"
+  );
+
+  await loadRoomDrawHistory();
+
+  const drawId = result.draw?.id;
+  if (drawId) {
+    await viewRoomDraw(drawId);
+  } else if (detail) {
+    detail.innerHTML = `
+      <p class="help">
+        Le tirage a été créé. Sélectionne-le dans l'historique pour afficher
+        les placements détaillés.
+      </p>
+    `;
+  }
+}
+
+async function viewRoomDraw(drawId) {
+  const target = $("roomDrawDetail");
+  if (!target) return;
+
+  target.innerHTML = `<p class="help">Chargement du plan de salle...</p>`;
+
+  const data = await api(
+    `/api/admin/rooms/${encodeURIComponent(drawId)}`
+  );
+
+  currentRoomDraw = data;
+
+  const draw = data.draw || {};
+  const session = currentSessions.find(
+    row => Number(row.id) === Number(draw.session_id)
+  );
+  const exam = currentAcademicData?.exams?.find(
+    row => Number(row.id) === Number(draw.exam_id)
+  );
+
+  const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+  const frozen = draw.status === "frozen";
+
+  const roomMarkup = rooms.map(room => {
+    const benchesByNumber = new Map(
+      (room.benches || []).map(bench => [
+        Number(bench.bench_number),
+        bench
+      ])
+    );
+
+    const benchRows = Array.from({ length: 20 }, (_, index) => {
+      const benchNumber = index + 1;
+      const bench = benchesByNumber.get(benchNumber);
+      const seats = new Map(
+        (bench?.seats || []).map(seat => [
+          Number(seat.seat_number),
+          seat
+        ])
+      );
+
+      const seatCell = seatNumber => {
+        const candidate = seats.get(seatNumber);
+        if (!candidate) {
+          return `<td class="room-empty-seat">Place libre</td>`;
+        }
+
+        return `
+          <td>
+            <strong>Table ${escapeHtml(candidate.table_number)}</strong><br>
+            ${escapeHtml(candidate.last_name)} ${escapeHtml(candidate.first_name)}<br>
+            <small>${escapeHtml(candidate.class_code || candidate.class_name || "—")}</small>
+          </td>
+        `;
+      };
+
+      return `
+        <tr>
+          <th>${benchNumber}</th>
+          ${seatCell(1)}
+          ${seatCell(2)}
+        </tr>
+      `;
+    }).join("");
+
+    return `
+      <section class="room-print-section">
+        <h3>SALLE ${escapeHtml(room.room_number)}</h3>
+        <p>
+          Candidats : ${escapeHtml(room.candidate_count ?? 0)}
+          — Bancs occupés : ${escapeHtml(room.bench_count ?? 0)}
+        </p>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Banc</th>
+                <th>Place 1</th>
+                <th>Place 2</th>
+              </tr>
+            </thead>
+            <tbody>${benchRows}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }).join("");
+
+  target.innerHTML = `
+    <div class="action-list">
+      <h3>Détail du tirage n° ${escapeHtml(draw.id)}</h3>
+      <span>${frozen ? "Tirage validé définitivement" : "Tirage en brouillon"}</span>
+    </div>
+
+    <p>
+      Session : <strong>${escapeHtml(session?.name || draw.session_id || "—")}</strong><br>
+      Examen : <strong>${escapeHtml(exam?.name || draw.exam_id || "—")}</strong><br>
+      Candidats : <strong>${escapeHtml(data.candidate_count ?? 0)}</strong><br>
+      Places libres : <strong>${escapeHtml(data.empty_seats ?? 0)}</strong>
+    </p>
+
+    <div class="action-list">
+      <button
+        type="button"
+        class="secondary"
+        data-action="print-room-draw"
+      >
+        Imprimer les cinq salles
+      </button>
+
+      ${frozen ? `
+        <strong>Ce tirage est verrouillé.</strong>
+      ` : `
+        <button
+          type="button"
+          data-action="freeze-room-draw"
+          data-id="${escapeHtml(draw.id)}"
+        >
+          Valider définitivement le tirage
+        </button>
+      `}
+    </div>
+
+    <div id="roomDrawReport" class="print-report">
+      <header class="statistics-header">
+        <div class="statistics-institution">
+          <img
+            src="/logo%20cosatho.png"
+            alt="Logo COSATHO"
+            class="statistics-logo"
+          >
+          <div class="statistics-institution-name">
+            <h2>DIOCÈSE DE NKONGSAMBA</h2>
+            <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+          </div>
+        </div>
+        <hr>
+      </header>
+
+      <h2>PLAN DE RÉPARTITION DES CANDIDATS</h2>
+      <p>Session : ${escapeHtml(session?.name || draw.session_id || "—")}</p>
+      <p>Examen : ${escapeHtml(exam?.name || draw.exam_id || "—")}</p>
+      <p>
+        Tirage n° ${escapeHtml(draw.id)}
+        — ${frozen ? "VALIDÉ" : "BROUILLON"}
+      </p>
+      <p>
+        Nombre de candidats : ${escapeHtml(data.candidate_count ?? 0)}
+        — Places libres : ${escapeHtml(data.empty_seats ?? 0)}
+      </p>
+
+      ${roomMarkup}
+
+      <p class="statistics-footer">
+        Document généré par le système de gestion des examens diocésains.
+      </p>
+    </div>
+  `;
+}
+
+async function freezeRoomDraw(drawId) {
+  if (!confirm(
+    "Confirmer la validation définitive de ce tirage ? " +
+    "Après validation, il sera considéré comme verrouillé."
+  )) {
+    return;
+  }
+
+  const result = await api(
+    `/api/admin/rooms/${encodeURIComponent(drawId)}/freeze`,
+    { method: "POST" }
+  );
+
+  showMessage(
+    result.message || "Le tirage a été validé définitivement.",
+    "success"
+  );
+
+  await loadRoomDrawHistory();
+  await viewRoomDraw(drawId);
 }
 
 
@@ -2993,6 +3375,26 @@ if (action === "print-candidate-list") {
 
     if (action === "print-results") {
       printReport("resultsReport");
+      return;
+    }
+
+    if (action === "generate-room-draw") {
+      await generateRoomDraw();
+      return;
+    }
+
+    if (action === "view-room-draw") {
+      await viewRoomDraw(id);
+      return;
+    }
+
+    if (action === "freeze-room-draw") {
+      await freezeRoomDraw(id);
+      return;
+    }
+
+    if (action === "print-room-draw") {
+      printReport("roomDrawReport");
       return;
     }
 

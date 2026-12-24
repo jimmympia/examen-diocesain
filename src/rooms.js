@@ -1,9 +1,9 @@
-
 const ROOM_COUNT = 5;
 const BENCHES_PER_ROOM = 20;
 const SEATS_PER_BENCH = 2;
 const TOTAL_CAPACITY =
   ROOM_COUNT * BENCHES_PER_ROOM * SEATS_PER_BENCH;
+const MAX_CANDIDATES = ROOM_COUNT * BENCHES_PER_ROOM;
 
 const MAX_JSON_BODY_SIZE = 16 * 1024;
 
@@ -42,9 +42,7 @@ async function readBody(request) {
     request.headers.get("Content-Length") || 0
   );
 
-  if (
-    contentLength > MAX_JSON_BODY_SIZE
-  ) {
+  if (contentLength > MAX_JSON_BODY_SIZE) {
     return null;
   }
 
@@ -127,82 +125,25 @@ function shuffle(items) {
 // CONSTITUTION DES GROUPES DE CANDIDATS
 // ============================================================
 
-
+// Un seul candidat par banc.
+// Tous les candidats de l'examen sélectionné sont mélangés
+// ensemble, sans regroupement ni séparation par classe.
 function createPairs(candidates) {
-  const groupsMap = new Map();
-
-  for (const candidate of candidates) {
-    const classId = candidate.class_id;
-
-    if (!groupsMap.has(classId)) {
-      groupsMap.set(classId, []);
-    }
-
-    groupsMap.get(classId).push(candidate);
-  }
-
-  let activeGroups = [...groupsMap.values()]
-    .map(group => shuffle(group))
-    .filter(group => group.length > 0);
-
-  const pairs = [];
-
-  while (activeGroups.length > 0) {
-    // Toujours traiter les deux groupes les plus nombreux.
-    activeGroups.sort((a, b) => b.length - a.length);
-
-    // Si une seule classe reste, chaque candidat
-    // occupe seul un banc.
-    if (activeGroups.length === 1) {
-      while (activeGroups[0].length > 0) {
-        pairs.push([activeGroups[0].pop()]);
-      }
-      break;
-    }
-
-    const firstGroup = activeGroups[0];
-    const secondGroup = activeGroups[1];
-
-    const firstCandidate = firstGroup.pop();
-    const secondCandidate = secondGroup.pop();
-
-    pairs.push([
-      firstCandidate,
-      secondCandidate
-    ]);
-
-    // Supprimer immédiatement tous les groupes épuisés.
-    activeGroups = activeGroups.filter(
-      group => group.length > 0
-    );
-  }
-
-  return pairs;
+  return shuffle(candidates).map(candidate => [candidate]);
 }
 
+
 // ============================================================
-// VÉRIFICATION DE LA POSSIBILITÉ DE RÉPARTITION
+// VÉRIFICATION DE LA CAPACITÉ
 // ============================================================
 
+// Les cinq salles offrent 100 bancs.
+// Avec un seul candidat par banc, 100 candidats maximum.
 function validateClassCapacity(candidates) {
-  const classCounts = new Map();
-
-  for (const candidate of candidates) {
-    const classId = candidate.class_id;
-
-    classCounts.set(
-      classId,
-      (classCounts.get(classId) || 0) + 1
-    );
-  }
-
-  for (const count of classCounts.values()) {
-    if (count > ROOM_COUNT * BENCHES_PER_ROOM) {
-      return false;
-    }
-  }
-
-  return true;
+  return (
+    Array.isArray(candidates) &&
+    candidates.length <= MAX_CANDIDATES
+  );
 }
 
 
@@ -214,22 +155,16 @@ function createRoomAssignments(pairs) {
   const assignments = [];
 
   for (let i = 0; i < pairs.length; i++) {
-    const roomNumber =
-      (i % ROOM_COUNT) + 1;
+    const roomNumber = (i % ROOM_COUNT) + 1;
+    const benchNumber = Math.floor(i / ROOM_COUNT) + 1;
 
-    const benchNumber =
-      Math.floor(i / ROOM_COUNT) + 1;
-
-    const pair = pairs[i];
-
-    for (let seatIndex = 0; seatIndex < pair.length; seatIndex++) {
-      assignments.push({
-        candidate_id: pair[seatIndex].id,
-        room_number: roomNumber,
-        bench_number: benchNumber,
-        seat_number: seatIndex + 1
-      });
-    }
+    // Chaque banc reçoit uniquement le premier candidat.
+    assignments.push({
+      candidate_id: pairs[i][0].id,
+      room_number: roomNumber,
+      bench_number: benchNumber,
+      seat_number: 1
+    });
   }
 
   return assignments;
@@ -241,9 +176,10 @@ function createRoomAssignments(pairs) {
 // ============================================================
 
 function validateAssignments(candidates, assignments) {
-
-  if (!Array.isArray(candidates) ||
-      !Array.isArray(assignments)) {
+  if (
+    !Array.isArray(candidates) ||
+    !Array.isArray(assignments)
+  ) {
     return false;
   }
 
@@ -251,7 +187,7 @@ function validateAssignments(candidates, assignments) {
     return false;
   }
 
-  if (candidates.length > TOTAL_CAPACITY) {
+  if (candidates.length > MAX_CANDIDATES) {
     return false;
   }
 
@@ -261,18 +197,17 @@ function validateAssignments(candidates, assignments) {
 
   const candidateMap = new Map(
     candidates.map(candidate => [
-      candidate.id,
+      Number(candidate.id),
       candidate
     ])
   );
 
   const assignedCandidates = new Set();
   const occupiedSeats = new Set();
-  const benchClasses = new Map();
+  const occupiedBenches = new Set();
   const roomBenches = new Map();
 
   for (const assignment of assignments) {
-
     const candidate = candidateMap.get(
       Number(assignment.candidate_id)
     );
@@ -286,22 +221,24 @@ function validateAssignments(candidates, assignments) {
     const seat = Number(assignment.seat_number);
 
     if (
+      !Number.isInteger(room) ||
+      !Number.isInteger(bench) ||
+      !Number.isInteger(seat) ||
       room < 1 ||
       room > ROOM_COUNT ||
       bench < 1 ||
       bench > BENCHES_PER_ROOM ||
-      seat < 1 ||
-      seat > SEATS_PER_BENCH
+      seat !== 1
     ) {
       return false;
     }
 
     // Un candidat ne peut être placé qu'une seule fois.
-    if (assignedCandidates.has(candidate.id)) {
+    if (assignedCandidates.has(Number(candidate.id))) {
       return false;
     }
 
-    assignedCandidates.add(candidate.id);
+    assignedCandidates.add(Number(candidate.id));
 
     // Une place ne peut être occupée deux fois.
     const seatKey = `${room}-${bench}-${seat}`;
@@ -312,20 +249,14 @@ function validateAssignments(candidates, assignments) {
 
     occupiedSeats.add(seatKey);
 
-    // Vérifier les classes présentes sur chaque banc.
+    // Un seul candidat par banc, quelle que soit sa classe.
     const benchKey = `${room}-${bench}`;
 
-    if (!benchClasses.has(benchKey)) {
-      benchClasses.set(benchKey, new Set());
-    }
-
-    const classes = benchClasses.get(benchKey);
-
-    if (classes.has(candidate.class_id)) {
+    if (occupiedBenches.has(benchKey)) {
       return false;
     }
 
-    classes.add(candidate.class_id);
+    occupiedBenches.add(benchKey);
 
     // Compter les bancs utilisés dans chaque salle.
     if (!roomBenches.has(room)) {
@@ -347,11 +278,7 @@ function validateAssignments(candidates, assignments) {
   }
 
   // Vérifier la limite totale de 100 bancs.
-  const totalBenches = new Set(
-    [...benchClasses.keys()]
-  );
-
-  if (totalBenches.size > ROOM_COUNT * BENCHES_PER_ROOM) {
+  if (occupiedBenches.size > MAX_CANDIDATES) {
     return false;
   }
 
@@ -408,10 +335,11 @@ async function getActiveCandidates(
 function getRoomStatistics(assignments) {
   const rooms = [];
 
-  for (let roomNumber = 1;
-       roomNumber <= ROOM_COUNT;
-       roomNumber++) {
-
+  for (
+    let roomNumber = 1;
+    roomNumber <= ROOM_COUNT;
+    roomNumber++
+  ) {
     const roomAssignments = assignments.filter(
       item => Number(item.room_number) === roomNumber
     );
@@ -581,7 +509,7 @@ export async function handleRooms(
         }, 400);
       }
 
-      // Récupérer les candidats actifs.
+      // Récupérer tous les candidats actifs de l'examen choisi.
       const candidates = await getActiveCandidates(
         db,
         sessionId,
@@ -594,27 +522,25 @@ export async function handleRooms(
         }, 400);
       }
 
-      // Capacité maximale : 200 candidats.
-      if (candidates.length > TOTAL_CAPACITY) {
+      // Un candidat par banc : maximum 100 candidats.
+      if (candidates.length > MAX_CANDIDATES) {
         return jsonResponse({
-          error: "Le nombre de candidats dépasse la capacité des 5 salles (200 places)."
+          error: "Impossible de répartir les candidats : les cinq salles disposent de 100 bancs individuels seulement."
         }, 400);
       }
 
-      // Vérifier le maximum de candidats par classe.
       if (!validateClassCapacity(candidates)) {
         return jsonResponse({
-          error: "Une classe compte plus de 100 candidats. La répartition est impossible avec 100 bancs."
+          error: "Le nombre de candidats dépasse la capacité de 100 bancs individuels."
         }, 400);
       }
 
-      // Constituer les paires et les candidats seuls.
+      // Mélanger globalement tous les candidats de l'examen.
       const pairs = createPairs(candidates);
 
-      // Maximum de 100 bancs.
-      if (pairs.length > ROOM_COUNT * BENCHES_PER_ROOM) {
+      if (pairs.length > MAX_CANDIDATES) {
         return jsonResponse({
-          error: "La capacité des 5 salles est dépassée."
+          error: "La capacité des cinq salles est dépassée."
         }, 400);
       }
 
@@ -680,7 +606,8 @@ export async function handleRooms(
             examId,
             candidateCount: candidates.length,
             benchCount: pairs.length,
-            roomCount: ROOM_COUNT
+            roomCount: ROOM_COUNT,
+            candidatesPerBench: 1
           },
           ipAddress
         )
@@ -809,7 +736,6 @@ export async function handleRooms(
       `).bind(drawId).all();
 
       const assignments = result.results || [];
-
       const rooms = [];
 
       for (
@@ -925,16 +851,16 @@ export async function handleRooms(
 
       if (
         candidates.length === 0 ||
-        candidates.length > TOTAL_CAPACITY
+        candidates.length > MAX_CANDIDATES
       ) {
         return jsonResponse({
-          error: "Le nombre de candidats ne permet pas de valider ce tirage."
+          error: "Le nombre de candidats dépasse la capacité de 100 bancs individuels ou aucun candidat n'est actif."
         }, 400);
       }
 
       if (!validateClassCapacity(candidates)) {
         return jsonResponse({
-          error: "Une classe dépasse la capacité maximale de 100 bancs."
+          error: "Le nombre de candidats dépasse la capacité maximale de 100 bancs individuels."
         }, 400);
       }
 
@@ -959,11 +885,9 @@ export async function handleRooms(
       const assignments = result.results || [];
 
       // Vérifier l'intégralité et la cohérence du plan.
-      if (
-        !validateAssignments(candidates, assignments)
-      ) {
+      if (!validateAssignments(candidates, assignments)) {
         return jsonResponse({
-          error: "Le plan de salle est incomplet ou contient une répartition incorrecte. Il ne peut pas être validé."
+          error: "Le plan de salle est incomplet ou ne respecte pas la règle d'un seul candidat par banc. Il ne peut pas être validé."
         }, 400);
       }
 
@@ -994,7 +918,8 @@ export async function handleRooms(
               assignments.map(item =>
                 `${item.room_number}-${item.bench_number}`
               )
-            ).size
+            ).size,
+            candidatesPerBench: 1
           },
           ipAddress
         )

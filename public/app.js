@@ -1520,27 +1520,40 @@ async function viewRoomDraw(drawId) {
   `;
 }
 
+
 async function freezeRoomDraw(drawId) {
   if (!confirm(
-    "Confirmer la validation définitive de ce tirage ? " +
-    "Après validation, il sera considéré comme verrouillé."
+    "Confirmer la VALIDATION DÉFINITIVE du tirage global ?\n\n" +
+    "Tous les candidats des trois examens et de toutes les classes " +
+    "seront concernés.\n\n" +
+    "Après validation, le tirage sera verrouillé."
   )) {
     return;
   }
 
-  const result = await api(
-    `/api/admin/rooms/${encodeURIComponent(drawId)}/freeze`,
-    { method: "POST" }
-  );
+  try {
+    const result = await api(
+      `/api/admin/rooms/${encodeURIComponent(drawId)}/freeze`,
+      { method: "POST" }
+    );
 
-  showMessage(
-    result.message || "Le tirage a été validé définitivement.",
-    "success"
-  );
+    showMessage(
+      result.message || "Le tirage global a été validé définitivement.",
+      "success"
+    );
 
-  await loadRoomDrawHistory();
-  await viewRoomDraw(drawId);
+    await loadRoomDrawHistory();
+    await viewRoomDraw(drawId);
+  } catch (error) {
+    console.error("Erreur de validation du tirage :", error);
+
+    showMessage(
+      error.message || "Impossible de valider le tirage.",
+      "error"
+    );
+  }
 }
+
 
 
 async function renderDeadlines(target) {

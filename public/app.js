@@ -1365,11 +1365,35 @@ async function viewRoomDraw(drawId) {
 
   target.innerHTML = `<p class="help">Chargement du plan de salle...</p>`;
 
-  const data = await api(
+  let data;
+
+try {
+  data = await api(
     `/api/admin/rooms/${encodeURIComponent(drawId)}`
   );
+} catch (error) {
+  console.error("Erreur de consultation du tirage :", error);
 
-  currentRoomDraw = data;
+  target.innerHTML = `
+    <p class="help">
+      Impossible de charger le tirage.
+      ${escapeHtml(error.message || String(error))}
+    </p>
+  `;
+  return;
+}
+
+if (!data || !data.draw) {
+  target.innerHTML = `
+    <p class="help">
+      Le tirage a été demandé, mais les données reçues sont invalides.
+    </p>
+  `;
+  console.error("Réponse API du tirage :", data);
+  return;
+}
+
+currentRoomDraw = data;
 
   const draw = data.draw || {};
   const session = currentSessions.find(

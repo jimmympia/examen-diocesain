@@ -2914,3 +2914,100 @@ body.dark footer {
 }
 
 
+/* =====================================================
+   COSATHO — ASSOMBRISSEMENT DES SURFACES BLANCHES
+   ===================================================== */
+
+:root {
+  --surface: #e8edf3;
+  --ivory: #dce4ed;
+}
+
+/* Fond général */
+html,
+body {
+  background-color: #dce4ed;
+}
+
+/* Tous les panneaux */
+.panel,
+.auth-panel,
+.dashboard-view,
+.teacher-view,
+.workspace-content,
+.summary-item,
+.summary-card {
+  background: #e8edf3 !important;
+  border-color: #bdc9d6 !important;
+}
+
+/* Espaces de contenu et blocs */
+.workspace-content > section,
+.workspace-content .view-heading,
+.statistics-header {
+  background-color: transparent;
+}
+
+/* Champs de saisie */
+input,
+select,
+textarea {
+  background: #d5dfeb !important;
+  color: #102b49 !important;
+  border-color: #aab9c9 !important;
+}
+
+/* Tableaux */
+table {
+  background: #e1e8f0;
+}
+
+th {
+  background: #c8d5e3 !important;
+  color: #102b49 !important;
+}
+
+td {
+  background: #e1e8f0;
+  color: #243447;
+}
+
+/* Cartes et blocs secondaires */
+.card,
+.statistics-card,
+.stat-card,
+.result-card {
+  background: #dce5ef !important;
+  border-color: #b8c6d5 !important;
+}
+
+/* Zones de messages */
+.message {
+  background: #d4dfeb;
+  color: #102b49;
+}
+
+/* Mode sombre : surfaces encore plus profondes */
+body.dark .panel,
+body.dark .auth-panel,
+body.dark .dashboard-view,
+body.dark .teacher-view,
+body.dark .summary-item,
+body.dark .summary-card {
+  background: #192b3e !important;
+  border-color: #344b63 !important;
+}
+
+body.dark input,
+body.dark select,
+body.dark textarea,
+body.dark td {
+  background: #20364c !important;
+  color: #f1f4f8 !important;
+}
+
+body.dark th {
+  background: #29435c !important;
+  color: #ffffff !important;
+}
+

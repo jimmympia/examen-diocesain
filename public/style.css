@@ -1105,6 +1105,7 @@ body[data-theme="dark"] a {
    ========================================================= */
 
 
+
 @media print {
 
   @page {
@@ -1125,48 +1126,73 @@ body[data-theme="dark"] a {
     display: none !important;
   }
 
-  /* Masquer toute l'application */
+  /* ==================================================
+     MASQUER LE RESTE DE L'APPLICATION
+  ================================================== */
+
   body[data-print-report] * {
     visibility: hidden !important;
   }
 
-  /* Afficher uniquement le rapport demandé */
+  /* ==================================================
+     AFFICHER LES QUATRE RAPPORTS
+  ================================================== */
+
   body[data-print-report] #statisticsReport,
   body[data-print-report] #resultsReport,
   body[data-print-report] #roomDrawReport,
-  body[data-print-report] [id="printReport"],
+  body[data-print-report] #candidateListReport,
   body[data-print-report] #statisticsReport *,
   body[data-print-report] #resultsReport *,
   body[data-print-report] #roomDrawReport *,
-  body[data-print-report] [id="printReport"] * {
+  body[data-print-report] #candidateListReport * {
     visibility: visible !important;
   }
 
-  /* Positionnement du rapport */
+  /* ==================================================
+     POSITIONNEMENT DES RAPPORTS
+  ================================================== */
+
   body[data-print-report] #statisticsReport,
   body[data-print-report] #resultsReport,
   body[data-print-report] #roomDrawReport,
-  body[data-print-report] [id="printReport"] {
+  body[data-print-report] #candidateListReport {
     position: absolute !important;
     top: 0 !important;
     left: 0 !important;
+
+    display: block !important;
+
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
+
     overflow: visible !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
     background: #ffffff !important;
     color: #000000 !important;
+
     font-size: 11pt;
   }
 
-  /* Supprimer les commandes */
+  /* ==================================================
+     MASQUER LES COMMANDES
+  ================================================== */
+
   body[data-print-report] button,
   body[data-print-report] form,
   body[data-print-report] [data-action] {
     display: none !important;
   }
 
-  /* En-têtes institutionnels */
+  /* ==================================================
+     EN-TÊTES INSTITUTIONNELS
+  ================================================== */
+
   .statistics-header {
     padding-top: 0;
     background: #ffffff !important;
@@ -1186,6 +1212,7 @@ body[data-theme="dark"] a {
     align-items: center !important;
     justify-content: center !important;
     gap: 15px;
+
     margin: 10px auto 18px;
     text-align: left;
   }
@@ -1203,29 +1230,53 @@ body[data-theme="dark"] a {
     color: #000000 !important;
   }
 
-  /* Filigrane */
+  /* ==================================================
+     FILIGRANE INSTITUTIONNEL
+  ================================================== */
+
   body[data-print-report] #statisticsReport::before,
   body[data-print-report] #resultsReport::before,
-  body[data-print-report] #roomDrawReport::before {
+  body[data-print-report] #roomDrawReport::before,
+  body[data-print-report] #candidateListReport::before {
     content: "";
     position: fixed;
     inset: 0;
+
     background-image: url("/logo%20cosatho.png");
     background-repeat: no-repeat;
     background-position: center center;
     background-size: 230px 230px;
+
     opacity: 0.06;
     pointer-events: none;
     z-index: 0;
+
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
-  /* Tableaux */
+  /* ==================================================
+     TABLEAUX
+  ================================================== */
+
   body[data-print-report] table {
-    width: 100%;
+    display: table !important;
+    width: 100% !important;
     border-collapse: collapse;
     font-size: 9pt;
+  }
+
+  body[data-print-report] thead {
+    display: table-header-group;
+  }
+
+  body[data-print-report] tbody {
+    display: table-row-group;
+  }
+
+  body[data-print-report] tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   body[data-print-report] th,
@@ -1239,19 +1290,47 @@ body[data-theme="dark"] a {
     background: #e8e8e8 !important;
   }
 
-  body[data-print-report] tr {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
+  /* ==================================================
+     IMAGES ET LOGOS
+  ================================================== */
 
-  /* Préserver les couleurs */
-  body[data-print-report] #statisticsReport,
-  body[data-print-report] #resultsReport,
-  body[data-print-report] #roomDrawReport {
+  body[data-print-report] img {
+    max-width: 100%;
+    object-fit: contain;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  /* ==================================================
+     COULEURS ET AFFICHAGE
+  ================================================== */
+
+  body[data-print-report] #statisticsReport,
+  body[data-print-report] #resultsReport,
+  body[data-print-report] #roomDrawReport,
+  body[data-print-report] #candidateListReport {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* ==================================================
+     ÉVITER LES DÉBORDEMENTS
+  ================================================== */
+
+  body[data-print-report] .table-container {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+
+  body[data-print-report] .section-card {
+    box-shadow: none !important;
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
 }
+
 
 
 

@@ -26,11 +26,25 @@ function validId(value) {
 
 async function readBody(request) {
   try {
-    const contentLength = Number(
-      request.headers.get("Content-Length") || 0
-    );
+    const contentType = request.headers.get("Content-Type") || "";
 
-    if (contentLength > MAX_JSON_BODY_SIZE || !request.body) {
+    if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+      return null;
+    }
+
+    const rawLength = request.headers.get("Content-Length");
+
+    if (
+      rawLength !== null &&
+      (
+        !/^\d+$/.test(rawLength) ||
+        Number(rawLength) > MAX_JSON_BODY_SIZE
+      )
+    ) {
+      return null;
+    }
+
+    if (!request.body) {
       return null;
     }
 
@@ -68,10 +82,10 @@ async function readBody(request) {
     }
 
     const decoded = new TextDecoder("utf-8", {
-  fatal: true
-}).decode(combined);
+      fatal: true
+    }).decode(combined);
 
-const body = JSON.parse(decoded);
+    const body = JSON.parse(decoded);
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return null;
@@ -114,11 +128,13 @@ function parseDate(value) {
     year < 1000 ||
     month < 1 ||
     month > 12 ||
+    day < 1 ||
     hour > 23 ||
     minute > 59 ||
     second > 59 ||
-    offsetHour > 23 ||
-    offsetMinute > 59
+    offsetHour > 14 ||
+    offsetMinute > 59 ||
+    (offsetHour === 14 && offsetMinute !== 0)
   ) {
     return null;
   }
@@ -127,7 +143,7 @@ function parseDate(value) {
     Date.UTC(year, month, 0)
   ).getUTCDate();
 
-  if (day < 1 || day > daysInMonth) {
+  if (day > daysInMonth) {
     return null;
   }
 
@@ -155,7 +171,6 @@ export async function handleDeadlines(request, env, user) {
   const isDeadlinesRoute =
     path === "/api/admin/deadlines";
 
-  // Détecter la route de prolongation avant de l'utiliser.
   const extensionMatch = path.match(
     /^\/api\/admin\/assignments\/(\d+)\/extension$/
   );
@@ -193,6 +208,21 @@ export async function handleDeadlines(request, env, user) {
 
   const db = env.DB;
   const ipAddress = getClientIp(request);
+
+  // Vérifier que l'administrateur existe et reste actif.
+  const activeAdmin = await db.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(userId).first();
+
+  if (!activeAdmin) {
+    return json({
+      error: "Compte administrateur inactif ou inexistant."
+    }, 403);
+  }
 
   // =====================================================
   // 1. CONSULTER LES DÉLAIS
@@ -286,8 +316,7 @@ export async function handleDeadlines(request, env, user) {
     const opensAt = openDate.toISOString();
     const closesAt = closeDate.toISOString();
 
-    // Vérifier la session active.
-
+    // Vérification initiale de la session active.
     const session = await db.prepare(`
       SELECT id
       FROM academic_sessions
@@ -302,7 +331,6 @@ export async function handleDeadlines(request, env, user) {
     }
 
     // Vérifier la correspondance classe / examen.
-
     const schoolClass = await db.prepare(`
       SELECT id
       FROM school_classes
@@ -317,7 +345,6 @@ export async function handleDeadlines(request, env, user) {
     }
 
     // Vérifier qu'une attribution existe.
-
     const assignment = await db.prepare(`
       SELECT id
       FROM assignments
@@ -337,8 +364,9 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    // La migration 0015 gère automatiquement
-    // l'historique et l'audit des modifications effectives.
+    // Les conditions sont revérifiées au moment de l'écriture.
+    // La migration 0015 gère automatiquement l'historique
+    // et l'audit des modifications effectives.
 
     const deadlineStatement = db.prepare(`
       INSERT INTO deadlines (
@@ -353,10 +381,35 @@ export async function handleDeadlines(request, env, user) {
         changed_by,
         change_ip_address
       )
-      VALUES (
+      SELECT
         ?, ?, ?, ?, ?, 1,
         CURRENT_TIMESTAMP,
         ?, ?, ?
+      WHERE EXISTS (
+        SELECT 1
+        FROM academic_sessions
+        WHERE id = ?
+          AND is_active = 1
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM school_classes
+        WHERE id = ?
+          AND exam_id = ?
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM assignments
+        WHERE session_id = ?
+          AND exam_id = ?
+          AND class_id = ?
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM users
+        WHERE id = ?
+          AND role = 'admin'
+          AND is_active = 1
       )
       ON CONFLICT(session_id, exam_id, class_id)
       DO UPDATE SET
@@ -375,7 +428,14 @@ export async function handleDeadlines(request, env, user) {
       closesAt,
       reason,
       userId,
-      ipAddress
+      ipAddress,
+      sessionId,
+      classId,
+      examId,
+      sessionId,
+      examId,
+      classId,
+      userId
     );
 
     const result = await deadlineStatement.run();
@@ -443,7 +503,6 @@ export async function handleDeadlines(request, env, user) {
     }
 
     // Vérifier l'attribution, sa session et son délai.
-
     const assignment = await db.prepare(`
       SELECT
         a.id,
@@ -493,9 +552,8 @@ export async function handleDeadlines(request, env, user) {
       }, 400);
     }
 
-    // Vérification définitive en SQL.
-    // Une autre opération a pu modifier le délai entre-temps.
-
+    // Vérification définitive en SQL :
+    // session, délai, date et administrateur actif.
     const extensionStatement = db.prepare(`
       INSERT INTO deadline_extensions (
         assignment_id,
@@ -532,13 +590,21 @@ export async function handleDeadlines(request, env, user) {
             d.closes_at
           )
         )
+        AND EXISTS (
+          SELECT 1
+          FROM users
+          WHERE id = ?
+            AND role = 'admin'
+            AND is_active = 1
+        )
     `).bind(
       newClosingAt,
       reason,
       userId,
       Number(assignmentId),
       newClosingAt,
-      newClosingAt
+      newClosingAt,
+      userId
     );
 
     // La migration 0014 génère automatiquement

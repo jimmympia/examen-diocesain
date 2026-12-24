@@ -575,10 +575,6 @@ export async function handleResults(request, env, user) {
   // 3. CONSULTATION D'UNE ANCIENNE PUBLICATION
   // =====================================================
 
-  const historyMatch = path.match(
-    /^\/api\/admin\/results\/history\/(\d+)$/
-  );
-
   if (request.method === "GET" && historyMatch) {
     const publicationId = validId(historyMatch[1]);
 

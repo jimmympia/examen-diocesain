@@ -1,17 +1,18 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <meta name="theme-color" content="#244B70">
+  <meta name="theme-color" content="#102b49">
   <meta name="description" content="Plateforme sécurisée de gestion des examens diocésains.">
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Examens">
 
-  <title>Examens Diocésains</title>
+  <title>Examens Diocésains | COSATHO</title>
 
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -22,35 +23,47 @@
 
 <header class="topbar">
   <div class="brand">
-    <div class="logo">ED</div>
-    <div>
+    <div class="brand-emblem">
+      <img src="/logo%20cosatho.png" alt="Logo COSATHO">
+    </div>
+
+    <div class="brand-copy">
+      <span class="brand-kicker">DIOCÈSE DE NKONGSAMBA</span>
       <strong>Examens Diocésains</strong>
-      <small>Gestion sécurisée des examens</small>
+      <small>Collège Saint Thomas de Manjo</small>
     </div>
   </div>
 
-  <button
-    type="button"
-    id="installAppButton"
-    class="secondary hidden">
-    📲 Installer l'application
-  </button>
+  <div class="topbar-actions">
+    <span class="institution-status">
+      <span class="status-dot"></span>
+      Plateforme sécurisée
+    </span>
 
-  <button
-    type="button"
-    id="themeToggle"
-    class="secondary theme-toggle"
-    aria-label="Activer le mode sombre"
-    title="Changer le thème">
-    🌙 Mode sombre
-  </button>
+    <button
+      type="button"
+      id="installAppButton"
+      class="secondary install-button hidden">
+      Installer l'application
+    </button>
+
+    <button
+      type="button"
+      id="themeToggle"
+      class="secondary theme-toggle"
+      aria-label="Activer le mode sombre"
+      title="Changer le thème">
+      Mode sombre
+    </button>
+  </div>
 </header>
 
 <main class="container">
 
   <section class="intro">
-    <h1>Bienvenue</h1>
-    <p>Plateforme de gestion des examens diocésains.</p>
+    <div class="intro-kicker">ESPACE NUMÉRIQUE INSTITUTIONNEL</div>
+    <h1>Bienvenue sur votre plateforme d'examens</h1>
+    <p>Un espace unique pour organiser, suivre et gérer les examens diocésains.</p>
   </section>
 
   <div
@@ -60,110 +73,80 @@
     aria-live="polite">
   </div>
 
-  <section id="loading" class="panel">
+  <section id="loading" class="panel auth-panel">
+    <div class="loading-mark"></div>
     <p>Vérification de la connexion...</p>
   </section>
 
   <!-- INITIALISATION -->
-  <section id="setupPanel" class="panel hidden">
-    <h2>Initialisation de l'administration</h2>
-
-    <p class="help">
-      Crée le premier compte administrateur. Le secret d'initialisation
-      doit être configuré dans les paramètres Cloudflare.
-    </p>
+  <section id="setupPanel" class="panel auth-panel hidden">
+    <div class="auth-heading">
+      <span class="section-eyebrow">PREMIÈRE CONFIGURATION</span>
+      <h2>Initialisation de l'administration</h2>
+      <p class="help">
+        Crée le premier compte administrateur. Le secret d'initialisation
+        doit être configuré dans les paramètres Cloudflare.
+      </p>
+    </div>
 
     <form id="setupForm">
-
       <label for="setupSecret">Secret d'initialisation</label>
-      <input
-        id="setupSecret"
-        type="password"
-        required
-        autocomplete="off">
+      <input id="setupSecret" type="password" required autocomplete="off">
 
       <label for="setupName">Nom complet</label>
-      <input
-        id="setupName"
-        type="text"
-        minlength="2"
-        maxlength="100"
-        required
-        autocomplete="name">
+      <input id="setupName" type="text" minlength="2" maxlength="100"
+        required autocomplete="name">
 
       <label for="setupUsername">Identifiant</label>
-      <input
-        id="setupUsername"
-        type="text"
-        minlength="3"
-        maxlength="40"
-        pattern="[a-zA-Z0-9._-]+"
-        required
-        autocomplete="username">
+      <input id="setupUsername" type="text" minlength="3" maxlength="40"
+        pattern="[a-zA-Z0-9._-]+" required autocomplete="username">
 
       <label for="setupPassword">Mot de passe</label>
-      <input
-        id="setupPassword"
-        type="password"
-        minlength="12"
-        maxlength="200"
-        required
-        autocomplete="new-password">
+      <input id="setupPassword" type="password" minlength="12" maxlength="200"
+        required autocomplete="new-password">
 
       <button type="submit">Créer l'administrateur</button>
     </form>
   </section>
 
   <!-- CONNEXION -->
-  <section id="loginPanel" class="panel hidden">
-    <h2>Connexion</h2>
+  <section id="loginPanel" class="panel auth-panel hidden">
+    <div class="auth-heading">
+      <span class="section-eyebrow">ACCÈS SÉCURISÉ</span>
+      <h2>Connexion à la plateforme</h2>
+      <p class="help">Identifie-toi pour accéder à ton espace de travail.</p>
+    </div>
 
     <form id="loginForm">
-
       <label for="username">Identifiant</label>
-      <input
-        id="username"
-        type="text"
-        required
-        autocomplete="username">
+      <input id="username" type="text" required autocomplete="username">
 
       <label for="password">Mot de passe</label>
-      <input
-        id="password"
-        type="password"
-        required
-        autocomplete="current-password">
+      <input id="password" type="password" required autocomplete="current-password">
 
       <button type="submit">Se connecter</button>
     </form>
   </section>
 
   <!-- CHANGEMENT DU MOT DE PASSE -->
-  <section id="passwordPanel" class="panel hidden">
-    <h2>Changer le mot de passe</h2>
-
-    <p class="help">
-      Indique ton mot de passe actuel et choisis un nouveau
-      mot de passe d'au moins 6 caractères.
-    </p>
+  <section id="passwordPanel" class="panel auth-panel hidden">
+    <div class="auth-heading">
+      <span class="section-eyebrow">SÉCURITÉ DU COMPTE</span>
+      <h2>Changer le mot de passe</h2>
+      <p class="help">
+        Indique ton mot de passe actuel et choisis un nouveau
+        mot de passe d'au moins 6 caractères.
+      </p>
+    </div>
 
     <form id="passwordForm">
-
       <label for="currentPassword">Mot de passe actuel</label>
-      <input
-        id="currentPassword"
-        type="password"
-        required
+      <input id="currentPassword" type="password" required
         autocomplete="current-password">
 
       <label for="newPassword">Nouveau mot de passe</label>
-      <input
-        id="newPassword"
-        type="password"
-        minlength="6"
-        maxlength="200"
-        required
-        autocomplete="new-password">
+      <input id="newPassword" type="password" minlength="6" maxlength="200"
+        required autocomplete="new-password">
 
       <button type="submit">Modifier le mot de passe</button>
     </form>
@@ -172,253 +155,301 @@
   <!-- TABLEAU DE BORD -->
   <section id="dashboardPanel" class="hidden">
 
-    <div class="panel dashboard-heading">
-      <div>
-        <h2>Tableau de bord</h2>
+    <div class="dashboard-heading">
+      <div class="dashboard-heading-copy">
+        <span class="section-eyebrow">ESPACE DE GESTION</span>
+        <h1>Tableau de bord</h1>
         <p id="userInfo"></p>
       </div>
 
-      <button
-        type="button"
-        id="logoutButton"
-        class="secondary">
-        Se déconnecter
-      </button>
+      <div class="dashboard-heading-actions">
+        <span class="dashboard-secure-label">
+          <span class="status-dot"></span>
+          Session sécurisée
+        </span>
+
+        <button type="button" id="logoutButton" class="secondary logout-button">
+          Se déconnecter
+        </button>
+      </div>
     </div>
 
     <!-- ESPACE ADMINISTRATEUR -->
-    <section id="adminDashboard" class="hidden">
+    <section id="adminDashboard" class="workspace workspace-admin hidden">
 
-      <div class="panel">
-        <h2>Administration</h2>
+      <aside class="workspace-sidebar">
+        <div class="sidebar-heading">
+          <span class="sidebar-overline">ESPACE DE PILOTAGE</span>
+          <h2>Administration</h2>
+          <p>Gestion des examens diocésains</p>
+        </div>
 
-        <p class="help">
-          Gestion générale des examens diocésains.
-        </p>
+        <div class="sidebar-divider"></div>
 
-        <nav
-          id="adminNavigation"
-          class="dashboard-navigation"
+        <nav id="adminNavigation" class="dashboard-navigation"
           aria-label="Navigation administrateur">
 
+          <span class="nav-section-label">PILOTAGE</span>
+
           <button type="button" data-view="adminOverview">
-            Vue générale
+            <span class="nav-icon">⌂</span>
+            <span>Vue générale</span>
           </button>
 
           <button type="button" data-view="sessionsView">
-            Sessions
+            <span class="nav-icon">▦</span>
+            <span>Sessions</span>
           </button>
 
+          <span class="nav-section-label">ORGANISATION</span>
+
           <button type="button" data-view="teachersView">
-            Enseignants
+            <span class="nav-icon">♙</span>
+            <span>Enseignants</span>
           </button>
 
           <button type="button" data-view="academicsView">
-            Matières et attributions
+            <span class="nav-icon">▤</span>
+            <span>Matières et attributions</span>
           </button>
 
           <button type="button" data-view="candidatesView">
-            Candidats
-          </button>
-
-          <button type="button" data-view="deadlinesView">
-            Délais
-          </button>
-
-          <button type="button" data-view="progressView">
-            Progression
-          </button>
-
-          <button type="button" data-view="correctionsView">
-            Corrections
-          </button>
-
-          <button type="button" data-view="resultsView">
-            Résultats
-          </button>
-
-          <button type="button" data-view="statisticsView">
-            Statistiques
+            <span class="nav-icon">♧</span>
+            <span>Candidats</span>
           </button>
 
           <button type="button" data-view="roomsView">
-            Tirage des salles
+            <span class="nav-icon">▦</span>
+            <span>Tirage des salles</span>
           </button>
 
+          <span class="nav-section-label">SUIVI DES EXAMENS</span>
+
+          <button type="button" data-view="deadlinesView">
+            <span class="nav-icon">◷</span>
+            <span>Délais</span>
+          </button>
+
+          <button type="button" data-view="progressView">
+            <span class="nav-icon">▥</span>
+            <span>Progression</span>
+          </button>
+
+          <button type="button" data-view="correctionsView">
+            <span class="nav-icon">✓</span>
+            <span>Corrections</span>
+          </button>
+
+          <button type="button" data-view="resultsView">
+            <span class="nav-icon">▧</span>
+            <span>Résultats</span>
+          </button>
+
+          <button type="button" data-view="statisticsView">
+            <span class="nav-icon">◫</span>
+            <span>Statistiques</span>
+          </button>
         </nav>
+
+        <div class="sidebar-footer">
+          <div class="sidebar-footer-mark">COSATHO</div>
+          <small>Excellence · Rigueur · Réussite</small>
+        </div>
+      </aside>
+
+      <div class="workspace-content">
+
+        <section id="adminOverview" class="panel dashboard-view">
+          <div class="view-heading">
+            <span class="section-eyebrow">SYNTHÈSE INSTITUTIONNELLE</span>
+            <h2>Vue générale</h2>
+            <p>Vue d'ensemble de l'organisation et du suivi des examens.</p>
+          </div>
+          <div id="adminSummary">
+            <p class="help">Chargement des informations...</p>
+          </div>
+        </section>
+
+        <section id="sessionsView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">ORGANISATION</span>
+            <h2>Sessions académiques</h2>
+          </div>
+          <div id="sessionsContent"></div>
+        </section>
+
+        <section id="teachersView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">RESSOURCES HUMAINES</span>
+            <h2>Gestion des enseignants</h2>
+          </div>
+          <div id="teachersContent"></div>
+        </section>
+
+        <section id="academicsView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">ORGANISATION PÉDAGOGIQUE</span>
+            <h2>Matières et attributions</h2>
+          </div>
+          <div id="academicsContent"></div>
+        </section>
+
+        <section id="candidatesView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">INSCRIPTIONS</span>
+            <h2>Gestion des candidats</h2>
+          </div>
+          <div id="candidatesContent"></div>
+        </section>
+
+        <section id="deadlinesView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">CALENDRIER</span>
+            <h2>Délais de saisie</h2>
+          </div>
+          <div id="deadlinesContent"></div>
+        </section>
+
+        <section id="progressView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">SUIVI OPÉRATIONNEL</span>
+            <h2>Progression des saisies</h2>
+          </div>
+          <div id="progressContent"></div>
+        </section>
+
+        <section id="correctionsView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">CONTRÔLE ET VALIDATION</span>
+            <h2>Demandes de correction</h2>
+          </div>
+          <div id="correctionsContent"></div>
+        </section>
+
+        <section id="resultsView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">PUBLICATIONS OFFICIELLES</span>
+            <h2>Résultats et publications</h2>
+          </div>
+          <div id="resultsContent"></div>
+        </section>
+
+        <section id="statisticsView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">ANALYSE</span>
+            <h2>Statistiques des examens</h2>
+          </div>
+          <div id="statisticsContent">
+            <p class="help">Les statistiques seront affichées ici.</p>
+          </div>
+        </section>
+
+        <section id="roomsView" class="panel dashboard-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">ORGANISATION MATÉRIELLE</span>
+            <h2>Tirage au sort des salles</h2>
+            <p>
+              Effectue le tirage global des candidats dans les cinq salles.
+              Chaque salle dispose de vingt bancs de deux places.
+            </p>
+          </div>
+          <div id="roomsContent">
+            <p class="help">
+              Sélectionne cette rubrique pour gérer les tirages des salles.
+            </p>
+          </div>
+        </section>
+
       </div>
-
-      <!-- VUE GENERALE -->
-      <section id="adminOverview" class="panel dashboard-view">
-        <h2>Vue générale</h2>
-
-        <div id="adminSummary">
-          <p class="help">Chargement des informations...</p>
-        </div>
-      </section>
-
-      <!-- SESSIONS -->
-      <section id="sessionsView" class="panel dashboard-view hidden">
-        <h2>Sessions académiques</h2>
-        <div id="sessionsContent"></div>
-      </section>
-
-      <!-- ENSEIGNANTS -->
-      <section id="teachersView" class="panel dashboard-view hidden">
-        <h2>Gestion des enseignants</h2>
-        <div id="teachersContent"></div>
-      </section>
-
-      <!-- MATIERES ET ATTRIBUTIONS -->
-      <section id="academicsView" class="panel dashboard-view hidden">
-        <h2>Matières et attributions</h2>
-        <div id="academicsContent"></div>
-      </section>
-
-      <!-- CANDIDATS -->
-      <section id="candidatesView" class="panel dashboard-view hidden">
-        <h2>Gestion des candidats</h2>
-        <div id="candidatesContent"></div>
-      </section>
-
-      <!-- DELAIS -->
-      <section id="deadlinesView" class="panel dashboard-view hidden">
-        <h2>Délais de saisie</h2>
-        <div id="deadlinesContent"></div>
-      </section>
-
-      <!-- PROGRESSION -->
-      <section id="progressView" class="panel dashboard-view hidden">
-        <h2>Progression des saisies</h2>
-        <div id="progressContent"></div>
-      </section>
-
-      <!-- CORRECTIONS -->
-      <section id="correctionsView" class="panel dashboard-view hidden">
-        <h2>Demandes de correction</h2>
-        <div id="correctionsContent"></div>
-      </section>
-
-      <!-- RESULTATS -->
-      <section id="resultsView" class="panel dashboard-view hidden">
-        <h2>Résultats et publications</h2>
-        <div id="resultsContent"></div>
-      </section>
-
-      <!-- STATISTIQUES -->
-      <section id="statisticsView" class="panel dashboard-view hidden">
-        <h2>Statistiques des examens</h2>
-
-        <div id="statisticsContent">
-          <p class="help">
-            Les statistiques seront affichées ici.
-          </p>
-        </div>
-      </section>
-
-      <!-- TIRAGE DES SALLES -->
-      <section id="roomsView" class="panel dashboard-view hidden">
-        <h2>Tirage au sort des salles</h2>
-
-        <p class="help">
-          Effectue le tirage aléatoire des candidats dans les cinq salles.
-          Chaque salle dispose de vingt bancs de deux places.
-          Deux candidats d'une même classe ne peuvent pas occuper
-          le même banc.
-        </p>
-
-        <div id="roomsContent">
-          <p class="help">
-            Sélectionne cette rubrique pour gérer les tirages des salles.
-          </p>
-        </div>
-      </section>
-
     </section>
 
     <!-- ESPACE ENSEIGNANT -->
-    <section id="teacherDashboard" class="hidden">
+    <section id="teacherDashboard" class="workspace workspace-teacher hidden">
 
-      <div class="panel">
-        <h2>Espace enseignant</h2>
+      <aside class="workspace-sidebar">
+        <div class="sidebar-heading">
+          <span class="sidebar-overline">ESPACE PERSONNEL</span>
+          <h2>Espace enseignant</h2>
+          <p>Suivi pédagogique et saisie des notes</p>
+        </div>
 
-        <p class="help">
-          Consulte tes attributions et saisis les notes des candidats
-          à partir de leurs numéros de table.
-        </p>
+        <div class="sidebar-divider"></div>
 
-        <nav
-          id="teacherNavigation"
-          class="dashboard-navigation"
+        <nav id="teacherNavigation" class="dashboard-navigation"
           aria-label="Navigation enseignant">
 
+          <span class="nav-section-label">MON ESPACE</span>
+
           <button type="button" data-view="teacherOverview">
-            Mes attributions
+            <span class="nav-icon">▤</span>
+            <span>Mes attributions</span>
           </button>
 
           <button type="button" data-view="teacherMarksView">
-            Saisie des notes
+            <span class="nav-icon">✎</span>
+            <span>Saisie des notes</span>
           </button>
 
           <button type="button" data-view="teacherCorrectionsView">
-            Corrections
+            <span class="nav-icon">✓</span>
+            <span>Corrections</span>
           </button>
-
         </nav>
+
+        <div class="sidebar-footer">
+          <div class="sidebar-footer-mark">COSATHO</div>
+          <small>Excellence · Rigueur · Réussite</small>
+        </div>
+      </aside>
+
+      <div class="workspace-content">
+
+        <section id="teacherOverview" class="panel teacher-view">
+          <div class="view-heading">
+            <span class="section-eyebrow">SUIVI PÉDAGOGIQUE</span>
+            <h2>Mes attributions</h2>
+          </div>
+          <div id="teacherAssignmentsContent"></div>
+        </section>
+
+        <section id="teacherMarksView" class="panel teacher-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">SAISIE ET ENREGISTREMENT</span>
+            <h2>Saisie des notes</h2>
+          </div>
+          <div id="teacherMarksContent"></div>
+        </section>
+
+        <section id="teacherCorrectionsView" class="panel teacher-view hidden">
+          <div class="view-heading">
+            <span class="section-eyebrow">SUIVI DES DEMANDES</span>
+            <h2>Demandes de correction</h2>
+          </div>
+          <div id="teacherCorrectionsContent"></div>
+        </section>
+
       </div>
-
-      <!-- ATTRIBUTIONS -->
-      <section id="teacherOverview" class="panel teacher-view">
-        <h2>Mes attributions</h2>
-        <div id="teacherAssignmentsContent"></div>
-      </section>
-
-      <!-- SAISIE DES NOTES -->
-      <section id="teacherMarksView" class="panel teacher-view hidden">
-        <h2>Saisie des notes</h2>
-        <div id="teacherMarksContent"></div>
-      </section>
-
-      <!-- CORRECTIONS ENSEIGNANT -->
-      <section id="teacherCorrectionsView" class="panel teacher-view hidden">
-        <h2>Demandes de correction</h2>
-        <div id="teacherCorrectionsContent"></div>
-      </section>
-
     </section>
 
   </section>
 
-  <!-- PIED DE PAGE -->
   <footer>
-    <p>
-      Examens Diocésains · Accès réservé aux utilisateurs autorisés
-    </p>
-
-    <p id="connectionStatus">
-      Connexion en cours...
-    </p>
+    <p>Examens Diocésains · Diocèse de Nkongsamba</p>
+    <p id="connectionStatus">Connexion en cours...</p>
+    <small>Collège Saint Thomas de Manjo · Plateforme réservée aux utilisateurs autorisés</small>
   </footer>
 
 </main>
 
-<!-- BIBLIOTHEQUE EXCEL -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-
-<!-- APPLICATION -->
 <script src="/app.js" defer></script>
 
-<!-- SERVICE WORKER -->
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/sw.js")
-        .then(() => {
-          console.log("Application prête.");
-        })
-        .catch(error => {
-          console.error("Erreur service worker :", error);
-        });
+        .then(() => console.log("Application prête."))
+        .catch(error => console.error("Erreur service worker :", error));
     });
   }
 </script>

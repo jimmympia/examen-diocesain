@@ -36,15 +36,15 @@ async function readBody(request) {
 
     const contentLength = request.headers.get("Content-Length");
 
-if (
-  contentLength !== null &&
-  (
-    !/^\d+$/.test(contentLength) ||
-    Number(contentLength) > MAX_JSON_BODY_SIZE
-  )
-) {
-  return null;
-}
+    if (
+      contentLength !== null &&
+      (
+        !/^\d+$/.test(contentLength) ||
+        Number(contentLength) > MAX_JSON_BODY_SIZE
+      )
+    ) {
+      return null;
+    }
 
     if (!request.body) {
       return null;
@@ -473,9 +473,52 @@ export async function handleCandidates(request, env, user) {
         ...candidate
       };
 
-      statements.push(
+      // Inscrire le candidat en revérifiant les autorisations
+      // et l'état actif de la session au moment de l'insertion.
 
-      
+      statements.push(
+        db.prepare(`
+          INSERT INTO candidates (
+            session_id,
+            class_id,
+            table_number,
+            last_name,
+            first_name,
+            sex
+          )
+          SELECT ?, ?, ?, ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1
+            FROM users
+            WHERE id = ?
+              AND role = 'admin'
+              AND is_active = 1
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM academic_sessions
+            WHERE id = ?
+              AND is_active = 1
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM school_classes
+            WHERE id = ?
+              AND exam_id = ?
+          )
+        `).bind(
+          sessionId,
+          classId,
+          tableNumber,
+          candidate.lastName,
+          candidate.firstName,
+          candidate.sex,
+          userId,
+          sessionId,
+          classId,
+          examId
+        )
+      );
 
       // Journaliser précisément le candidat inséré.
 
@@ -550,7 +593,7 @@ export async function handleCandidates(request, env, user) {
 
       return json({
         error:
-          "L'importation a échoué. Aucune inscription du lot ne doit être conservée."
+          "L'importation a échoué. Vérifiez l'état des inscriptions avant de relancer."
       }, 500);
     }
   }
@@ -701,6 +744,7 @@ export async function handleCandidates(request, env, user) {
         const details = {
           sessionId,
           classId,
+          examId: schoolClass.exam_id,
           tableNumber,
           lastName,
           firstName,
@@ -710,45 +754,45 @@ export async function handleCandidates(request, env, user) {
         const results = await db.batch([
           db.prepare(`
             INSERT INTO candidates (
-  session_id,
-  class_id,
-  table_number,
-  last_name,
-  first_name,
-  sex
-)
-SELECT ?, ?, ?, ?, ?, ?
-WHERE EXISTS (
-  SELECT 1
-  FROM users
-  WHERE id = ?
-    AND role = 'admin'
-    AND is_active = 1
-)
-AND EXISTS (
-  SELECT 1
-  FROM academic_sessions
-  WHERE id = ?
-    AND is_active = 1
-)
-AND EXISTS (
-  SELECT 1
-  FROM school_classes c
-  JOIN exams e ON e.id = c.exam_id
-  WHERE c.id = ?
-    AND e.id = ?
-)
+              session_id,
+              class_id,
+              table_number,
+              last_name,
+              first_name,
+              sex
+            )
+            SELECT ?, ?, ?, ?, ?, ?
+            WHERE EXISTS (
+              SELECT 1
+              FROM users
+              WHERE id = ?
+                AND role = 'admin'
+                AND is_active = 1
+            )
+            AND EXISTS (
+              SELECT 1
+              FROM academic_sessions
+              WHERE id = ?
+                AND is_active = 1
+            )
+            AND EXISTS (
+              SELECT 1
+              FROM school_classes c
+              JOIN exams e ON e.id = c.exam_id
+              WHERE c.id = ?
+                AND e.id = ?
+            )
           `).bind(
             sessionId,
             classId,
             tableNumber,
             lastName,
             firstName,
-            sex
+            sex,
             userId,
-sessionId,
-classId,
-examId
+            sessionId,
+            classId,
+            schoolClass.exam_id
           ),
 
           db.prepare(`

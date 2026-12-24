@@ -1207,71 +1207,91 @@ function renderRooms() {
   loadRoomDrawHistory();
 }
 
+
 async function loadRoomDrawHistory() {
   const target = $("roomDrawHistory");
   if (!target) return;
 
   target.innerHTML = `<p class="help">Chargement des tirages...</p>`;
 
-  const data = await api("/api/admin/rooms/draws");
-  currentRoomDraws = findArray(data, ["draws"]);
+  try {
+    const data = await api("/api/admin/rooms/draws");
 
-  if (!currentRoomDraws.length) {
+    currentRoomDraws = findArray(data, ["draws"]);
+
+    if (!currentRoomDraws.length) {
+      target.innerHTML = `
+        <p class="help">Aucun tirage n'a encore été créé.</p>
+      `;
+      return;
+    }
+
     target.innerHTML = `
-      <p class="help">Aucun tirage n'a encore été créé.</p>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Session</th>
+              <th>Portée</th>
+              <th>Candidats</th>
+              <th>Statut</th>
+              <th>Date de création</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${currentRoomDraws.map(draw => {
+              const session = (currentSessions || []).find(
+                row => Number(row.id) === Number(draw.session_id)
+              );
+
+              const isGlobal =
+                draw.is_global === 1 ||
+                draw.is_global === true;
+
+              const exam = currentAcademicData?.exams?.find(
+                row => Number(row.id) === Number(draw.exam_id)
+              );
+
+              return `
+                <tr>
+                  <td>${escapeHtml(draw.id)}</td>
+                  <td>${escapeHtml(session?.name || draw.session_id)}</td>
+                  <td>
+                    ${isGlobal
+                      ? "Tous les examens et toutes les classes"
+                      : escapeHtml(exam?.name || draw.exam_id)}
+                  </td>
+                  <td>${escapeHtml(draw.candidate_count ?? "—")}</td>
+                  <td>${draw.status === "frozen" ? "Validé" : "Brouillon"}</td>
+                  <td>${escapeHtml(formatDate(draw.created_at))}</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="secondary"
+                      data-action="view-room-draw"
+                      data-id="${escapeHtml(draw.id)}"
+                    >
+                      Consulter
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
     `;
-    return;
+  } catch (error) {
+    console.error("Erreur de chargement de l'historique :", error);
+
+    target.innerHTML = `
+      <p class="help">Impossible de charger l'historique des tirages.</p>
+    `;
   }
-
-  target.innerHTML = `
-    <div class="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th>N°</th>
-            <th>Session</th>
-            <th>Examen</th>
-            <th>Candidats</th>
-            <th>Statut</th>
-            <th>Date de création</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${currentRoomDraws.map(draw => {
-            const session = currentSessions.find(
-              row => Number(row.id) === Number(draw.session_id)
-            );
-            const exam = currentAcademicData?.exams?.find(
-              row => Number(row.id) === Number(draw.exam_id)
-            );
-
-            return `
-              <tr>
-                <td>${escapeHtml(draw.id)}</td>
-                <td>${escapeHtml(session?.name || draw.session_id)}</td>
-                <td>${escapeHtml(exam?.name || draw.exam_id)}</td>
-                <td>${escapeHtml(draw.candidate_count ?? "—")}</td>
-                <td>${draw.status === "frozen" ? "Validé" : "Brouillon"}</td>
-                <td>${escapeHtml(formatDate(draw.created_at))}</td>
-                <td>
-                  <button
-                    type="button"
-                    class="secondary"
-                    data-action="view-room-draw"
-                    data-id="${escapeHtml(draw.id)}"
-                  >
-                    Consulter
-                  </button>
-                </td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
 }
+
 
 async function generateRoomDraw() {
   const sessionId = Number($("roomDrawSession")?.value);
@@ -1436,7 +1456,7 @@ async function viewRoomDraw(drawId) {
 
     <p>
       Session : <strong>${escapeHtml(session?.name || draw.session_id || "—")}</strong><br>
-      Examen : <strong>${escapeHtml(exam?.name || draw.exam_id || "—")}</strong><br>
+      Portée : <strong>Tous les examens et toutes les classes</strong><br>
       Candidats : <strong>${escapeHtml(data.candidate_count ?? 0)}</strong><br>
       Places libres : <strong>${escapeHtml(data.empty_seats ?? 0)}</strong>
     </p>
@@ -1479,9 +1499,9 @@ async function viewRoomDraw(drawId) {
         <hr>
       </header>
 
-      <h2>PLAN DE RÉPARTITION DES CANDIDATS</h2>
+      <h2>PLAN GLOBAL DE RÉPARTITION DES CANDIDATS</h2>
       <p>Session : ${escapeHtml(session?.name || draw.session_id || "—")}</p>
-      <p>Examen : ${escapeHtml(exam?.name || draw.exam_id || "—")}</p>
+      <p>Portée : Tous les examens et toutes les classes</p>
       <p>
         Tirage n° ${escapeHtml(draw.id)}
         — ${frozen ? "VALIDÉ" : "BROUILLON"}

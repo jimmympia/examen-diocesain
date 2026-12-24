@@ -135,6 +135,11 @@ async function readBody(request) {
 
   try {
     const contentLength = request.headers.get("Content-Length");
+    const contentType = request.headers.get("Content-Type") || "";
+
+if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+  return null;
+}
 
     if (contentLength !== null) {
       if (

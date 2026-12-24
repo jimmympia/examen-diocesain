@@ -1117,6 +1117,47 @@ async function generateCandidateList(type) {
 // TIRAGE AU SORT DES SALLES
 // ============================================================
 
+async function loadRoomDrawSessions() {
+  const select = document.getElementById("roomDrawSession");
+
+  if (!select) return;
+
+  try {
+    const response = await api("/api/admin/sessions");
+    const sessions = response.sessions || response;
+
+    if (!Array.isArray(sessions) || sessions.length === 0) {
+      select.innerHTML = `
+        <option value="">Aucune session disponible</option>
+      `;
+      return;
+    }
+
+    select.innerHTML = `
+      <option value="">Sélectionner une session</option>
+      ${sessions.map(session => `
+        <option value="${session.id}">
+          ${escapeHtml(session.name || session.label || session.year || session.id)}
+        </option>
+      `).join("")}
+    `;
+
+    const activeSession = sessions.find(
+      session => session.is_active === 1 || session.is_active === true
+    );
+
+    if (activeSession) {
+      select.value = String(activeSession.id);
+    }
+  } catch (error) {
+    console.error("Erreur chargement sessions :", error);
+
+    select.innerHTML = `
+      <option value="">Erreur de chargement des sessions</option>
+    `;
+  }
+}
+
 function renderRooms() {
   const content = document.getElementById("roomsContent");
 

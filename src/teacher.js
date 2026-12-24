@@ -58,6 +58,11 @@ function laterDate(first, second) {
 
 async function readBody(request) {
   try {
+    const contentType = request.headers.get("Content-Type") || "";
+
+if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+  return null;
+}
     const contentLengthHeader = request.headers.get("Content-Length");
 
     if (contentLengthHeader !== null) {

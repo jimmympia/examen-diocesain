@@ -1,5 +1,5 @@
 
-const PASSWORD_ITERATIONS = 100000;
+const PASSWORD_ITERATIONS = 120000;
 const MAX_JSON_BODY_SIZE = 16 * 1024;
 
 function jsonResponse(data, status = 200) {
@@ -55,18 +55,33 @@ async function hashPassword(password, salt) {
 }
 
 function validUsername(username) {
-  return typeof username === "string" &&
-    /^[a-zA-Z0-9._-]{3,40}$/.test(username);
+  return (
+    typeof username === "string" &&
+    /^[a-zA-Z0-9._-]{3,40}$/.test(username.trim())
+  );
 }
 
 function validTeacherName(name) {
-  return typeof name === "string" &&
-    name.trim().length >= 2 &&
-    name.trim().length <= 100;
+  if (typeof name !== "string") {
+    return false;
+  }
+
+  const normalized = name.trim().replace(/\s+/g, " ");
+
+  return (
+    normalized.length >= 2 &&
+    normalized.length <= 100 &&
+    !/[\u0000-\u001F\u007F]/.test(normalized)
+  );
 }
 
 function validId(value) {
-  return Number.isSafeInteger(value) && value > 0;
+  return (
+    (typeof value === "number" || typeof value === "string") &&
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
 }
 
 function getClientIp(request) {
@@ -86,25 +101,33 @@ async function readBody(request) {
       }
     }
 
-    if (!request.body) return null;
+    if (!request.body) {
+      return null;
+    }
 
     const reader = request.body.getReader();
     const chunks = [];
     let totalSize = 0;
 
-    while (true) {
-      const { done, value } = await reader.read();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
 
-      if (done) break;
+        if (done) {
+          break;
+        }
 
-      totalSize += value.byteLength;
+        totalSize += value.byteLength;
 
-      if (totalSize > MAX_JSON_BODY_SIZE) {
-        await reader.cancel();
-        return null;
+        if (totalSize > MAX_JSON_BODY_SIZE) {
+          await reader.cancel();
+          return null;
+        }
+
+        chunks.push(value);
       }
-
-      chunks.push(value);
+    } finally {
+      reader.releaseLock();
     }
 
     const bytes = new Uint8Array(totalSize);
@@ -139,28 +162,104 @@ async function readBody(request) {
 export async function handleAdmin(request, env, user) {
   const url = new URL(request.url);
   const path = url.pathname;
-  const db = env.DB;
+  const method = request.method;
 
-  const adminId = Number(user.id ?? user.user_id);
+  // =====================================================
+  // IDENTIFICATION DES ROUTES ADMINISTRATIVES
+  // =====================================================
+
+  const isTeachersRoute =
+    path === "/api/admin/teachers";
+
+  const statusMatch = path.match(
+    /^\/api\/admin\/teachers\/(\d+)\/status$/
+  );
+
+  const resetMatch = path.match(
+    /^\/api\/admin\/teachers\/(\d+)\/reset-password$/
+  );
+
+  const isAdminRoute =
+    isTeachersRoute ||
+    Boolean(statusMatch) ||
+    Boolean(resetMatch);
+
+  // Les autres routes sont traitées par leurs modules.
+  if (!isAdminRoute) {
+    return null;
+  }
+
+  // =====================================================
+  // CONTRÔLE DES MÉTHODES HTTP
+  // =====================================================
+
+  const allowedMethod =
+    isTeachersRoute
+      ? ["GET", "POST"].includes(method)
+      : statusMatch
+        ? method === "PATCH"
+        : method === "POST";
+
+  if (!allowedMethod) {
+    return jsonResponse({
+      error: "Méthode non autorisée."
+    }, 405);
+  }
+
+  // =====================================================
+  // AUTHENTIFICATION ADMINISTRATEUR
+  // =====================================================
+
+  if (!user) {
+    return jsonResponse({
+      error: "Authentification requise."
+    }, 401);
+  }
+
+  const rawAdminId = user.id ?? user.user_id;
 
   if (
     user.role !== "admin" ||
-    !Number.isSafeInteger(adminId) ||
-    adminId <= 0
+    !validId(rawAdminId)
   ) {
     return jsonResponse({
       error: "Accès réservé à l'administrateur."
     }, 403);
   }
 
+  const adminId = Number(rawAdminId);
+  const db = env.DB;
+
+  if (!db) {
+    return jsonResponse({
+      error: "Base de données indisponible."
+    }, 500);
+  }
+
+  // Vérifier que le compte administrateur existe
+  // toujours et qu'il est actif.
+  const activeAdmin = await db.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(adminId).first();
+
+  if (!activeAdmin) {
+    return jsonResponse({
+      error: "Compte administrateur inactif ou inexistant."
+    }, 403);
+  }
+
   // =====================================================
-  // LISTE DES ENSEIGNANTS
+  // 1. LISTE DES ENSEIGNANTS
   // GET /api/admin/teachers
   // =====================================================
 
   if (
-    path === "/api/admin/teachers" &&
-    request.method === "GET"
+    isTeachersRoute &&
+    method === "GET"
   ) {
     const result = await db.prepare(`
       SELECT
@@ -173,7 +272,9 @@ export async function handleAdmin(request, env, user) {
         created_at
       FROM users
       WHERE role IN ('teacher', 'admin')
-      ORDER BY full_name COLLATE NOCASE
+      ORDER BY
+        full_name COLLATE NOCASE,
+        id
     `).all();
 
     return jsonResponse({
@@ -182,13 +283,13 @@ export async function handleAdmin(request, env, user) {
   }
 
   // =====================================================
-  // CRÉATION D'UN ENSEIGNANT
+  // 2. CRÉATION D'UN ENSEIGNANT
   // POST /api/admin/teachers
   // =====================================================
 
   if (
-    path === "/api/admin/teachers" &&
-    request.method === "POST"
+    isTeachersRoute &&
+    method === "POST"
   ) {
     const body = await readBody(request);
 
@@ -203,8 +304,11 @@ export async function handleAdmin(request, env, user) {
     }
 
     const username = body.username.trim();
-    const fullName = body.fullName.trim();
+    const fullName = body.fullName
+      .trim()
+      .replace(/\s+/g, " ");
 
+    // Mot de passe initial imposé.
     const initialPassword = "123456";
     const salt = toBase64(randomBytes(16));
 
@@ -233,6 +337,7 @@ export async function handleAdmin(request, env, user) {
           salt
         ),
 
+        // Journalisation de la création.
         db.prepare(`
           INSERT INTO audit_logs (
             user_id,
@@ -287,7 +392,7 @@ export async function handleAdmin(request, env, user) {
 
       return jsonResponse({
         success: true,
-        message: "Enseignant créé. Mot de passe initial : 123456.",
+        message: "Enseignant créé. Mot de passe initial : 123456. Il devra le changer à sa première connexion.",
         teacherId
       }, 201);
 
@@ -301,7 +406,7 @@ export async function handleAdmin(request, env, user) {
         message.includes("constraint")
       ) {
         return jsonResponse({
-          error: "Cet identifiant existe déjà."
+          error: "Cet identifiant existe déjà ou les données ne respectent pas les contraintes."
         }, 409);
       }
 
@@ -314,17 +419,13 @@ export async function handleAdmin(request, env, user) {
   }
 
   // =====================================================
-  // ACTIVATION OU DÉSACTIVATION
+  // 3. ACTIVATION OU DÉSACTIVATION
   // PATCH /api/admin/teachers/:id/status
   // =====================================================
 
-  const statusMatch = path.match(
-    /^\/api\/admin\/teachers\/(\d+)\/status$/
-  );
-
   if (
     statusMatch &&
-    request.method === "PATCH"
+    method === "PATCH"
   ) {
     const teacherId = Number(statusMatch[1]);
     const body = await readBody(request);
@@ -340,7 +441,9 @@ export async function handleAdmin(request, env, user) {
     }
 
     const teacher = await db.prepare(`
-      SELECT id, is_active
+      SELECT
+        id,
+        is_active
       FROM users
       WHERE id = ?
         AND role = 'teacher'
@@ -373,8 +476,9 @@ export async function handleAdmin(request, env, user) {
     const statements = [
       db.prepare(`
         UPDATE users
-        SET is_active = ?,
-            updated_at = CURRENT_TIMESTAMP
+        SET
+          is_active = ?,
+          updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
           AND role = 'teacher'
           AND is_active = ?
@@ -384,7 +488,8 @@ export async function handleAdmin(request, env, user) {
         previousStatus ? 1 : 0
       ),
 
-      // changes() vérifie le résultat de l'UPDATE précédent.
+      // Journaliser uniquement si l'UPDATE
+      // précédent a réellement modifié une ligne.
       db.prepare(`
         INSERT INTO audit_logs (
           user_id,
@@ -414,7 +519,8 @@ export async function handleAdmin(request, env, user) {
       )
     ];
 
-    // La suppression des sessions intervient après l'audit.
+    // Invalidation des sessions si l'enseignant
+    // est désactivé.
     if (!newStatus) {
       statements.push(
         db.prepare(`
@@ -435,7 +541,10 @@ export async function handleAdmin(request, env, user) {
         results[1]?.meta?.changes || 0
       );
 
-      if (updated !== 1 || audited !== 1) {
+      if (
+        updated !== 1 ||
+        audited !== 1
+      ) {
         return jsonResponse({
           error: "Le statut de l'enseignant a changé. Rechargez la liste avant de réessayer."
         }, 409);
@@ -458,17 +567,13 @@ export async function handleAdmin(request, env, user) {
   }
 
   // =====================================================
-  // RÉINITIALISATION DU MOT DE PASSE
+  // 4. RÉINITIALISATION DU MOT DE PASSE
   // POST /api/admin/teachers/:id/reset-password
   // =====================================================
 
-  const resetMatch = path.match(
-    /^\/api\/admin\/teachers\/(\d+)\/reset-password$/
-  );
-
   if (
     resetMatch &&
-    request.method === "POST"
+    method === "POST"
   ) {
     const teacherId = Number(resetMatch[1]);
 
@@ -479,7 +584,9 @@ export async function handleAdmin(request, env, user) {
     }
 
     const teacher = await db.prepare(`
-      SELECT id, username
+      SELECT
+        id,
+        username
       FROM users
       WHERE id = ?
         AND role = 'teacher'
@@ -491,6 +598,7 @@ export async function handleAdmin(request, env, user) {
       }, 404);
     }
 
+    // Mot de passe de réinitialisation imposé.
     const resetPassword = "123456";
     const salt = toBase64(randomBytes(16));
 
@@ -503,10 +611,11 @@ export async function handleAdmin(request, env, user) {
       const results = await db.batch([
         db.prepare(`
           UPDATE users
-          SET password_hash = ?,
-              password_salt = ?,
-              must_change_password = 1,
-              updated_at = CURRENT_TIMESTAMP
+          SET
+            password_hash = ?,
+            password_salt = ?,
+            must_change_password = 1,
+            updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
             AND role = 'teacher'
         `).bind(
@@ -515,7 +624,8 @@ export async function handleAdmin(request, env, user) {
           teacherId
         ),
 
-        // L'audit est ajouté uniquement si l'UPDATE a réussi.
+        // Journaliser uniquement si le mot de passe
+        // a réellement été mis à jour.
         db.prepare(`
           INSERT INTO audit_logs (
             user_id,
@@ -543,7 +653,7 @@ export async function handleAdmin(request, env, user) {
           getClientIp(request)
         ),
 
-        // Invalidation des sessions après la modification.
+        // Invalider les anciennes sessions.
         db.prepare(`
           DELETE FROM sessions
           WHERE user_id = ?
@@ -558,7 +668,10 @@ export async function handleAdmin(request, env, user) {
         results[1]?.meta?.changes || 0
       );
 
-      if (updated !== 1 || audited !== 1) {
+      if (
+        updated !== 1 ||
+        audited !== 1
+      ) {
         return jsonResponse({
           error: "La réinitialisation n'a pas pu être confirmée. Vérifiez le compte enseignant."
         }, 409);
@@ -578,7 +691,5 @@ export async function handleAdmin(request, env, user) {
     });
   }
 
-  return jsonResponse({
-    error: "Route administrative introuvable."
-  }, 404);
+  return null;
 }

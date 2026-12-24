@@ -1,10 +1,9 @@
+
 const ROOM_COUNT = 5;
 const BENCHES_PER_ROOM = 20;
 const SEATS_PER_BENCH = 2;
-const TOTAL_CAPACITY =
-  ROOM_COUNT * BENCHES_PER_ROOM * SEATS_PER_BENCH;
-const MAX_CANDIDATES = ROOM_COUNT * BENCHES_PER_ROOM;
-
+const TOTAL_CAPACITY = 200;
+const MAX_BENCHES = 100;
 const MAX_JSON_BODY_SIZE = 16 * 1024;
 
 
@@ -42,11 +41,7 @@ async function readBody(request) {
     request.headers.get("Content-Length") || 0
   );
 
-  if (contentLength > MAX_JSON_BODY_SIZE) {
-    return null;
-  }
-
-  if (!request.body) {
+  if (contentLength > MAX_JSON_BODY_SIZE || !request.body) {
     return null;
   }
 
@@ -78,12 +73,12 @@ async function readBody(request) {
       offset += chunk.byteLength;
     }
 
-    const text = new TextDecoder(
+    const decoded = new TextDecoder(
       "utf-8",
       { fatal: true }
     ).decode(bytes);
 
-    const data = JSON.parse(text);
+    const data = JSON.parse(decoded);
 
     if (
       !data ||
@@ -122,49 +117,250 @@ function shuffle(items) {
 
 
 // ============================================================
-// CONSTITUTION DES GROUPES DE CANDIDATS
+// IDENTIFICATION DE LA CLASSE ET DE L'EXAMEN
 // ============================================================
 
-// Un seul candidat par banc.
-// Tous les candidats de l'examen sélectionné sont mélangés
-// ensemble, sans regroupement ni séparation par classe.
-function createPairs(candidates) {
-  return shuffle(candidates).map(candidate => [candidate]);
+function classKey(candidate) {
+  return `${Number(candidate.exam_id)}-${Number(candidate.class_id)}`;
 }
 
 
 // ============================================================
-// VÉRIFICATION DE LA CAPACITÉ
+// FORMATION DES PAIRES
+// DEUX EXAMENS DIFFÉRENTS PAR BANC
 // ============================================================
 
-// Les cinq salles offrent 100 bancs.
-// Avec un seul candidat par banc, 100 candidats maximum.
+function createPairs(candidates) {
+  const groups = new Map();
+
+  for (const candidate of shuffle(candidates)) {
+    const examId = Number(candidate.exam_id);
+
+    if (!groups.has(examId)) {
+      groups.set(examId, []);
+    }
+
+    groups.get(examId).push(candidate);
+  }
+
+  const remaining = [...groups.entries()].map(
+    ([examId, list]) => ({
+      examId,
+      candidates: shuffle(list)
+    })
+  );
+
+  const pairs = [];
+
+  // À chaque étape, choisir les deux examens
+  // qui ont le plus de candidats disponibles.
+  // Cette méthode évite d'épuiser prématurément
+  // un seul examen et maximise les paires possibles.
+
+  while (true) {
+    const active = remaining
+      .filter(group => group.candidates.length > 0)
+      .sort(
+        (a, b) =>
+          b.candidates.length - a.candidates.length
+      );
+
+    if (active.length < 2) break;
+
+    const first = active[0].candidates.pop();
+    const second = active[1].candidates.pop();
+
+    if (Number(first.exam_id) === Number(second.exam_id)) {
+      throw new Error(
+        "Deux candidats du même examen ne peuvent partager un banc."
+      );
+    }
+
+    pairs.push(shuffle([first, second]));
+  }
+
+  // Les candidats restants occupent seuls leur banc.
+  for (const group of remaining) {
+    for (const candidate of group.candidates) {
+      pairs.push([candidate]);
+    }
+  }
+
+  return shuffle(pairs);
+}
+
+
+// ============================================================
+// CONTRÔLE DE LA CAPACITÉ
+// ============================================================
+
 function validateClassCapacity(candidates) {
   return (
     Array.isArray(candidates) &&
-    candidates.length <= MAX_CANDIDATES
+    candidates.length > 0 &&
+    candidates.length <= TOTAL_CAPACITY
   );
 }
 
 
 // ============================================================
-// RÉPARTITION DES BANCS DANS LES SALLES
+// OPTIMISATION DES ESPACEMENTS
+// ============================================================
+
+function scoreNextPair(pair, ordered) {
+  let score = Math.random();
+
+  for (const candidate of pair) {
+    const key = classKey(candidate);
+
+    // Éviter les candidats de même classe et examen
+    // sur des bancs immédiatement voisins.
+    for (let distance = 1; distance <= 2; distance++) {
+      const previous =
+        ordered[ordered.length - distance];
+
+      if (!previous) continue;
+
+      if (
+        previous.some(
+          other => classKey(other) === key
+        )
+      ) {
+        score += distance === 1 ? 1000 : 100;
+      }
+    }
+  }
+
+  return score;
+}
+
+
+function orderPairsForSpacing(pairs) {
+  const remaining = shuffle(pairs);
+  const ordered = [];
+
+  while (remaining.length > 0) {
+    let bestIndex = 0;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < remaining.length; i++) {
+      const score = scoreNextPair(
+        remaining[i],
+        ordered
+      );
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestIndex = i;
+      }
+    }
+
+    ordered.push(
+      remaining.splice(bestIndex, 1)[0]
+    );
+  }
+
+  return ordered;
+}
+
+
+// ============================================================
+// RÉPARTITION ÉQUILIBRÉE ENTRE LES CINQ SALLES
+// ============================================================
+
+function distributePairsBetweenRooms(pairs) {
+  const rooms = Array.from(
+    { length: ROOM_COUNT },
+    (_, index) => ({
+      room_number: index + 1,
+      pairs: [],
+      candidate_count: 0
+    })
+  );
+
+  const sortedPairs = [...pairs].sort(
+    (a, b) => b.length - a.length
+  );
+
+  for (const pair of sortedPairs) {
+    const eligible = rooms
+      .filter(
+        room =>
+          room.pairs.length < BENCHES_PER_ROOM
+      )
+      .sort(
+        (a, b) =>
+          a.candidate_count - b.candidate_count ||
+          a.pairs.length - b.pairs.length
+      );
+
+    if (eligible.length === 0) {
+      throw new Error(
+        "La capacité des cinq salles est dépassée."
+      );
+    }
+
+    eligible[0].pairs.push(pair);
+    eligible[0].candidate_count += pair.length;
+  }
+
+  return rooms;
+}
+
+
+// ============================================================
+// CRÉATION DES PLACEMENTS
 // ============================================================
 
 function createRoomAssignments(pairs) {
+  if (
+    !Array.isArray(pairs) ||
+    pairs.length > MAX_BENCHES
+  ) {
+    throw new Error("Nombre de bancs invalide.");
+  }
+
+  const rooms = distributePairsBetweenRooms(pairs);
   const assignments = [];
 
-  for (let i = 0; i < pairs.length; i++) {
-    const roomNumber = (i % ROOM_COUNT) + 1;
-    const benchNumber = Math.floor(i / ROOM_COUNT) + 1;
+  for (const room of rooms) {
+    const orderedPairs = orderPairsForSpacing(
+      room.pairs
+    );
 
-    // Chaque banc reçoit uniquement le premier candidat.
-    assignments.push({
-      candidate_id: pairs[i][0].id,
-      room_number: roomNumber,
-      bench_number: benchNumber,
-      seat_number: 1
-    });
+    // Si la salle n'utilise pas ses 20 bancs,
+    // réserver le banc 10 comme banc libre
+    // lorsque le placement atteint cette position.
+    const freeBench =
+      orderedPairs.length < BENCHES_PER_ROOM
+        ? 10
+        : null;
+
+    let benchNumber = 1;
+
+    for (const pair of orderedPairs) {
+      if (
+        freeBench &&
+        benchNumber === freeBench
+      ) {
+        benchNumber++;
+      }
+
+      for (
+        let seatIndex = 0;
+        seatIndex < pair.length;
+        seatIndex++
+      ) {
+        assignments.push({
+          candidate_id: Number(pair[seatIndex].id),
+          room_number: room.room_number,
+          bench_number: benchNumber,
+          seat_number: seatIndex + 1
+        });
+      }
+
+      benchNumber++;
+    }
   }
 
   return assignments;
@@ -175,23 +371,17 @@ function createRoomAssignments(pairs) {
 // VALIDATION COMPLÈTE DU PLAN DE SALLE
 // ============================================================
 
-function validateAssignments(candidates, assignments) {
+function validateAssignments(
+  candidates,
+  assignments
+) {
   if (
     !Array.isArray(candidates) ||
-    !Array.isArray(assignments)
+    !Array.isArray(assignments) ||
+    candidates.length !== assignments.length ||
+    candidates.length === 0 ||
+    candidates.length > TOTAL_CAPACITY
   ) {
-    return false;
-  }
-
-  if (candidates.length !== assignments.length) {
-    return false;
-  }
-
-  if (candidates.length > MAX_CANDIDATES) {
-    return false;
-  }
-
-  if (!validateClassCapacity(candidates)) {
     return false;
   }
 
@@ -204,17 +394,20 @@ function validateAssignments(candidates, assignments) {
 
   const assignedCandidates = new Set();
   const occupiedSeats = new Set();
-  const occupiedBenches = new Set();
-  const roomBenches = new Map();
+  const benchCandidates = new Map();
+
+  const roomCandidateCounts =
+    new Array(ROOM_COUNT + 1).fill(0);
+
+  const roomBenchCounts =
+    new Array(ROOM_COUNT + 1).fill(0);
 
   for (const assignment of assignments) {
     const candidate = candidateMap.get(
       Number(assignment.candidate_id)
     );
 
-    if (!candidate) {
-      return false;
-    }
+    if (!candidate) return false;
 
     const room = Number(assignment.room_number);
     const bench = Number(assignment.bench_number);
@@ -228,19 +421,20 @@ function validateAssignments(candidates, assignments) {
       room > ROOM_COUNT ||
       bench < 1 ||
       bench > BENCHES_PER_ROOM ||
-      seat !== 1
+      seat < 1 ||
+      seat > SEATS_PER_BENCH
     ) {
       return false;
     }
 
-    // Un candidat ne peut être placé qu'une seule fois.
-    if (assignedCandidates.has(Number(candidate.id))) {
+    const candidateId = Number(candidate.id);
+
+    if (assignedCandidates.has(candidateId)) {
       return false;
     }
 
-    assignedCandidates.add(Number(candidate.id));
+    assignedCandidates.add(candidateId);
 
-    // Une place ne peut être occupée deux fois.
     const seatKey = `${room}-${bench}-${seat}`;
 
     if (occupiedSeats.has(seatKey)) {
@@ -249,36 +443,65 @@ function validateAssignments(candidates, assignments) {
 
     occupiedSeats.add(seatKey);
 
-    // Un seul candidat par banc, quelle que soit sa classe.
     const benchKey = `${room}-${bench}`;
 
-    if (occupiedBenches.has(benchKey)) {
+    if (!benchCandidates.has(benchKey)) {
+      benchCandidates.set(benchKey, []);
+      roomBenchCounts[room]++;
+    }
+
+    const occupants = benchCandidates.get(benchKey);
+
+    if (occupants.length >= SEATS_PER_BENCH) {
       return false;
     }
 
-    occupiedBenches.add(benchKey);
-
-    // Compter les bancs utilisés dans chaque salle.
-    if (!roomBenches.has(room)) {
-      roomBenches.set(room, new Set());
+    // Interdiction de partager un banc
+    // avec un candidat du même examen.
+    if (
+      occupants.some(
+        other =>
+          Number(other.exam_id) ===
+          Number(candidate.exam_id)
+      )
+    ) {
+      return false;
     }
 
-    roomBenches.get(room).add(bench);
+    occupants.push(candidate);
+    roomCandidateCounts[room]++;
   }
 
-  if (assignedCandidates.size !== candidates.length) {
+  if (
+    assignedCandidates.size !== candidates.length
+  ) {
     return false;
   }
 
-  // Vérifier la limite de 20 bancs par salle.
-  for (const benches of roomBenches.values()) {
-    if (benches.size > BENCHES_PER_ROOM) {
+  if (benchCandidates.size > MAX_BENCHES) {
+    return false;
+  }
+
+  for (
+    let room = 1;
+    room <= ROOM_COUNT;
+    room++
+  ) {
+    if (
+      roomBenchCounts[room] >
+      BENCHES_PER_ROOM
+    ) {
       return false;
     }
   }
 
-  // Vérifier la limite totale de 100 bancs.
-  if (occupiedBenches.size > MAX_CANDIDATES) {
+  // Les effectifs des salles doivent être équilibrés.
+  const counts = roomCandidateCounts.slice(1);
+
+  if (
+    Math.max(...counts) -
+    Math.min(...counts) > 2
+  ) {
     return false;
   }
 
@@ -287,15 +510,94 @@ function validateAssignments(candidates, assignments) {
 
 
 // ============================================================
+// STATISTIQUES DES ESPACEMENTS
+// ============================================================
+
+function getSpacingStatistics(
+  candidates,
+  assignments
+) {
+  const candidateMap = new Map(
+    candidates.map(candidate => [
+      Number(candidate.id),
+      candidate
+    ])
+  );
+
+  const positions = new Map();
+
+  for (const assignment of assignments) {
+    const candidate = candidateMap.get(
+      Number(assignment.candidate_id)
+    );
+
+    if (!candidate) continue;
+
+    const key = classKey(candidate);
+
+    if (!positions.has(key)) {
+      positions.set(key, []);
+    }
+
+    positions.get(key).push({
+      room: Number(assignment.room_number),
+      bench: Number(assignment.bench_number)
+    });
+  }
+
+  let adjacent = 0;
+  let oneEmpty = 0;
+  let comparisons = 0;
+
+  for (const list of positions.values()) {
+    const byRoom = new Map();
+
+    for (const position of list) {
+      if (!byRoom.has(position.room)) {
+        byRoom.set(position.room, []);
+      }
+
+      byRoom.get(position.room).push(
+        position.bench
+      );
+    }
+
+    for (const benches of byRoom.values()) {
+      benches.sort((a, b) => a - b);
+
+      for (let i = 1; i < benches.length; i++) {
+        const difference =
+          benches[i] - benches[i - 1];
+
+        comparisons++;
+
+        if (difference === 1) adjacent++;
+        if (difference === 2) oneEmpty++;
+      }
+    }
+  }
+
+  return {
+    same_class_pairs_in_adjacent_benches: adjacent,
+    same_class_pairs_with_one_empty_bench: oneEmpty,
+    measured_pairs: comparisons
+  };
+}
+
+
+// ============================================================
 // RÉCUPÉRATION DES CANDIDATS ACTIFS
 // ============================================================
+
+// Sans examId : tous les examens de la session.
+// Avec examId : compatibilité avec les anciens tirages.
 
 async function getActiveCandidates(
   db,
   sessionId,
-  examId
+  examId = null
 ) {
-  const result = await db.prepare(`
+  let query = `
     SELECT
       c.id,
       c.session_id,
@@ -304,6 +606,7 @@ async function getActiveCandidates(
       c.last_name,
       c.first_name,
       c.sex,
+      sc.exam_id AS exam_id,
       sc.code AS class_code,
       sc.name AS class_name
 
@@ -313,15 +616,29 @@ async function getActiveCandidates(
       ON sc.id = c.class_id
 
     WHERE c.session_id = ?
-      AND sc.exam_id = ?
       AND c.is_active = 1
+  `;
 
+  const bindings = [sessionId];
+
+  if (
+    examId !== null &&
+    examId !== undefined
+  ) {
+    query += ` AND sc.exam_id = ?`;
+    bindings.push(examId);
+  }
+
+  query += `
     ORDER BY
+      sc.exam_id ASC,
       sc.code ASC,
       c.last_name ASC,
       c.first_name ASC
-  `)
-    .bind(sessionId, examId)
+  `;
+
+  const result = await db.prepare(query)
+    .bind(...bindings)
     .all();
 
   return result.results || [];
@@ -329,7 +646,7 @@ async function getActiveCandidates(
 
 
 // ============================================================
-// INFORMATIONS SUR LE NOMBRE DE CANDIDATS PAR SALLE
+// STATISTIQUES DES SALLES
 // ============================================================
 
 function getRoomStatistics(assignments) {
@@ -341,7 +658,8 @@ function getRoomStatistics(assignments) {
     roomNumber++
   ) {
     const roomAssignments = assignments.filter(
-      item => Number(item.room_number) === roomNumber
+      item =>
+        Number(item.room_number) === roomNumber
     );
 
     const benches = new Set(
@@ -354,6 +672,8 @@ function getRoomStatistics(assignments) {
       room_number: roomNumber,
       candidate_count: roomAssignments.length,
       bench_count: benches.size,
+      empty_benches:
+        BENCHES_PER_ROOM - benches.size,
       empty_seats:
         BENCHES_PER_ROOM * SEATS_PER_BENCH -
         roomAssignments.length
@@ -463,7 +783,9 @@ export async function handleRooms(
 
         GROUP BY d.id
 
-        ORDER BY d.created_at DESC, d.id DESC
+        ORDER BY
+          d.created_at DESC,
+          d.id DESC
       `).all();
 
       return jsonResponse({
@@ -471,7 +793,10 @@ export async function handleRooms(
       });
 
     } catch (error) {
-      console.error("Erreur liste des tirages :", error);
+      console.error(
+        "Erreur liste des tirages :",
+        error
+      );
 
       return jsonResponse({
         error: "Impossible de récupérer les tirages."
@@ -481,7 +806,7 @@ export async function handleRooms(
 
 
   // ----------------------------------------------------------
-  // 3. CRÉATION D'UN NOUVEAU TIRAGE
+  // 3. CRÉATION D'UN TIRAGE GLOBAL
   // POST /api/admin/rooms/draws
   // ----------------------------------------------------------
 
@@ -501,72 +826,101 @@ export async function handleRooms(
       }
 
       const sessionId = validId(body.sessionId);
-      const examId = validId(body.examId);
 
-      if (!sessionId || !examId) {
+      if (!sessionId) {
         return jsonResponse({
-          error: "Session ou examen invalide."
+          error: "Session invalide."
         }, 400);
       }
 
-      // Récupérer tous les candidats actifs de l'examen choisi.
+      // Récupérer tous les candidats actifs
+      // de tous les examens de cette session.
       const candidates = await getActiveCandidates(
         db,
-        sessionId,
-        examId
+        sessionId
       );
 
       if (candidates.length === 0) {
         return jsonResponse({
-          error: "Aucun candidat actif pour cette session et cet examen."
+          error: "Aucun candidat actif dans cette session."
         }, 400);
       }
 
-      // Un candidat par banc : maximum 100 candidats.
-      if (candidates.length > MAX_CANDIDATES) {
+      if (
+        candidates.length > TOTAL_CAPACITY
+      ) {
         return jsonResponse({
-          error: "Impossible de répartir les candidats : les cinq salles disposent de 100 bancs individuels seulement."
+          error: "La capacité physique des cinq salles est dépassée."
         }, 400);
       }
 
-      if (!validateClassCapacity(candidates)) {
+      const examIds = [
+        ...new Set(
+          candidates.map(
+            candidate => Number(candidate.exam_id)
+          )
+        )
+      ].sort((a, b) => a - b);
+
+      if (examIds.length < 2) {
         return jsonResponse({
-          error: "Le nombre de candidats dépasse la capacité de 100 bancs individuels."
+          error: "Un tirage global exige au moins deux examens représentés."
         }, 400);
       }
 
-      // Mélanger globalement tous les candidats de l'examen.
+      // exam_id reste obligatoire dans la migration 0022.
+      // On conserve un examen de référence.
+      // is_global = 1 identifie le tirage global.
+      const referenceExamId = examIds[0];
+
       const pairs = createPairs(candidates);
 
-      if (pairs.length > MAX_CANDIDATES) {
+      if (pairs.length > MAX_BENCHES) {
         return jsonResponse({
-          error: "La capacité des cinq salles est dépassée."
+          error: "Le nombre de bancs nécessaires dépasse les 100 bancs disponibles."
         }, 400);
       }
 
-      const assignments = createRoomAssignments(pairs);
+      const assignments =
+        createRoomAssignments(pairs);
 
-      // Vérification avant toute insertion.
-      if (!validateAssignments(candidates, assignments)) {
+      if (
+        !validateAssignments(
+          candidates,
+          assignments
+        )
+      ) {
         return jsonResponse({
-          error: "La répartition générée n'est pas valide. Aucun tirage n'a été enregistré."
+          error: "La répartition générée ne respecte pas les contraintes. Aucun tirage n'a été enregistré."
         }, 400);
       }
 
-      // Créer le tirage.
+      const spacing = getSpacingStatistics(
+        candidates,
+        assignments
+      );
+
+      // Création du tirage global.
       const drawResult = await db.prepare(`
         INSERT INTO room_draws (
           session_id,
           exam_id,
+          is_global,
           status,
           created_by
         )
-        VALUES (?, ?, 'draft', ?)
+        VALUES (?, ?, 1, 'draft', ?)
       `)
-        .bind(sessionId, examId, userId)
+        .bind(
+          sessionId,
+          referenceExamId,
+          userId
+        )
         .run();
 
-      drawId = Number(drawResult.meta?.last_row_id);
+      drawId = Number(
+        drawResult.meta?.last_row_id
+      );
 
       if (!validId(drawId)) {
         throw new Error(
@@ -574,40 +928,41 @@ export async function handleRooms(
         );
       }
 
-      // Préparer les insertions.
-      const statements = assignments.map(assignment => {
-        return db.prepare(`
-          INSERT INTO room_assignments (
-            draw_id,
-            candidate_id,
-            room_number,
-            bench_number,
-            seat_number
+      // Préparer les placements.
+      const statements = assignments.map(
+        assignment =>
+          db.prepare(`
+            INSERT INTO room_assignments (
+              draw_id,
+              candidate_id,
+              room_number,
+              bench_number,
+              seat_number
+            )
+            VALUES (?, ?, ?, ?, ?)
+          `).bind(
+            drawId,
+            assignment.candidate_id,
+            assignment.room_number,
+            assignment.bench_number,
+            assignment.seat_number
           )
-          VALUES (?, ?, ?, ?, ?)
-        `).bind(
-          drawId,
-          assignment.candidate_id,
-          assignment.room_number,
-          assignment.bench_number,
-          assignment.seat_number
-        );
-      });
+      );
 
-      // Ajouter l'audit à la même transaction.
       statements.push(
         createAuditStatement(
           db,
           userId,
-          "ROOM_DRAW_CREATED",
+          "ROOM_GLOBAL_DRAW_CREATED",
           drawId,
           {
             sessionId,
-            examId,
+            isGlobal: true,
+            examIds,
             candidateCount: candidates.length,
             benchCount: pairs.length,
             roomCount: ROOM_COUNT,
-            candidatesPerBench: 1
+            spacing
           },
           ipAddress
         )
@@ -617,23 +972,33 @@ export async function handleRooms(
 
       return jsonResponse({
         success: true,
-        message: "Le tirage au sort a été généré avec succès.",
+        message: "Le tirage global a été généré avec succès.",
+
         draw: {
           id: drawId,
           session_id: sessionId,
-          exam_id: examId,
+          exam_id: referenceExamId,
+          is_global: 1,
+          exam_ids: examIds,
           status: "draft",
           candidate_count: candidates.length,
           bench_count: pairs.length,
-          empty_seats: TOTAL_CAPACITY - candidates.length,
+          empty_benches:
+            MAX_BENCHES - pairs.length,
+          empty_seats:
+            TOTAL_CAPACITY - candidates.length,
+          spacing,
           rooms: getRoomStatistics(assignments)
         }
       }, 201);
 
     } catch (error) {
-      console.error("Erreur création du tirage :", error);
+      console.error(
+        "Erreur création du tirage global :",
+        error
+      );
 
-      // Supprimer le tirage incomplet en cas d'échec.
+      // Nettoyage du tirage incomplet.
       if (drawId) {
         try {
           await db.prepare(`
@@ -651,7 +1016,7 @@ export async function handleRooms(
       }
 
       return jsonResponse({
-        error: "Une erreur est survenue pendant la génération du tirage."
+        error: "Une erreur est survenue pendant la génération du tirage global."
       }, 500);
     }
   }
@@ -716,6 +1081,7 @@ export async function handleRooms(
           c.sex,
           c.class_id,
 
+          sc.exam_id,
           sc.code AS class_code,
           sc.name AS class_name
 
@@ -735,7 +1101,9 @@ export async function handleRooms(
           ra.seat_number
       `).bind(drawId).all();
 
-      const assignments = result.results || [];
+      const assignments =
+        result.results || [];
+
       const rooms = [];
 
       for (
@@ -743,9 +1111,11 @@ export async function handleRooms(
         roomNumber <= ROOM_COUNT;
         roomNumber++
       ) {
-        const roomAssignments = assignments.filter(
-          item => Number(item.room_number) === roomNumber
-        );
+        const roomAssignments =
+          assignments.filter(
+            item =>
+              Number(item.room_number) === roomNumber
+          );
 
         const benchesMap = new Map();
 
@@ -762,20 +1132,27 @@ export async function handleRooms(
           }
 
           benchesMap.get(benchNumber).seats.push({
-            seat_number: Number(assignment.seat_number),
+            seat_number: Number(
+              assignment.seat_number
+            ),
             candidate_id: assignment.candidate_id,
             table_number: assignment.table_number,
             last_name: assignment.last_name,
             first_name: assignment.first_name,
             sex: assignment.sex,
             class_id: assignment.class_id,
+            exam_id: assignment.exam_id,
             class_code: assignment.class_code,
             class_name: assignment.class_name
           });
         }
 
-        const benches = [...benchesMap.values()]
-          .sort((a, b) => a.bench_number - b.bench_number);
+        const benches = [
+          ...benchesMap.values()
+        ].sort(
+          (a, b) =>
+            a.bench_number - b.bench_number
+        );
 
         rooms.push({
           room_number: roomNumber,
@@ -788,12 +1165,16 @@ export async function handleRooms(
       return jsonResponse({
         draw,
         candidate_count: assignments.length,
-        empty_seats: TOTAL_CAPACITY - assignments.length,
+        empty_seats:
+          TOTAL_CAPACITY - assignments.length,
         rooms
       });
 
     } catch (error) {
-      console.error("Erreur détail du tirage :", error);
+      console.error(
+        "Erreur détail du tirage :",
+        error
+      );
 
       return jsonResponse({
         error: "Impossible de récupérer le détail du tirage."
@@ -842,29 +1223,24 @@ export async function handleRooms(
         }, 409);
       }
 
-      // Recharger les candidats actifs.
+      // Tirage global : tous les examens.
+      // Ancien tirage : examen de référence seulement.
       const candidates = await getActiveCandidates(
         db,
         draw.session_id,
-        draw.exam_id
+        Number(draw.is_global) === 1
+          ? null
+          : draw.exam_id
       );
 
       if (
-        candidates.length === 0 ||
-        candidates.length > MAX_CANDIDATES
+        !validateClassCapacity(candidates)
       ) {
         return jsonResponse({
-          error: "Le nombre de candidats dépasse la capacité de 100 bancs individuels ou aucun candidat n'est actif."
+          error: "Nombre de candidats invalide ou capacité dépassée."
         }, 400);
       }
 
-      if (!validateClassCapacity(candidates)) {
-        return jsonResponse({
-          error: "Le nombre de candidats dépasse la capacité maximale de 100 bancs individuels."
-        }, 400);
-      }
-
-      // Recharger les placements enregistrés.
       const result = await db.prepare(`
         SELECT
           ra.candidate_id,
@@ -882,14 +1258,24 @@ export async function handleRooms(
           ra.seat_number
       `).bind(drawId).all();
 
-      const assignments = result.results || [];
+      const assignments =
+        result.results || [];
 
-      // Vérifier l'intégralité et la cohérence du plan.
-      if (!validateAssignments(candidates, assignments)) {
+      if (
+        !validateAssignments(
+          candidates,
+          assignments
+        )
+      ) {
         return jsonResponse({
-          error: "Le plan de salle est incomplet ou ne respecte pas la règle d'un seul candidat par banc. Il ne peut pas être validé."
+          error: "Le plan est incomplet ou ne respecte pas les règles de placement. Il ne peut pas être validé."
         }, 400);
       }
+
+      const spacing = getSpacingStatistics(
+        candidates,
+        assignments
+      );
 
       // Validation définitive et journalisation.
       await db.batch([
@@ -912,26 +1298,28 @@ export async function handleRooms(
           drawId,
           {
             sessionId: draw.session_id,
-            examId: draw.exam_id,
+            isGlobal:
+              Number(draw.is_global) === 1,
             candidateCount: candidates.length,
             benchCount: new Set(
-              assignments.map(item =>
-                `${item.room_number}-${item.bench_number}`
+              assignments.map(
+                item =>
+                  `${item.room_number}-${item.bench_number}`
               )
             ).size,
-            candidatesPerBench: 1
+            spacing
           },
           ipAddress
         )
       ]);
 
-      // Vérifier que le tirage est effectivement validé.
       const updatedDraw = await db.prepare(`
         SELECT
           id,
           status,
           frozen_by,
-          frozen_at
+          frozen_at,
+          is_global
 
         FROM room_draws
 
@@ -952,12 +1340,17 @@ export async function handleRooms(
         message: "Le plan de salle a été validé définitivement.",
         draw: updatedDraw,
         candidate_count: candidates.length,
-        empty_seats: TOTAL_CAPACITY - candidates.length,
+        empty_seats:
+          TOTAL_CAPACITY - candidates.length,
+        spacing,
         rooms: getRoomStatistics(assignments)
       });
 
     } catch (error) {
-      console.error("Erreur validation du tirage :", error);
+      console.error(
+        "Erreur validation du tirage :",
+        error
+      );
 
       return jsonResponse({
         error: "Une erreur est survenue pendant la validation du tirage."

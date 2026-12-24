@@ -11,8 +11,8 @@ function json(data, status = 200) {
 
 function validId(value) {
   return (
-    typeof value === "string" &&
-    /^\d+$/.test(value) &&
+    (typeof value === "string" || typeof value === "number") &&
+    /^\d+$/.test(String(value)) &&
     Number.isSafeInteger(Number(value)) &&
     Number(value) > 0
   );
@@ -20,9 +20,48 @@ function validId(value) {
 
 function validDate(value) {
   if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+    typeof value !== "string"
   ) {
+    return null;
+  }
+
+  const match = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|([+-])(\d{2}):(\d{2}))$/
+  );
+
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+
+  const offsetHour = Number(match[10] || 0);
+  const offsetMinute = Number(match[11] || 0);
+
+  if (
+    year < 1000 ||
+    month < 1 ||
+    month > 12 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59 ||
+    offsetHour > 14 ||
+    offsetMinute > 59 ||
+    (offsetHour === 14 && offsetMinute !== 0)
+  ) {
+    return null;
+  }
+
+  const daysInMonth = new Date(
+    Date.UTC(year, month, 0)
+  ).getUTCDate();
+
+  if (day < 1 || day > daysInMonth) {
     return null;
   }
 
@@ -53,6 +92,30 @@ export async function handleProgress(request, env, user) {
   if (!user || user.role !== "admin") {
     return json({
       error: "Accès interdit."
+    }, 403);
+  }
+
+  const userId = Number(user.id ?? user.user_id);
+
+  if (!validId(userId)) {
+    return json({
+      error: "Utilisateur invalide."
+    }, 401);
+  }
+
+  // Vérifier que le compte administrateur est toujours actif.
+
+  const activeAdmin = await env.DB.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(userId).first();
+
+  if (!activeAdmin) {
+    return json({
+      error: "Compte administrateur inactif ou inexistant."
     }, 403);
   }
 
@@ -123,8 +186,8 @@ export async function handleProgress(request, env, user) {
       ON e.id = a.exam_id
 
     INNER JOIN school_classes c
-  ON c.id = a.class_id
-  AND c.exam_id = a.exam_id
+      ON c.id = a.class_id
+      AND c.exam_id = a.exam_id
 
     INNER JOIN subjects s
       ON s.id = a.subject_id

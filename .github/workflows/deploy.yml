@@ -32,6 +32,7 @@ jobs:
           test -f wrangler.jsonc
           test -d migrations
           test -n "$(find migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
+          grep -q 'examens-diocesains' wrangler.jsonc
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           echo "Configuration vérifiée."

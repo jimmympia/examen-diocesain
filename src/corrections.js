@@ -1,4 +1,3 @@
-
 import {
   calculateResults,
   getLatestPublication
@@ -55,20 +54,27 @@ function nowISO() {
 async function readBody(request) {
   const contentType = request.headers.get("Content-Type") || "";
 
-if (
-  !contentType.toLowerCase().includes("application/json")
-) {
-  return null;
-}
-  const contentLength = Number(
-    request.headers.get("Content-Length") || 0
-  );
-
   if (
-    Number.isFinite(contentLength) &&
-    contentLength > MAX_JSON_BODY_SIZE
+    !contentType.toLowerCase().includes("application/json")
   ) {
     return null;
+  }
+
+  const rawContentLength = request.headers.get("Content-Length");
+
+  if (rawContentLength !== null) {
+    if (!/^\d+$/.test(rawContentLength)) {
+      return null;
+    }
+
+    const contentLength = Number(rawContentLength);
+
+    if (
+      !Number.isSafeInteger(contentLength) ||
+      contentLength > MAX_JSON_BODY_SIZE
+    ) {
+      return null;
+    }
   }
 
   if (!request.body) {
@@ -129,6 +135,10 @@ if (
   }
 }
 
+function getChanges(result) {
+  return Number(result?.meta?.changes || 0);
+}
+
 export async function handleCorrections(request, env, user) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -180,6 +190,32 @@ export async function handleCorrections(request, env, user) {
 
   const userId = Number(rawUserId);
 
+  if (!["teacher", "admin"].includes(user.role)) {
+    return json({
+      error: "Rôle utilisateur non autorisé."
+    }, 403);
+  }
+
+  // Vérification en base de données :
+  // le compte doit toujours exister, être actif
+  // et conserver le rôle associé à la session.
+
+  const activeUser = await env.DB.prepare(`
+    SELECT id, role, is_active
+    FROM users
+    WHERE id = ?
+  `).bind(userId).first();
+
+  if (
+    !activeUser ||
+    Number(activeUser.is_active) !== 1 ||
+    activeUser.role !== user.role
+  ) {
+    return json({
+      error: "Votre compte est inactif ou vos autorisations ont changé."
+    }, 403);
+  }
+
   // =====================================================
   // DEMANDE DE CORRECTION PAR UN ENSEIGNANT OU ADMIN
   // =====================================================
@@ -193,7 +229,7 @@ export async function handleCorrections(request, env, user) {
 
     if (!body) {
       return json({
-        error: "Corps de requête invalide ou trop volumineux."
+        error: "Corps de requête invalide, type de contenu incorrect ou taille dépassée."
       }, 400);
     }
 
@@ -223,7 +259,8 @@ export async function handleCorrections(request, env, user) {
         a.teacher_id,
         s.is_active AS session_active,
         sub.is_active AS subject_active,
-        u.is_active AS teacher_active
+        u.is_active AS teacher_active,
+        u.role AS teacher_role
       FROM marks m
       INNER JOIN assignments a
         ON a.id = m.assignment_id
@@ -245,7 +282,8 @@ export async function handleCorrections(request, env, user) {
     if (
       Number(mark.teacher_active) !== 1 ||
       Number(mark.session_active) !== 1 ||
-      Number(mark.subject_active) !== 1
+      Number(mark.subject_active) !== 1 ||
+      !["teacher", "admin"].includes(mark.teacher_role)
     ) {
       return json({
         error: "Votre compte, la session ou la matière n'est pas actif."
@@ -260,9 +298,12 @@ export async function handleCorrections(request, env, user) {
 
     const oldScore = Number(mark.score);
 
-    if (oldScore === proposedScore) {
+    if (
+      !validScore(oldScore) ||
+      oldScore === proposedScore
+    ) {
       return json({
-        error: "La nouvelle note est identique à l'ancienne."
+        error: "La nouvelle note est identique à l'ancienne ou la note actuelle est invalide."
       }, 400);
     }
 
@@ -484,6 +525,9 @@ export async function handleCorrections(request, env, user) {
         ON teacher.id = cr.requested_by
       INNER JOIN candidates ca
         ON ca.id = m.candidate_id
+    `;
+
+    query += `
       LEFT JOIN users reviewer
         ON reviewer.id = cr.reviewed_by
     `;
@@ -658,6 +702,15 @@ export async function handleCorrections(request, env, user) {
           publicationNumber =
             Number(latestPublication.publication_number) + 1;
 
+          if (
+            !Number.isSafeInteger(publicationNumber) ||
+            publicationNumber <= 0
+          ) {
+            return json({
+              error: "Numéro de republication invalide."
+            }, 409);
+          }
+
           publicationReason =
             "Republication automatique après correction de note";
         }
@@ -683,12 +736,17 @@ export async function handleCorrections(request, env, user) {
             FROM mark_correction_requests cr
             INNER JOIN marks m
               ON m.id = cr.mark_id
+            INNER JOIN users reviewer
+              ON reviewer.id = ?
             WHERE cr.id = ?
               AND cr.status = 'pending'
               AND cr.old_score = m.score
               AND m.is_locked = 1
               AND cr.proposed_score = ?
+              AND reviewer.role = 'admin'
+              AND reviewer.is_active = 1
           `).bind(
+            userId,
             userId,
             requestId,
             newScore
@@ -710,6 +768,8 @@ export async function handleCorrections(request, env, user) {
                 FROM mark_correction_requests cr
                 INNER JOIN mark_correction_authorizations auth
                   ON auth.request_id = cr.id
+                INNER JOIN users reviewer
+                  ON reviewer.id = auth.reviewer_id
                 WHERE cr.id = ?
                   AND cr.mark_id = marks.id
                   AND cr.status = 'pending'
@@ -718,6 +778,8 @@ export async function handleCorrections(request, env, user) {
                   AND auth.mark_id = marks.id
                   AND auth.old_score = marks.score
                   AND auth.new_score = ?
+                  AND reviewer.role = 'admin'
+                  AND reviewer.is_active = 1
               )
           `).bind(
             newScore,
@@ -751,6 +813,13 @@ export async function handleCorrections(request, env, user) {
                   AND m.updated_at = ?
                   AND m.is_locked = 1
               )
+              AND EXISTS (
+                SELECT 1
+                FROM users reviewer
+                WHERE reviewer.id = ?
+                  AND reviewer.role = 'admin'
+                  AND reviewer.is_active = 1
+              )
           `).bind(
             userId,
             now,
@@ -758,11 +827,14 @@ export async function handleCorrections(request, env, user) {
             requestId,
             oldScore,
             newScore,
-            now
+            now,
+            userId
           )
         );
 
         // 4. Supprimer l'autorisation temporaire.
+        // La migration 0017 peut déjà l'avoir supprimée
+        // automatiquement après l'approbation.
         statements.push(
           env.DB.prepare(`
             DELETE FROM mark_correction_authorizations
@@ -829,10 +901,14 @@ export async function handleCorrections(request, env, user) {
                 FROM mark_correction_requests cr
                 INNER JOIN marks m
                   ON m.id = cr.mark_id
+                INNER JOIN users reviewer
+                  ON reviewer.id = ?
                 WHERE cr.id = ?
                   AND cr.status = 'approved'
                   AND cr.proposed_score = m.score
                   AND m.updated_at = ?
+                  AND reviewer.role = 'admin'
+                  AND reviewer.is_active = 1
               )
             `).bind(
               Number(correction.session_id),
@@ -849,6 +925,7 @@ export async function handleCorrections(request, env, user) {
               summary.totalSubjects,
               summary.totalCoefficient,
               now,
+              userId,
               requestId,
               now
             )
@@ -1043,47 +1120,77 @@ export async function handleCorrections(request, env, user) {
           );
         }
 
-        // Toutes les opérations sont exécutées dans le batch D1.
-        // Une erreur SQL entraîne l'annulation du batch.
+        // =================================================
+        // EXÉCUTION DU BATCH
+        // =================================================
+
         const results = await env.DB.batch(statements);
 
-        // Contrôle des opérations critiques.
-        const authorizationChanges =
-          Number(results[0]?.meta?.changes || 0);
+        const authorizationChanges = getChanges(results[0]);
+        const markChanges = getChanges(results[1]);
+        const requestChanges = getChanges(results[2]);
 
-        const markChanges =
-          Number(results[1]?.meta?.changes || 0);
-
-        const requestChanges =
-          Number(results[2]?.meta?.changes || 0);
-
-        // L'historique est toujours le cinquième statement.
         const actualPublicationHistoryChanges =
           mustRepublish
-            ? Number(results[4]?.meta?.changes || 0)
-            : 0;
-
-        // Le dernier statement est la finalisation.
-        const actualFinalizationChanges =
-          mustRepublish
-            ? Number(
-                results[7 + calculated.results.length]?.meta?.changes || 0
-              )
+            ? getChanges(results[4])
             : 0;
 
         const expectedPublicationHistoryChanges =
           mustRepublish ? 1 : 0;
 
+        let snapshotChanges = 0;
+        let publicationChanges = 0;
+        let publicationAuditChanges = 0;
+        let finalizationChanges = 0;
+
+        if (mustRepublish) {
+          const snapshotStartIndex = 5;
+          const publicationIndex =
+            snapshotStartIndex + calculated.results.length;
+          const auditIndex = publicationIndex + 1;
+          const finalizationIndex = auditIndex + 1;
+
+          for (
+            let i = snapshotStartIndex;
+            i < publicationIndex;
+            i++
+          ) {
+            snapshotChanges += getChanges(results[i]);
+          }
+
+          publicationChanges = getChanges(
+            results[publicationIndex]
+          );
+
+          publicationAuditChanges = getChanges(
+            results[auditIndex]
+          );
+
+          finalizationChanges = getChanges(
+            results[finalizationIndex]
+          );
+        }
+
+        const expectedSnapshotChanges =
+          mustRepublish
+            ? calculated.results.length
+            : 0;
+
+        const publicationIsConsistent =
+          !mustRepublish ||
+          (
+            actualPublicationHistoryChanges === 1 &&
+            snapshotChanges === expectedSnapshotChanges &&
+            publicationChanges === 1 &&
+            publicationAuditChanges === 1 &&
+            finalizationChanges === 1
+          );
+
         if (
           authorizationChanges !== 1 ||
           markChanges !== 1 ||
           requestChanges !== 1 ||
-          actualPublicationHistoryChanges !==
-            expectedPublicationHistoryChanges ||
-          (
-            mustRepublish &&
-            actualFinalizationChanges !== 1
-          )
+          !publicationIsConsistent
         ) {
           console.error("Correction approval inconsistency:", {
             requestId,
@@ -1091,12 +1198,24 @@ export async function handleCorrections(request, env, user) {
             markChanges,
             requestChanges,
             actualPublicationHistoryChanges,
-            actualFinalizationChanges
+            snapshotChanges,
+            expectedSnapshotChanges,
+            publicationChanges,
+            publicationAuditChanges,
+            finalizationChanges
           });
 
+          // Attention : le batch a déjà été exécuté.
+          // Ce contrôle détecte une incohérence après exécution ;
+          // il ne constitue pas un mécanisme de rollback.
+
           return json({
-            error: "La correction n'a pas pu être validée intégralement. Vérification administrative nécessaire."
-          }, 409);
+            error: mustRepublish
+              ? "Une incohérence a été détectée après l'approbation. Vérification administrative immédiate nécessaire avant toute nouvelle publication."
+              : "Une incohérence a été détectée après le traitement. Vérification administrative nécessaire.",
+            correctionRequestId: requestId,
+            verificationRequired: true
+          }, 500);
         }
 
         return json({
@@ -1147,6 +1266,13 @@ export async function handleCorrections(request, env, user) {
               AND m.score = ?
               AND m.is_locked = 1
           )
+          AND EXISTS (
+            SELECT 1
+            FROM users reviewer
+            WHERE reviewer.id = ?
+              AND reviewer.role = 'admin'
+              AND reviewer.is_active = 1
+          )
       `).bind(
         userId,
         now,
@@ -1155,12 +1281,11 @@ export async function handleCorrections(request, env, user) {
         requestId,
         oldScore,
         newScore,
-        oldScore
+        oldScore,
+        userId
       ).run();
 
-      const requestUpdated = Number(
-        result.meta?.changes || 0
-      );
+      const requestUpdated = getChanges(result);
 
       if (requestUpdated !== 1) {
         return json({

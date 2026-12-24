@@ -43,13 +43,34 @@ function nowISO() {
   return new Date().toISOString();
 }
 
+function laterDate(first, second) {
+  if (!first) return second || null;
+  if (!second) return first;
+
+  const firstTime = Date.parse(first);
+  const secondTime = Date.parse(second);
+
+  if (!Number.isFinite(firstTime)) return second;
+  if (!Number.isFinite(secondTime)) return first;
+
+  return secondTime > firstTime ? second : first;
+}
+
 async function readBody(request) {
   try {
-    const contentLength = Number(
-      request.headers.get("Content-Length") || 0
-    );
+    const contentLengthHeader = request.headers.get("Content-Length");
 
-    if (contentLength > MAX_JSON_BODY_SIZE || !request.body) {
+    if (contentLengthHeader !== null) {
+      if (!/^\d+$/.test(contentLengthHeader)) {
+        return null;
+      }
+
+      if (Number(contentLengthHeader) > MAX_JSON_BODY_SIZE) {
+        return null;
+      }
+    }
+
+    if (!request.body) {
       return null;
     }
 
@@ -86,9 +107,11 @@ async function readBody(request) {
       offset += chunk.byteLength;
     }
 
-    const body = JSON.parse(
-      new TextDecoder().decode(combined)
-    );
+    const decoded = new TextDecoder("utf-8", {
+      fatal: true
+    }).decode(combined);
+
+    const body = JSON.parse(decoded);
 
     if (
       !body ||
@@ -128,6 +151,7 @@ export async function handleTeacher(request, env, user) {
     return null;
   }
 
+  // Vérifier la méthode HTTP.
   if (
     (isAssignmentsRoute && method !== "GET") ||
     (candidatesMatch && method !== "GET") ||
@@ -136,6 +160,13 @@ export async function handleTeacher(request, env, user) {
     return json({
       error: "Méthode non autorisée."
     }, 405);
+  }
+
+  // Vérifier l'authentification et le rôle.
+  if (!user) {
+    return json({
+      error: "Authentification requise."
+    }, 401);
   }
 
   const rawUserId = user.id ?? user.user_id;
@@ -152,6 +183,13 @@ export async function handleTeacher(request, env, user) {
   const userId = Number(rawUserId);
   const db = env.DB;
 
+  if (!db) {
+    return json({
+      error: "Base de données indisponible."
+    }, 500);
+  }
+
+  // Vérifier que le compte existe et est actif.
   const activeTeacher = await db.prepare(`
     SELECT id
     FROM users
@@ -173,7 +211,7 @@ export async function handleTeacher(request, env, user) {
 
   if (
     method === "GET" &&
-    pathname === "/api/teacher/assignments"
+    isAssignmentsRoute
   ) {
     const result = await db.prepare(`
       SELECT
@@ -194,9 +232,13 @@ export async function handleTeacher(request, env, user) {
         d.closes_at,
         d.is_active AS deadline_active,
         (
-          SELECT MAX(de.new_closing_at)
+          SELECT de.new_closing_at
           FROM deadline_extensions de
           WHERE de.assignment_id = a.id
+          ORDER BY
+            julianday(de.new_closing_at) DESC,
+            de.id DESC
+          LIMIT 1
         ) AS extension_closing_at
       FROM assignments a
       INNER JOIN academic_sessions s
@@ -226,13 +268,10 @@ export async function handleTeacher(request, env, user) {
     `).bind(userId).all();
 
     const assignments = (result.results || []).map(item => {
-      const extension = item.extension_closing_at;
-      const initialClosing = item.closes_at;
-
-      const effectiveClosingAt =
-        extension && initialClosing && extension > initialClosing
-          ? extension
-          : initialClosing;
+      const effectiveClosingAt = laterDate(
+        item.closes_at,
+        item.extension_closing_at
+      );
 
       return {
         ...item,
@@ -262,6 +301,7 @@ export async function handleTeacher(request, env, user) {
       }, 400);
     }
 
+    // Vérifier que l'attribution appartient à l'utilisateur.
     const assignment = await db.prepare(`
       SELECT
         a.id AS assignment_id,
@@ -273,9 +313,13 @@ export async function handleTeacher(request, env, user) {
         d.closes_at,
         d.is_active AS deadline_active,
         (
-          SELECT MAX(de.new_closing_at)
+          SELECT de.new_closing_at
           FROM deadline_extensions de
           WHERE de.assignment_id = a.id
+          ORDER BY
+            julianday(de.new_closing_at) DESC,
+            de.id DESC
+          LIMIT 1
         ) AS extension_closing_at
       FROM assignments a
       INNER JOIN academic_sessions s
@@ -308,16 +352,12 @@ export async function handleTeacher(request, env, user) {
       }, 404);
     }
 
-    const extension = assignment.extension_closing_at;
-    const initialClosing = assignment.closes_at;
-
-    const effectiveClosingAt =
-      extension && initialClosing && extension > initialClosing
-        ? extension
-        : initialClosing;
+    const effectiveClosingAt = laterDate(
+      assignment.closes_at,
+      assignment.extension_closing_at
+    );
 
     // Aucun nom ni prénom n'est transmis à l'enseignant.
-
     const candidates = await db.prepare(`
       SELECT
         c.id AS candidate_id,
@@ -336,7 +376,8 @@ export async function handleTeacher(request, env, user) {
       WHERE c.session_id = ?
         AND c.class_id = ?
         AND c.is_active = 1
-      ORDER BY c.table_number
+      ORDER BY
+        c.table_number
     `).bind(
       Number(assignmentId),
       assignment.session_id,
@@ -361,7 +402,7 @@ export async function handleTeacher(request, env, user) {
 
   if (
     method === "POST" &&
-    pathname === "/api/teacher/marks"
+    isMarksRoute
   ) {
     const body = await readBody(request);
 
@@ -386,8 +427,9 @@ export async function handleTeacher(request, env, user) {
     const score = Number(String(body.score).trim());
     const timestamp = nowISO();
 
-    // Vérifier que l'attribution appartient à l'utilisateur.
-
+    // Vérifier que l'attribution appartient à l'utilisateur,
+    // que la classe correspond à l'examen et que la session
+    // ainsi que les éléments pédagogiques sont actifs.
     const assignment = await db.prepare(`
       SELECT
         a.id,
@@ -398,6 +440,9 @@ export async function handleTeacher(request, env, user) {
       FROM assignments a
       INNER JOIN academic_sessions s
         ON s.id = a.session_id
+      INNER JOIN school_classes sc
+        ON sc.id = a.class_id
+       AND sc.exam_id = a.exam_id
       INNER JOIN subjects sub
         ON sub.id = a.subject_id
       INNER JOIN users u
@@ -419,9 +464,8 @@ export async function handleTeacher(request, env, user) {
       }, 403);
     }
 
-    // Vérifier que le candidat appartient à la bonne session
-    // et à la bonne classe.
-
+    // Vérifier que le candidat appartient à la session
+    // et à la classe de cette attribution.
     const candidate = await db.prepare(`
       SELECT id
       FROM candidates
@@ -441,8 +485,8 @@ export async function handleTeacher(request, env, user) {
       }, 404);
     }
 
-    // Une note existante ne peut pas être modifiée directement.
-
+    // Une note existante ne peut jamais être modifiée
+    // directement par cette route.
     const existingMark = await db.prepare(`
       SELECT id
       FROM marks
@@ -459,9 +503,14 @@ export async function handleTeacher(request, env, user) {
       }, 409);
     }
 
-    // L'insertion vérifie à nouveau les autorisations,
-    // la session, le candidat, le délai et les prolongations.
-    // Ces contrôles sont exécutés au moment de l'écriture.
+    // L'insertion recontrôle les autorisations et l'échéance
+    // directement dans la requête SQL.
+    //
+    // Les dates sont comparées avec julianday() afin de
+    // prendre correctement en compte les fuseaux horaires.
+    //
+    // Une prolongation n'est retenue que si elle dépasse
+    // réellement la date de clôture initiale.
 
     const insertStatement = db.prepare(`
       INSERT INTO marks (
@@ -484,6 +533,9 @@ export async function handleTeacher(request, env, user) {
       FROM assignments a
       INNER JOIN academic_sessions s
         ON s.id = a.session_id
+      INNER JOIN school_classes sc
+        ON sc.id = a.class_id
+       AND sc.exam_id = a.exam_id
       INNER JOIN subjects sub
         ON sub.id = a.subject_id
       INNER JOIN users u
@@ -502,25 +554,32 @@ export async function handleTeacher(request, env, user) {
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-        AND d.is_active = 1
         AND u.role IN ('teacher', 'admin')
         AND u.is_active = 1
-AND d.opens_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND (
+        AND julianday(d.opens_at) <= julianday('now')
+        AND julianday(
           CASE
-            WHEN (
-              SELECT MAX(de.new_closing_at)
+            WHEN julianday((
+              SELECT de.new_closing_at
               FROM deadline_extensions de
               WHERE de.assignment_id = a.id
-            ) > d.closes_at
+              ORDER BY
+                julianday(de.new_closing_at) DESC,
+                de.id DESC
+              LIMIT 1
+            )) > julianday(d.closes_at)
             THEN (
-              SELECT MAX(de.new_closing_at)
+              SELECT de.new_closing_at
               FROM deadline_extensions de
               WHERE de.assignment_id = a.id
+              ORDER BY
+                julianday(de.new_closing_at) DESC,
+                de.id DESC
+              LIMIT 1
             )
             ELSE d.closes_at
           END
-        ) >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        ) >= julianday('now')
         AND NOT EXISTS (
           SELECT 1
           FROM marks existing
@@ -534,7 +593,7 @@ AND d.opens_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
       timestamp,
       candidateId,
       assignmentId,
-      userId,
+      userId
     );
 
     try {
@@ -546,7 +605,7 @@ AND d.opens_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 
       if (inserted !== 1) {
         return json({
-          error: "La note n'a pas pu être enregistrée. Vérifiez le délai ou contactez l'administrateur."
+          error: "La note n'a pas pu être enregistrée. Vérifiez l'échéance, son ouverture ou contactez l'administrateur."
         }, 409);
       }
 
@@ -563,9 +622,12 @@ AND d.opens_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         error?.message || ""
       ).toLowerCase();
 
-      if (message.includes("unique")) {
+      if (
+        message.includes("unique") ||
+        message.includes("constraint")
+      ) {
         return json({
-          error: "Une note existe déjà pour ce candidat."
+          error: "Une note existe déjà ou les données ne respectent pas les contraintes."
         }, 409);
       }
 

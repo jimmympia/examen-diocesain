@@ -127,6 +127,7 @@ function shuffle(items) {
 // CONSTITUTION DES GROUPES DE CANDIDATS
 // ============================================================
 
+
 function createPairs(candidates) {
   const groupsMap = new Map();
 
@@ -140,27 +141,22 @@ function createPairs(candidates) {
     groupsMap.get(classId).push(candidate);
   }
 
-  const activeGroups = [...groupsMap.values()]
+  let activeGroups = [...groupsMap.values()]
     .map(group => shuffle(group))
     .filter(group => group.length > 0);
 
   const pairs = [];
 
   while (activeGroups.length > 0) {
+    // Toujours traiter les deux groupes les plus nombreux.
+    activeGroups.sort((a, b) => b.length - a.length);
 
-    activeGroups.sort(
-      (a, b) => b.length - a.length
-    );
-
-    // S'il ne reste qu'une classe,
-    // chaque candidat occupe un banc individuel.
+    // Si une seule classe reste, chaque candidat
+    // occupe seul un banc.
     if (activeGroups.length === 1) {
       while (activeGroups[0].length > 0) {
-        pairs.push([
-          activeGroups[0].pop()
-        ]);
+        pairs.push([activeGroups[0].pop()]);
       }
-
       break;
     }
 
@@ -170,28 +166,19 @@ function createPairs(candidates) {
     const firstCandidate = firstGroup.pop();
     const secondCandidate = secondGroup.pop();
 
-    // Les deux candidats proviennent de classes différentes.
     pairs.push([
       firstCandidate,
       secondCandidate
     ]);
 
-    if (firstGroup.length === 0) {
-      activeGroups.shift();
-    }
-
-    if (
-      activeGroups.length > 0 &&
-      activeGroups[0].length === 0
-    ) {
-      activeGroups.shift();
-    }
-
+    // Supprimer immédiatement tous les groupes épuisés.
+    activeGroups = activeGroups.filter(
+      group => group.length > 0
+    );
   }
 
   return pairs;
 }
-
 
 // ============================================================
 // VÉRIFICATION DE LA POSSIBILITÉ DE RÉPARTITION

@@ -20,6 +20,24 @@ function validId(value) {
   );
 }
 
+function validName(value, min = 2, max = 100) {
+  if (typeof value !== "string") {
+    return false;
+  }
+
+  const name = value.trim();
+
+  return (
+    name.length >= min &&
+    name.length <= max &&
+    !/[\u0000-\u001F\u007F]/.test(name)
+  );
+}
+
+function getClientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || "unavailable";
+}
+
 async function readBody(request) {
   try {
     const contentLength = request.headers.get("Content-Length");
@@ -34,25 +52,33 @@ async function readBody(request) {
       return null;
     }
 
-    if (!request.body) return null;
+    if (!request.body) {
+      return null;
+    }
 
     const reader = request.body.getReader();
     const chunks = [];
     let totalSize = 0;
 
-    while (true) {
-      const { done, value } = await reader.read();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
 
-      if (done) break;
+        if (done) {
+          break;
+        }
 
-      totalSize += value.byteLength;
+        totalSize += value.byteLength;
 
-      if (totalSize > MAX_JSON_BODY_SIZE) {
-        await reader.cancel();
-        return null;
+        if (totalSize > MAX_JSON_BODY_SIZE) {
+          await reader.cancel();
+          return null;
+        }
+
+        chunks.push(value);
       }
-
-      chunks.push(value);
+    } finally {
+      reader.releaseLock();
     }
 
     const bytes = new Uint8Array(totalSize);
@@ -84,49 +110,131 @@ async function readBody(request) {
   }
 }
 
-function getClientIp(request) {
-  return request.headers.get("CF-Connecting-IP") || "unavailable";
-}
-
 export async function handleAcademics(request, env, user) {
-  if (user.role !== "admin") {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+
+  // =====================================================
+  // IDENTIFICATION DES ROUTES DE CE MODULE
+  // =====================================================
+
+  const isAcademicsRoute =
+    path === "/api/admin/academics";
+
+  const isSubjectsRoute =
+    path === "/api/admin/subjects";
+
+  const subjectMatch = path.match(
+    /^\/api\/admin\/subjects\/(\d+)\/status$/
+  );
+
+  const isAssignmentsRoute =
+    path === "/api/admin/assignments";
+
+  const isAcademicsModuleRoute =
+    isAcademicsRoute ||
+    isSubjectsRoute ||
+    Boolean(subjectMatch) ||
+    isAssignmentsRoute;
+
+  // Les routes des autres modules ne sont pas traitées ici.
+  if (!isAcademicsModuleRoute) {
+    return null;
+  }
+
+  // =====================================================
+  // CONTRÔLE DES MÉTHODES HTTP
+  // =====================================================
+
+  const allowedMethod =
+    isAcademicsRoute
+      ? method === "GET"
+      : isSubjectsRoute
+        ? ["GET", "POST"].includes(method)
+        : subjectMatch
+          ? method === "PATCH"
+          : ["GET", "POST"].includes(method);
+
+  if (!allowedMethod) {
+    return response({
+      error: "Méthode non autorisée."
+    }, 405);
+  }
+
+  // =====================================================
+  // AUTHENTIFICATION ET AUTORISATION ADMINISTRATEUR
+  // =====================================================
+
+  if (!user) {
+    return response({
+      error: "Authentification requise."
+    }, 401);
+  }
+
+  const rawUserId = user.id ?? user.user_id;
+
+  if (
+    user.role !== "admin" ||
+    !validId(rawUserId)
+  ) {
     return response({
       error: "Accès réservé à l'administration."
     }, 403);
   }
 
-  const userId = Number(user.id ?? user.user_id);
-
-  if (!validId(userId)) {
-    return response({
-      error: "Utilisateur invalide."
-    }, 401);
-  }
-
-  const url = new URL(request.url);
-  const path = url.pathname;
-  const method = request.method;
+  const userId = Number(rawUserId);
   const db = env.DB;
   const ipAddress = getClientIp(request);
 
+  if (!db) {
+    return response({
+      error: "Base de données indisponible."
+    }, 500);
+  }
+
+  // Vérifier que le compte administrateur existe
+  // toujours et qu'il est actif.
+  const activeAdmin = await db.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(userId).first();
+
+  if (!activeAdmin) {
+    return response({
+      error: "Compte administrateur inactif ou inexistant."
+    }, 403);
+  }
+
   // =====================================================
-  // CONSULTATION DES SESSIONS, EXAMENS ET CLASSES
+  // 1. CONSULTATION DES SESSIONS, EXAMENS ET CLASSES
   // GET /api/admin/academics
   // =====================================================
 
   if (
-    path === "/api/admin/academics" &&
+    isAcademicsRoute &&
     method === "GET"
   ) {
     const [sessions, exams, classes] = await Promise.all([
       db.prepare(`
-        SELECT id, name, is_active
+        SELECT
+          id,
+          name,
+          is_active
         FROM academic_sessions
-        ORDER BY name DESC
+        ORDER BY
+          name DESC,
+          id DESC
       `).all(),
 
       db.prepare(`
-        SELECT id, code, name
+        SELECT
+          id,
+          code,
+          name
         FROM exams
         ORDER BY id
       `).all(),
@@ -138,10 +246,15 @@ export async function handleAcademics(request, env, user) {
           c.name,
           c.series,
           e.id AS exam_id,
+          e.code AS exam_code,
           e.name AS exam_name
         FROM school_classes c
-        JOIN exams e ON e.id = c.exam_id
-        ORDER BY e.id, c.name
+        INNER JOIN exams e
+          ON e.id = c.exam_id
+        ORDER BY
+          e.id,
+          c.name,
+          c.id
       `).all()
     ]);
 
@@ -153,18 +266,23 @@ export async function handleAcademics(request, env, user) {
   }
 
   // =====================================================
-  // LISTE DES MATIÈRES
+  // 2. LISTE DES MATIÈRES
   // GET /api/admin/subjects
   // =====================================================
 
   if (
-    path === "/api/admin/subjects" &&
+    isSubjectsRoute &&
     method === "GET"
   ) {
     const result = await db.prepare(`
-      SELECT id, name, is_active
+      SELECT
+        id,
+        name,
+        is_active
       FROM subjects
-      ORDER BY name COLLATE NOCASE
+      ORDER BY
+        name COLLATE NOCASE,
+        id
     `).all();
 
     return response({
@@ -173,36 +291,40 @@ export async function handleAcademics(request, env, user) {
   }
 
   // =====================================================
-  // CRÉATION D'UNE MATIÈRE
+  // 3. CRÉATION D'UNE MATIÈRE
   // POST /api/admin/subjects
   // =====================================================
 
   if (
-    path === "/api/admin/subjects" &&
+    isSubjectsRoute &&
     method === "POST"
   ) {
     const body = await readBody(request);
 
     if (
       !body ||
-      typeof body.name !== "string" ||
-      body.name.trim().length < 2 ||
-      body.name.trim().length > 100
+      !validName(body.name)
     ) {
       return response({
         error: "Nom de matière invalide."
       }, 400);
     }
 
-    const name = body.name.trim();
+    const name = body.name
+      .trim()
+      .replace(/\s+/g, " ");
 
     try {
       const results = await db.batch([
         db.prepare(`
-          INSERT INTO subjects (name)
+          INSERT INTO subjects (
+            name
+          )
           VALUES (?)
         `).bind(name),
 
+        // last_insert_rowid() désigne la matière
+        // créée par la première instruction du batch.
         db.prepare(`
           INSERT INTO audit_logs (
             user_id,
@@ -216,19 +338,14 @@ export async function handleAcademics(request, env, user) {
             ?,
             'SUBJECT_CREATED',
             'subject',
-            id,
+            last_insert_rowid(),
             ?,
             ?
-          FROM subjects
-          WHERE name = ?
-            AND changes() = 1
-          ORDER BY id DESC
-          LIMIT 1
+          WHERE changes() = 1
         `).bind(
           userId,
           JSON.stringify({ name }),
-          ipAddress,
-          name
+          ipAddress
         )
       ]);
 
@@ -240,7 +357,10 @@ export async function handleAcademics(request, env, user) {
         results[1]?.meta?.changes || 0
       );
 
-      if (inserted !== 1 || audited !== 1) {
+      if (
+        inserted !== 1 ||
+        audited !== 1
+      ) {
         return response({
           error: "La création de la matière n'a pas pu être confirmée."
         }, 500);
@@ -248,30 +368,36 @@ export async function handleAcademics(request, env, user) {
 
       return response({
         ok: true,
-        message: "Matière créée."
+        message: "Matière créée.",
+        subjectId: Number(results[0]?.meta?.last_row_id)
       }, 201);
 
     } catch (error) {
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
+
       if (
-        String(error?.message || "").toLowerCase().includes("unique")
+        message.includes("unique") ||
+        message.includes("constraint")
       ) {
         return response({
-          error: "Cette matière existe déjà."
+          error: "Cette matière existe déjà ou les données ne respectent pas les contraintes."
         }, 409);
       }
 
-      throw error;
+      console.error("Subject creation error:", error);
+
+      return response({
+        error: "Erreur lors de la création de la matière."
+      }, 500);
     }
   }
 
   // =====================================================
-  // ACTIVATION OU DÉSACTIVATION D'UNE MATIÈRE
+  // 4. ACTIVATION OU DÉSACTIVATION D'UNE MATIÈRE
   // PATCH /api/admin/subjects/:id/status
   // =====================================================
-
-  const subjectMatch = path.match(
-    /^\/api\/admin\/subjects\/(\d+)\/status$/
-  );
 
   if (
     subjectMatch &&
@@ -287,14 +413,19 @@ export async function handleAcademics(request, env, user) {
 
     const body = await readBody(request);
 
-    if (!body || typeof body.active !== "boolean") {
+    if (
+      !body ||
+      typeof body.active !== "boolean"
+    ) {
       return response({
         error: "Statut invalide."
       }, 400);
     }
 
     const subject = await db.prepare(`
-      SELECT id, is_active
+      SELECT
+        id,
+        is_active
       FROM subjects
       WHERE id = ?
     `).bind(subjectId).first();
@@ -305,7 +436,9 @@ export async function handleAcademics(request, env, user) {
       }, 404);
     }
 
-    const previousStatus = Number(subject.is_active);
+    const previousStatus =
+      Number(subject.is_active) === 1 ? 1 : 0;
+
     const newStatus = body.active ? 1 : 0;
 
     if (previousStatus === newStatus) {
@@ -319,78 +452,90 @@ export async function handleAcademics(request, env, user) {
       ? "SUBJECT_ACTIVATED"
       : "SUBJECT_DEACTIVATED";
 
-    const results = await db.batch([
-      db.prepare(`
-        UPDATE subjects
-        SET is_active = ?
-        WHERE id = ?
-          AND is_active = ?
-      `).bind(
-        newStatus,
-        subjectId,
-        previousStatus
-      ),
+    try {
+      const results = await db.batch([
+        db.prepare(`
+          UPDATE subjects
+          SET is_active = ?
+          WHERE id = ?
+            AND is_active = ?
+        `).bind(
+          newStatus,
+          subjectId,
+          previousStatus
+        ),
 
-      db.prepare(`
-        INSERT INTO audit_logs (
-          user_id,
+        // L'audit est créé uniquement si
+        // la modification précédente a réussi.
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            ?,
+            ?,
+            'subject',
+            ?,
+            ?,
+            ?
+          WHERE changes() = 1
+        `).bind(
+          userId,
           action,
-          entity_type,
-          entity_id,
-          details,
-          ip_address
+          subjectId,
+          JSON.stringify({
+            previousStatus,
+            newStatus
+          }),
+          ipAddress
         )
-        SELECT
-          ?,
-          ?,
-          'subject',
-          id,
-          ?,
-          ?
-        FROM subjects
-        WHERE id = ?
-          AND is_active = ?
-          AND changes() = 1
-      `).bind(
-        userId,
-        action,
-        JSON.stringify({
-          previousStatus,
-          newStatus
-        }),
-        ipAddress,
-        subjectId,
-        newStatus
-      )
-    ]);
+      ]);
 
-    const updated = Number(
-      results[0]?.meta?.changes || 0
-    );
+      const updated = Number(
+        results[0]?.meta?.changes || 0
+      );
 
-    const audited = Number(
-      results[1]?.meta?.changes || 0
-    );
+      const audited = Number(
+        results[1]?.meta?.changes || 0
+      );
 
-    if (updated !== 1 || audited !== 1) {
+      if (
+        updated !== 1 ||
+        audited !== 1
+      ) {
+        return response({
+          error: "La modification du statut n'a pas pu être confirmée. Rechargez la page."
+        }, 409);
+      }
+
       return response({
-        error: "La modification du statut n'a pas pu être confirmée."
-      }, 409);
-    }
+        ok: true,
+        message: body.active
+          ? "Matière activée."
+          : "Matière désactivée."
+      });
 
-    return response({
-      ok: true,
-      message: "Statut de la matière modifié."
-    });
+    } catch (error) {
+      console.error("Subject status error:", error);
+
+      return response({
+        error: "Impossible de modifier le statut de la matière."
+      }, 500);
+    }
   }
 
   // =====================================================
-  // LISTE DES ATTRIBUTIONS
+  // 5. LISTE DES ATTRIBUTIONS
   // GET /api/admin/assignments
   // =====================================================
 
   if (
-    path === "/api/admin/assignments" &&
+    isAssignmentsRoute &&
     method === "GET"
   ) {
     const result = await db.prepare(`
@@ -402,6 +547,7 @@ export async function handleAcademics(request, env, user) {
         e.name AS exam_name,
         a.class_id,
         c.name AS class_name,
+        c.code AS class_code,
         a.subject_id,
         sub.name AS subject_name,
         a.teacher_id,
@@ -409,16 +555,23 @@ export async function handleAcademics(request, env, user) {
         u.username AS teacher_username,
         a.coefficient
       FROM assignments a
-      JOIN academic_sessions s ON s.id = a.session_id
-      JOIN exams e ON e.id = a.exam_id
-      JOIN school_classes c ON c.id = a.class_id
-      JOIN subjects sub ON sub.id = a.subject_id
-      JOIN users u ON u.id = a.teacher_id
+      INNER JOIN academic_sessions s
+        ON s.id = a.session_id
+      INNER JOIN exams e
+        ON e.id = a.exam_id
+      INNER JOIN school_classes c
+        ON c.id = a.class_id
+       AND c.exam_id = a.exam_id
+      INNER JOIN subjects sub
+        ON sub.id = a.subject_id
+      INNER JOIN users u
+        ON u.id = a.teacher_id
       ORDER BY
         s.name DESC,
         e.name,
         c.name,
-        sub.name
+        sub.name,
+        a.id
     `).all();
 
     return response({
@@ -427,12 +580,12 @@ export async function handleAcademics(request, env, user) {
   }
 
   // =====================================================
-  // CRÉATION D'UNE ATTRIBUTION
+  // 6. CRÉATION D'UNE ATTRIBUTION
   // POST /api/admin/assignments
   // =====================================================
 
   if (
-    path === "/api/admin/assignments" &&
+    isAssignmentsRoute &&
     method === "POST"
   ) {
     const body = await readBody(request);
@@ -443,7 +596,7 @@ export async function handleAcademics(request, env, user) {
       }, 400);
     }
 
-    // Validation avant conversion numérique.
+    // Vérifier les identifiants avant conversion.
     if (
       !validId(body.sessionId) ||
       !validId(body.examId) ||
@@ -459,7 +612,12 @@ export async function handleAcademics(request, env, user) {
     if (
       typeof body.coefficient === "boolean" ||
       body.coefficient === null ||
-      body.coefficient === ""
+      body.coefficient === undefined ||
+      (
+        typeof body.coefficient !== "number" &&
+        typeof body.coefficient !== "string"
+      ) ||
+      String(body.coefficient).trim() === ""
     ) {
       return response({
         error: "Coefficient invalide."
@@ -482,37 +640,47 @@ export async function handleAcademics(request, env, user) {
       }, 400);
     }
 
-    const [session, schoolClass, subject, teacher] =
-      await Promise.all([
-        db.prepare(`
-          SELECT id
-          FROM academic_sessions
-          WHERE id = ?
-            AND is_active = 1
-        `).bind(sessionId).first(),
+    // Vérifier l'existence et l'état de chaque élément.
+    const [
+      session,
+      schoolClass,
+      subject,
+      teacher
+    ] = await Promise.all([
+      db.prepare(`
+        SELECT id
+        FROM academic_sessions
+        WHERE id = ?
+          AND is_active = 1
+      `).bind(sessionId).first(),
 
-        db.prepare(`
-          SELECT id
-          FROM school_classes
-          WHERE id = ?
-            AND exam_id = ?
-        `).bind(classId, examId).first(),
+      db.prepare(`
+        SELECT
+          id,
+          exam_id
+        FROM school_classes
+        WHERE id = ?
+          AND exam_id = ?
+      `).bind(
+        classId,
+        examId
+      ).first(),
 
-        db.prepare(`
-          SELECT id
-          FROM subjects
-          WHERE id = ?
-            AND is_active = 1
-        `).bind(subjectId).first(),
+      db.prepare(`
+        SELECT id
+        FROM subjects
+        WHERE id = ?
+          AND is_active = 1
+      `).bind(subjectId).first(),
 
-        db.prepare(`
-          SELECT id
-          FROM users
-          WHERE id = ?
-            AND role IN ('teacher', 'admin')
-            AND is_active = 1
-        `).bind(teacherId).first()
-      ]);
+      db.prepare(`
+        SELECT id
+        FROM users
+        WHERE id = ?
+          AND role IN ('teacher', 'admin')
+          AND is_active = 1
+      `).bind(teacherId).first()
+    ]);
 
     if (!session) {
       return response({
@@ -538,16 +706,16 @@ export async function handleAcademics(request, env, user) {
       }, 400);
     }
 
-    try {
-      const details = {
-        sessionId,
-        examId,
-        classId,
-        subjectId,
-        teacherId,
-        coefficient
-      };
+    const details = {
+      sessionId,
+      examId,
+      classId,
+      subjectId,
+      teacherId,
+      coefficient
+    };
 
+    try {
       const results = await db.batch([
         db.prepare(`
           INSERT INTO assignments (
@@ -568,6 +736,8 @@ export async function handleAcademics(request, env, user) {
           coefficient
         ),
 
+        // L'audit utilise directement l'identifiant
+        // de l'attribution créée par le premier INSERT.
         db.prepare(`
           INSERT INTO audit_logs (
             user_id,
@@ -581,29 +751,14 @@ export async function handleAcademics(request, env, user) {
             ?,
             'ASSIGNMENT_CREATED',
             'assignment',
-            id,
+            last_insert_rowid(),
             ?,
             ?
-          FROM assignments
-          WHERE session_id = ?
-            AND exam_id = ?
-            AND class_id = ?
-            AND subject_id = ?
-            AND teacher_id = ?
-            AND coefficient = ?
-            AND changes() = 1
-          ORDER BY id DESC
-          LIMIT 1
+          WHERE changes() = 1
         `).bind(
           userId,
           JSON.stringify(details),
-          ipAddress,
-          sessionId,
-          examId,
-          classId,
-          subjectId,
-          teacherId,
-          coefficient
+          ipAddress
         )
       ]);
 
@@ -615,7 +770,10 @@ export async function handleAcademics(request, env, user) {
         results[1]?.meta?.changes || 0
       );
 
-      if (inserted !== 1 || audited !== 1) {
+      if (
+        inserted !== 1 ||
+        audited !== 1
+      ) {
         return response({
           error: "La création de l'attribution n'a pas pu être confirmée."
         }, 500);
@@ -623,23 +781,31 @@ export async function handleAcademics(request, env, user) {
 
       return response({
         ok: true,
-        message: "Attribution créée."
+        message: "Attribution créée.",
+        assignmentId: Number(results[0]?.meta?.last_row_id)
       }, 201);
 
     } catch (error) {
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
+
       if (
-        String(error?.message || "").toLowerCase().includes("unique")
+        message.includes("unique") ||
+        message.includes("constraint")
       ) {
         return response({
-          error: "Cette matière est déjà attribuée pour cette classe, cet examen et cette session."
+          error: "Cette attribution existe déjà ou les données ne respectent pas les contraintes."
         }, 409);
       }
 
-      throw error;
+      console.error("Assignment creation error:", error);
+
+      return response({
+        error: "Erreur lors de la création de l'attribution."
+      }, 500);
     }
   }
 
-  return response({
-    error: "Route académique introuvable."
-  }, 404);
+  return null;
 }

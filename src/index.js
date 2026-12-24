@@ -9,6 +9,7 @@ import { handleCorrections } from "./corrections.js";
 import { handleProgress } from "./progress.js";
 import { handleSessions } from "./sessions.js";
 import { handleStatistics } from "./statistics.js";
+import { handleRooms } from "./rooms.js";
 
 const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
@@ -1000,6 +1001,10 @@ async function handleApi(request, env) {
     if (path === "/api/admin/statistics") {
       return handleStatistics(request, env, adminUser);
     }
+    // Gestion du tirage au sort des salles.
+if (path.startsWith("/api/admin/rooms")) {
+  return handleRooms(request, env, adminUser);
+}
 
     if (path.startsWith("/api/admin/sessions")) {
       return handleSessions(request, env, adminUser);

@@ -89,8 +89,16 @@ function getClientIp(request) {
 }
 
 async function readBody(request) {
+  let reader = null;
+
   try {
     const contentLength = request.headers.get("Content-Length");
+    const contentType = request.headers.get("Content-Type") || "";
+
+    // Accepter uniquement les requêtes JSON.
+    if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+      return null;
+    }
 
     if (contentLength !== null) {
       if (
@@ -105,29 +113,26 @@ async function readBody(request) {
       return null;
     }
 
-    const reader = request.body.getReader();
+    reader = request.body.getReader();
+
     const chunks = [];
     let totalSize = 0;
 
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
+    while (true) {
+      const { done, value } = await reader.read();
 
-        if (done) {
-          break;
-        }
-
-        totalSize += value.byteLength;
-
-        if (totalSize > MAX_JSON_BODY_SIZE) {
-          await reader.cancel();
-          return null;
-        }
-
-        chunks.push(value);
+      if (done) {
+        break;
       }
-    } finally {
-      reader.releaseLock();
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_JSON_BODY_SIZE) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
     }
 
     const bytes = new Uint8Array(totalSize);
@@ -156,6 +161,15 @@ async function readBody(request) {
 
   } catch {
     return null;
+
+  } finally {
+    if (reader) {
+      try {
+        reader.releaseLock();
+      } catch {
+        // Le lecteur peut déjà avoir été libéré ou annulé.
+      }
+    }
   }
 }
 

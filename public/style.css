@@ -1969,4 +1969,122 @@ textarea {
     animation-iteration-count: 1 !important;
   }
 }
+/* =========================================
+   LISIBILITÉ RENFORCÉE – VERSION CONFORT
+   ========================================= */
+
+body {
+  font-size: 19px !important;
+  line-height: 1.75 !important;
+}
+
+p,
+label,
+.help,
+.message,
+.intro,
+small,
+#userInfo,
+#connectionStatus {
+  font-size: 18px !important;
+  line-height: 1.7 !important;
+}
+
+h1 {
+  font-size: 34px !important;
+}
+
+h2 {
+  font-size: 29px !important;
+}
+
+h3 {
+  font-size: 24px !important;
+}
+
+/* Navigation */
+#adminNavigation button,
+#teacherNavigation button,
+.dashboard-navigation button {
+  font-size: 19px !important;
+  min-height: 54px !important;
+  padding: 14px 16px !important;
+}
+
+/* Boutons */
+button,
+.button,
+input[type="submit"] {
+  font-size: 18px !important;
+  min-height: 50px !important;
+  padding: 12px 18px !important;
+}
+
+/* Champs de formulaire */
+input,
+select,
+textarea {
+  font-size: 18px !important;
+  min-height: 50px !important;
+  padding: 12px !important;
+}
+
+/* Tableaux */
+.data-table,
+.data-table th,
+.data-table td {
+  font-size: 17px !important;
+  line-height: 1.65 !important;
+}
+
+.data-table th,
+.data-table td {
+  padding: 13px 12px !important;
+}
+
+/* Indicateurs */
+.summary-item {
+  font-size: 18px !important;
+}
+
+.summary-item strong {
+  font-size: 29px !important;
+}
+
+/* Téléphones */
+@media (max-width: 600px) {
+  body {
+    font-size: 19px !important;
+  }
+
+  p,
+  label,
+  .help,
+  small {
+    font-size: 18px !important;
+  }
+
+  h1 {
+    font-size: 29px !important;
+  }
+
+  h2 {
+    font-size: 25px !important;
+  }
+
+  h3 {
+    font-size: 22px !important;
+  }
+
+  #adminNavigation button,
+  #teacherNavigation button {
+    font-size: 17px !important;
+  }
+
+  .data-table,
+  .data-table th,
+  .data-table td {
+    font-size: 16px !important;
+  }
+}
 

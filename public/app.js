@@ -824,6 +824,50 @@ async function renderCandidates(target) {
   target.innerHTML = `
     <h2>Gestion des candidats</h2>
 
+<details class="panel">
+  <summary>
+    <strong>Générer les listes de candidats</strong>
+  </summary>
+
+  <form id="candidateListForm">
+    <label for="listSession">Session académique</label>
+    <select id="listSession" required>
+      ${optionsForSessions()}
+    </select>
+
+    <label for="listExam">Examen</label>
+    <select id="listExam" required>
+      ${optionsForExams()}
+    </select>
+
+    <label for="listClass">Classe ou série</label>
+    <select id="listClass" required>
+      ${optionsForClasses()}
+    </select>
+
+    <div class="action-list">
+      <button
+        type="button"
+        data-action="generate-candidate-list"
+        data-type="anonymous"
+      >
+        Générer la liste anonyme
+      </button>
+
+      <button
+        type="button"
+        class="secondary"
+        data-action="generate-candidate-list"
+        data-type="correspondence"
+      >
+        Générer la liste nominative
+      </button>
+    </div>
+  </form>
+
+  <div id="candidateListsOutput"></div>
+</details>
+
     <details class="panel">
       <summary>
         <strong>Inscrire un candidat individuellement</strong>
@@ -916,6 +960,143 @@ async function renderCandidates(target) {
   `;
 
   updateClassOptions("importExam", "importClass");
+}
+
+async function generateCandidateList(type) {
+  const sessionId = $("listSession")?.value;
+  const examId = $("listExam")?.value;
+  const classId = $("listClass")?.value;
+  const output = $("candidateListsOutput");
+
+  if (!sessionId || !examId || !classId) {
+    throw new Error(
+      "Sélectionne une session, un examen et une classe."
+    );
+  }
+
+  if (!output) {
+    throw new Error("Zone d'affichage introuvable.");
+  }
+
+  output.innerHTML = `
+    <p class="help">Génération de la liste...</p>
+  `;
+
+  const query = new URLSearchParams({
+    sessionId,
+    examId,
+    classId,
+    type
+  });
+
+  const data = await api(
+    `/api/admin/candidates/lists?${query}`
+  );
+
+  const header = data.header;
+  const candidates = data.candidates || [];
+
+  if (!header || candidates.length === 0) {
+    output.innerHTML = `
+      <p class="help">
+        ${escapeHtml(
+          data.message || "Aucun candidat à afficher."
+        )}
+      </p>
+    `;
+    return;
+  }
+
+  const anonymous = type === "anonymous";
+
+  output.innerHTML = `
+    <div id="candidateListReport" class="print-report">
+
+      <header class="statistics-header">
+        <div class="statistics-institution">
+          <img
+            src="/logo%20cosatho.png"
+            alt="Logo COSATHO"
+            class="statistics-logo"
+          >
+
+          <div class="statistics-institution-name">
+            <h2>DIOCÈSE DE NKONGSAMBA</h2>
+            <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+          </div>
+        </div>
+
+        <hr>
+      </header>
+
+      <h2>
+        ${anonymous
+          ? "LISTE ANONYME DES CANDIDATS"
+          : "LISTE NOMINATIVE DE CORRESPONDANCE"}
+      </h2>
+
+      <p>
+        Session :
+        <strong>${escapeHtml(header.sessionName)}</strong>
+      </p>
+
+      <p>
+        Examen :
+        <strong>${escapeHtml(header.examName)}</strong>
+      </p>
+
+      <p>
+        Classe :
+        <strong>${escapeHtml(header.className)}</strong>
+      </p>
+
+      <p>
+        Nombre de candidats :
+        <strong>${escapeHtml(header.total)}</strong>
+      </p>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Numéro de table</th>
+              ${anonymous ? "" : `
+                <th>Nom</th>
+                <th>Prénom</th>
+              `}
+            </tr>
+          </thead>
+
+          <tbody>
+            ${candidates.map(candidate => `
+              <tr>
+                <td>${escapeHtml(candidate.order)}</td>
+                <td>${escapeHtml(candidate.tableNumber)}</td>
+                ${anonymous ? "" : `
+                  <td>${escapeHtml(candidate.lastName)}</td>
+                  <td>${escapeHtml(candidate.firstName)}</td>
+                `}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="statistics-footer">
+        Document généré par le système de gestion
+        des examens diocésains.
+      </p>
+
+    </div>
+
+    <button
+      type="button"
+      data-action="print-candidate-list"
+    >
+      Imprimer la liste
+    </button>
+  `;
 }
 
 
@@ -2790,8 +2971,18 @@ async function handleClick(event) {
 
   const action = button.dataset.action;
   const id = button.dataset.id;
-
+const listType = button.dataset.type;
+  
   try {
+    if (action === "generate-candidate-list") {
+  await generateCandidateList(listType);
+  return;
+}
+
+if (action === "print-candidate-list") {
+  printReport("candidateListReport");
+  return;
+}
     clearMessage();
 
     // Impression du rapport statistique
@@ -3043,6 +3234,12 @@ document.addEventListener("click", event => {
 
 document.addEventListener("change", async event => {
   try {
+    if (event.target.id === "listExam") {
+  updateClassOptions(
+    "listExam",
+    "listClass"
+  );
+}
     if (event.target.id === "assignmentExam") {
       updateClassOptions(
         "assignmentExam",

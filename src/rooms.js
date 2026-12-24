@@ -356,6 +356,7 @@ function createRoomAssignments(pairs) {
 // VALIDATION COMPLÈTE DU PLAN DE SALLE
 // ============================================================
 
+
 function validateAssignments(
   candidates,
   assignments
@@ -441,8 +442,8 @@ function validateAssignments(
       return false;
     }
 
-    // Interdiction de partager un banc
-    // avec un candidat du même examen.
+    // Deux candidats du même examen
+    // ne peuvent jamais partager un banc.
     if (
       occupants.some(
         other =>
@@ -467,6 +468,7 @@ function validateAssignments(
     return false;
   }
 
+  // Vérifier la capacité de chaque salle.
   for (
     let room = 1;
     room <= ROOM_COUNT;
@@ -480,18 +482,25 @@ function validateAssignments(
     }
   }
 
-  // Les effectifs des salles doivent être équilibrés.
-  const counts = roomCandidateCounts.slice(1);
-
-  if (
-    Math.max(...counts) -
-    Math.min(...counts) > 2
+  // Les salles doivent être remplies dans l'ordre.
+  // Une salle suivante ne peut être occupée
+  // que si la précédente utilise ses 20 bancs.
+  for (
+    let room = 1;
+    room < ROOM_COUNT;
+    room++
   ) {
-    return false;
+    if (
+      roomBenchCounts[room + 1] > 0 &&
+      roomBenchCounts[room] !== BENCHES_PER_ROOM
+    ) {
+      return false;
+    }
   }
 
   return true;
 }
+
 
 
 // ============================================================

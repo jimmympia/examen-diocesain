@@ -14,7 +14,7 @@ const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
 
 // Doit être identique à admin.js.
-const PASSWORD_ITERATIONS = 120000;
+const PASSWORD_ITERATIONS = 100000;
 
 const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_ATTEMPTS = 8;

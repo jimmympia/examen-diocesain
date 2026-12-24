@@ -43,6 +43,24 @@ async function readBody(request) {
   const MAX_JSON_BODY_SIZE = 16 * 1024;
 
   try {
+
+        const contentType = request.headers.get("Content-Type") || "";
+
+    if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+      return null;
+    }
+
+    const contentLength = request.headers.get("Content-Length");
+
+    if (
+      contentLength !== null &&
+      (
+        !/^\d+$/.test(contentLength) ||
+        Number(contentLength) > MAX_JSON_BODY_SIZE
+      )
+    ) {
+      return null;
+    }
     const reader = request.body?.getReader();
 
     if (!reader) {
@@ -357,8 +375,22 @@ export async function getLatestPublication(
 }
 
 export async function handleResults(request, env, user) {
-  const url = new URL(request.url);
+    const url = new URL(request.url);
   const path = url.pathname;
+
+  const historyMatch = path.match(
+    /^\/api\/admin\/results\/history\/(\d+)$/
+  );
+
+  const isResultsRoute = [
+    "/api/admin/results",
+    "/api/admin/results/history",
+    "/api/admin/results/publish"
+  ].includes(path) || Boolean(historyMatch);
+
+  if (!isResultsRoute) {
+    return null;
+  }
 
   if (!user || user.role !== "admin") {
     return json({
@@ -371,6 +403,20 @@ export async function handleResults(request, env, user) {
   if (!adminId) {
     return json({
       error: "Identifiant administrateur invalide."
+    }, 403);
+  }
+
+  const activeAdmin = await env.DB.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(adminId).first();
+
+  if (!activeAdmin) {
+    return json({
+      error: "Compte administrateur inactif ou inexistant."
     }, 403);
   }
 
@@ -671,8 +717,81 @@ export async function handleResults(request, env, user) {
       ? Number(latest.publication_number) + 1
       : 1;
 
-    const summary = calculated.summary;
+        const summary = calculated.summary;
     const statements = [];
+
+    // Vérifier que la session, l'administrateur
+    // et la dernière publication n'ont pas changé.
+
+    statements.push(
+      env.DB.prepare(`
+        SELECT json(
+          CASE
+            WHEN
+              EXISTS (
+                SELECT 1
+                FROM users
+                WHERE id = ?
+                  AND role = 'admin'
+                  AND is_active = 1
+              )
+              AND EXISTS (
+                SELECT 1
+                FROM academic_sessions
+                WHERE id = ?
+                  AND is_active = 1
+              )
+              AND (
+                (
+                  ? IS NULL
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM result_publication_history
+                    WHERE session_id = ?
+                      AND exam_id = ?
+                      AND class_id = ?
+                      AND is_finalized = 1
+                  )
+                )
+                OR
+                (
+                  ? IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1
+                    FROM result_publication_history
+                    WHERE id = ?
+                      AND is_finalized = 1
+                  )
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM result_publication_history
+                    WHERE session_id = ?
+                      AND exam_id = ?
+                      AND class_id = ?
+                      AND is_finalized = 1
+                      AND publication_number > ?
+                  )
+                )
+              )
+            THEN '{}'
+            ELSE 'invalid'
+          END
+        )
+      `).bind(
+        adminId,
+        sessionId,
+        latest ? latest.id : null,
+        sessionId,
+        examId,
+        classId,
+        latest ? latest.id : null,
+        latest ? latest.id : null,
+        sessionId,
+        examId,
+        classId,
+        latest ? latest.publication_number : 0
+      )
+    );
 
     // 1. Créer la nouvelle publication.
     statements.push(

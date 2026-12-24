@@ -77,6 +77,7 @@ async function readBody(request) {
 
   } catch {
     return null;
+
   } finally {
     try {
       reader.releaseLock();
@@ -96,6 +97,51 @@ function validId(value) {
 }
 
 export async function handleSessions(request, env, user) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+
+  // =====================================================
+  // 1. IDENTIFIER LES ROUTES DU MODULE
+  // =====================================================
+
+  const activateMatch = path.match(
+    /^\/api\/admin\/sessions\/(\d+)\/activate$/
+  );
+
+  const isSessionsRoute =
+    path === "/api/admin/sessions" ||
+    Boolean(activateMatch);
+
+  if (!isSessionsRoute) {
+    return null;
+  }
+
+  // =====================================================
+  // 2. VÉRIFIER LA MÉTHODE HTTP
+  // =====================================================
+
+  const allowedMethod =
+    path === "/api/admin/sessions"
+      ? ["GET", "POST"].includes(method)
+      : method === "POST";
+
+  if (!allowedMethod) {
+    return json({
+      error: "Méthode HTTP non autorisée."
+    }, 405);
+  }
+
+  // =====================================================
+  // 3. AUTHENTIFICATION ET AUTORISATION
+  // =====================================================
+
+  if (!user) {
+    return json({
+      error: "Authentification requise."
+    }, 401);
+  }
+
   if (user.role !== "admin") {
     return json({
       error: "Accès interdit."
@@ -112,12 +158,22 @@ export async function handleSessions(request, env, user) {
 
   const userId = Number(rawUserId);
 
-  const url = new URL(request.url);
-  const path = url.pathname;
-  const method = request.method;
+  const activeAdmin = await env.DB.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(userId).first();
+
+  if (!activeAdmin) {
+    return json({
+      error: "Compte administrateur inactif ou invalide."
+    }, 403);
+  }
 
   // =====================================================
-  // 1. CONSULTER LES SESSIONS
+  // 4. CONSULTER LES SESSIONS
   // =====================================================
 
   if (
@@ -131,7 +187,7 @@ export async function handleSessions(request, env, user) {
         is_active,
         created_at
       FROM academic_sessions
-      ORDER BY name DESC
+      ORDER BY name DESC, id DESC
     `).all();
 
     return json({
@@ -140,7 +196,7 @@ export async function handleSessions(request, env, user) {
   }
 
   // =====================================================
-  // 2. CRÉER UNE SESSION
+  // 5. CRÉER UNE SESSION
   // =====================================================
 
   if (
@@ -257,12 +313,8 @@ export async function handleSessions(request, env, user) {
   }
 
   // =====================================================
-  // 3. ACTIVER UNE SESSION
+  // 6. ACTIVER UNE SESSION
   // =====================================================
-
-  const activateMatch = path.match(
-    /^\/api\/admin\/sessions\/(\d+)\/activate$/
-  );
 
   if (
     method === "POST" &&
@@ -300,13 +352,13 @@ export async function handleSessions(request, env, user) {
       });
     }
 
-    // Le batch D1 exécute les opérations ensemble.
-    // Si une opération échoue, le lot est annulé.
+    // Le batch D1 exécute les opérations dans une transaction.
+    // En cas d'erreur SQL, les opérations du lot sont annulées.
 
     try {
       const result = await env.DB.batch([
 
-        // 1. Désactiver l'ancienne session active.
+        // 1. Désactiver les autres sessions actives.
         env.DB.prepare(`
           UPDATE academic_sessions
           SET is_active = 0
@@ -322,7 +374,7 @@ export async function handleSessions(request, env, user) {
             AND is_active = 0
         `).bind(sessionId),
 
-        // 3. Enregistrer l'opération dans le journal.
+        // 3. Enregistrer l'activation dans le journal.
         env.DB.prepare(`
           INSERT INTO audit_logs (
             user_id,
@@ -363,7 +415,7 @@ export async function handleSessions(request, env, user) {
         }, 409);
       }
 
-      // 4. Vérification finale de la session activée.
+      // 4. Vérifier la session après activation.
       const activatedSession = await env.DB.prepare(`
         SELECT
           id,
@@ -379,6 +431,21 @@ export async function handleSessions(request, env, user) {
       ) {
         return json({
           error: "La session n'a pas pu être activée. Actualisez la liste."
+        }, 409);
+      }
+
+      // 5. Vérifier qu'aucune autre session ne reste active.
+      const otherActiveSession = await env.DB.prepare(`
+        SELECT id
+        FROM academic_sessions
+        WHERE is_active = 1
+          AND id != ?
+        LIMIT 1
+      `).bind(sessionId).first();
+
+      if (otherActiveSession) {
+        return json({
+          error: "Une autre session est encore active. Actualisez la liste."
         }, 409);
       }
 

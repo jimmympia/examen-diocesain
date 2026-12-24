@@ -1212,7 +1212,6 @@ function renderRooms() {
 
 
 
-
 async function loadRoomDrawHistory() {
   const target = $("roomDrawHistory");
   if (!target) return;
@@ -1245,7 +1244,7 @@ async function loadRoomDrawHistory() {
               <th>Candidats</th>
               <th>Statut</th>
               <th>Date de création</th>
-              <th>Action</th>
+              <th>Actions</th>
             </tr>
           </thead>
 
@@ -1290,13 +1289,23 @@ async function loadRoomDrawHistory() {
                   </td>
 
                   <td>
-                    <button
-                      type="button"
-                      class="secondary"
-                      onclick="viewRoomDraw(${Number(draw.id)})"
-                    >
-                      Consulter
-                    </button>
+                    <div class="action-buttons">
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick="viewRoomDraw(${Number(draw.id)})"
+                      >
+                        Consulter
+                      </button>
+
+                      <button
+                        type="button"
+                        class="danger"
+                        onclick="deleteRoomDraw(${Number(draw.id)})"
+                      >
+                        Supprimer
+                      </button>
+                    </div>
                   </td>
                 </tr>
               `;
@@ -1317,6 +1326,66 @@ async function loadRoomDrawHistory() {
   }
 }
 
+
+
+async function deleteRoomDraw(drawId) {
+  const draw = (currentRoomDraws || []).find(
+    item => Number(item.id) === Number(drawId)
+  );
+
+  if (!draw) {
+    alert("Ce tirage est introuvable dans l'historique.");
+    return;
+  }
+
+  const isFrozen = draw.status === "frozen";
+
+  const message = isFrozen
+    ? `ATTENTION : ce tirage est déjà VALIDÉ.
+
+Sa suppression est définitive.
+Toutes ses affectations seront également supprimées.
+
+Voulez-vous vraiment supprimer le tirage n°${drawId} ?`
+    : `Voulez-vous vraiment supprimer le tirage brouillon n°${drawId} ?
+
+Cette opération est définitive.`;
+
+  if (!confirm(message)) return;
+
+  try {
+    const result = await api(
+      `/api/admin/rooms/${encodeURIComponent(drawId)}`,
+      {
+        method: "DELETE"
+      }
+    );
+
+    if (result?.error) {
+      throw new Error(result.error);
+    }
+
+    alert(result?.message || "Tirage supprimé avec succès.");
+
+    // Fermer le détail si le tirage supprimé était affiché.
+    const detail = $("roomDrawDetail");
+
+    if (detail) {
+      detail.innerHTML = "";
+    }
+
+    // Actualiser automatiquement l'historique.
+    await loadRoomDrawHistory();
+
+  } catch (error) {
+    console.error("Erreur suppression du tirage :", error);
+
+    alert(
+      error.message ||
+      "Impossible de supprimer ce tirage."
+    );
+  }
+}
 
 
 async function generateRoomDraw() {

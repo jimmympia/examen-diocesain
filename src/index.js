@@ -12,7 +12,9 @@ import { handleStatistics } from "./statistics.js";
 
 const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
-const PASSWORD_ITERATIONS = 100000;
+
+// Doit être identique à admin.js.
+const PASSWORD_ITERATIONS = 120000;
 
 const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_ATTEMPTS = 8;
@@ -36,6 +38,7 @@ function getCookie(request, name) {
 
   for (const part of cookies.split(";")) {
     const index = part.indexOf("=");
+
     if (index < 0) continue;
 
     if (part.slice(0, index).trim() === name) {
@@ -85,38 +88,28 @@ async function sha256(value) {
 }
 
 async function passwordHash(password, salt) {
-  try {
-    const key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(password),
-      "PBKDF2",
-      false,
-      ["deriveBits"]
-    );
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
 
-    const saltBytes = fromBase64(salt);
+  const saltBytes = fromBase64(salt);
 
-    const bits = await crypto.subtle.deriveBits(
-      {
-        name: "PBKDF2",
-        salt: saltBytes,
-        iterations: PASSWORD_ITERATIONS,
-        hash: "SHA-256"
-      },
-      key,
-      256
-    );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: saltBytes,
+      iterations: PASSWORD_ITERATIONS,
+      hash: "SHA-256"
+    },
+    key,
+    256
+  );
 
-    return toBase64(new Uint8Array(bits));
-
-  } catch (error) {
-    console.error("PASSWORD_HASH_DIAGNOSTIC:", {
-      name: error?.name,
-      message: error?.message
-    });
-
-    throw error;
-  }
+  return toBase64(new Uint8Array(bits));
 }
 
 function safeEqual(a, b) {
@@ -136,8 +129,10 @@ function safeEqual(a, b) {
   return difference === 0;
 }
 
-// Lecture JSON limitée à 16 Ko.
+// Lecture JSON limitée à 16 Ko avec validation UTF-8 stricte.
 async function readBody(request) {
+  let reader = null;
+
   try {
     const contentLength = request.headers.get("Content-Length");
 
@@ -154,7 +149,8 @@ async function readBody(request) {
       return null;
     }
 
-    const reader = request.body.getReader();
+    reader = request.body.getReader();
+
     const chunks = [];
     let totalSize = 0;
 
@@ -199,6 +195,15 @@ async function readBody(request) {
 
   } catch {
     return null;
+
+  } finally {
+    if (reader) {
+      try {
+        reader.releaseLock();
+      } catch {
+        // Le lecteur peut déjà avoir été libéré ou annulé.
+      }
+    }
   }
 }
 
@@ -419,6 +424,39 @@ function requireMethod(request, method) {
   return request.method === method;
 }
 
+function methodNotAllowed(allowed) {
+  return json({
+    error: "Méthode HTTP non autorisée."
+  }, 405, {
+    Allow: allowed
+  });
+}
+
+// Réponses 405 pour les routes publiques connues.
+function checkPublicMethod(request, path) {
+  const publicRoutes = {
+    "/api/health": "GET",
+    "/api/setup-status": "GET",
+    "/api/setup": "POST",
+    "/api/login": "POST",
+    "/api/me": "GET",
+    "/api/change-password": "POST",
+    "/api/logout": "POST"
+  };
+
+  const expected = publicRoutes[path];
+
+  if (!expected) {
+    return null;
+  }
+
+  if (request.method !== expected) {
+    return methodNotAllowed(expected);
+  }
+
+  return null;
+}
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -427,6 +465,12 @@ async function handleApi(request, env) {
     return json({
       error: "Origine de requête non autorisée."
     }, 403);
+  }
+
+  const publicMethodError = checkPublicMethod(request, path);
+
+  if (publicMethodError) {
+    return publicMethodError;
   }
 
   // Vérification de la base de données.
@@ -438,6 +482,7 @@ async function handleApi(request, env) {
         ok: true,
         database: "connected"
       });
+
     } catch {
       return json({
         ok: false,
@@ -495,7 +540,6 @@ async function handleApi(request, env) {
       }, 403);
     }
 
-    // Le secret est valide : on efface les échecs précédents.
     await clearLoginFailures(env.DB, rateKeys);
 
     const username = typeof body.username === "string"
@@ -772,6 +816,7 @@ async function handleApi(request, env) {
     }
 
     const newSalt = toBase64(randomBytes(16));
+
     const newHash = await passwordHash(
       body.newPassword,
       newSalt
@@ -946,10 +991,11 @@ async function handleApi(request, env) {
       }, 403);
     }
 
-if (path.startsWith("/api/admin/statistics")) {
-  return handleStatistics(request, env, adminUser);
-}
-    
+    // Statistiques : route exacte.
+    if (path === "/api/admin/statistics") {
+      return handleStatistics(request, env, adminUser);
+    }
+
     if (path.startsWith("/api/admin/sessions")) {
       return handleSessions(request, env, adminUser);
     }

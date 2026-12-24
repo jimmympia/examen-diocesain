@@ -2,7 +2,13 @@
 PRAGMA foreign_keys = ON;
 
 -- ============================================================
--- TIRAGES ET RÉPARTITION DES CANDIDATS DANS LES SALLES
+-- MIGRATION 0022 : TIRAGES ET RÉPARTITION DES CANDIDATS
+-- Projet : Examens Diocésains
+-- ============================================================
+
+
+-- ============================================================
+-- 1. TABLE DES TIRAGES
 -- ============================================================
 
 CREATE TABLE room_draws (
@@ -44,7 +50,8 @@ ON room_draws(session_id, exam_id, status);
 
 
 -- ============================================================
--- PLACEMENT INDIVIDUEL DES CANDIDATS
+-- 2. PLACEMENT INDIVIDUEL DES CANDIDATS
+-- 5 SALLES × 20 BANCS × 2 PLACES = 200 PLACES
 -- ============================================================
 
 CREATE TABLE room_assignments (
@@ -71,11 +78,14 @@ CREATE TABLE room_assignments (
     FOREIGN KEY (candidate_id)
         REFERENCES candidates(id),
 
-    -- Un candidat ne peut apparaître qu'une fois par tirage.
     UNIQUE (draw_id, candidate_id),
 
-    -- Une place ne peut être attribuée qu'à un candidat.
-    UNIQUE (draw_id, room_number, bench_number, seat_number)
+    UNIQUE (
+        draw_id,
+        room_number,
+        bench_number,
+        seat_number
+    )
 );
 
 CREATE INDEX idx_room_assignments_draw_room
@@ -86,7 +96,7 @@ ON room_assignments(candidate_id);
 
 
 -- ============================================================
--- CONTRÔLER LA SESSION ET L'EXAMEN DU CANDIDAT
+-- 3. CONTRÔLER LA SESSION ET L'EXAMEN DU CANDIDAT
 -- ============================================================
 
 CREATE TRIGGER trg_room_assignment_validate_insert
@@ -106,7 +116,10 @@ BEGIN
               AND d.status = 'draft'
               AND c.is_active = 1
         )
-        THEN RAISE(ABORT, 'Candidat incompatible avec ce tirage.')
+        THEN RAISE(
+            ABORT,
+            'Candidat incompatible avec ce tirage.'
+        )
     END;
 END;
 
@@ -128,13 +141,16 @@ BEGIN
               AND d.status = 'draft'
               AND c.is_active = 1
         )
-        THEN RAISE(ABORT, 'Modification interdite pour ce tirage.')
+        THEN RAISE(
+            ABORT,
+            'Modification interdite pour ce tirage.'
+        )
     END;
 END;
 
 
 -- ============================================================
--- INTERDIRE LES MODIFICATIONS APRÈS VALIDATION
+-- 4. INTERDIRE LA SUPPRESSION DES PLACEMENTS VALIDÉS
 -- ============================================================
 
 CREATE TRIGGER trg_room_assignment_no_delete_frozen
@@ -146,39 +162,73 @@ WHEN EXISTS (
       AND status = 'frozen'
 )
 BEGIN
-    SELECT RAISE(ABORT, 'Ce plan de salle est déjà validé.');
+    SELECT RAISE(
+        ABORT,
+        'Ce plan de salle est déjà validé.'
+    );
 END;
 
 
+-- ============================================================
+-- 5. INTERDIRE LE DÉVERROUILLAGE D'UN TIRAGE VALIDÉ
+-- ============================================================
+
 CREATE TRIGGER trg_room_draw_no_unfreeze
 BEFORE UPDATE OF status ON room_draws
-WHEN OLD.status = 'frozen' AND NEW.status <> 'frozen'
+WHEN OLD.status = 'frozen'
+ AND NEW.status <> 'frozen'
 BEGIN
-    SELECT RAISE(ABORT, 'Un plan validé ne peut pas être déverrouillé.');
--- Empêcher toute modification d'un tirage déjà validé.
+    SELECT RAISE(
+        ABORT,
+        'Un plan validé ne peut pas être déverrouillé.'
+    );
+END;
+
+
+-- ============================================================
+-- 6. INTERDIRE TOUTE MODIFICATION D'UN TIRAGE VALIDÉ
+-- ============================================================
+
 CREATE TRIGGER trg_room_draw_no_update_frozen
 BEFORE UPDATE ON room_draws
 WHEN OLD.status = 'frozen'
 BEGIN
-    SELECT RAISE(ABORT, 'Un plan validé ne peut plus être modifié.');
+    SELECT RAISE(
+        ABORT,
+        'Un plan validé ne peut plus être modifié.'
+    );
 END;
 
 
--- Empêcher la suppression d'un tirage déjà validé.
+-- ============================================================
+-- 7. INTERDIRE LA SUPPRESSION D'UN TIRAGE VALIDÉ
+-- ============================================================
+
 CREATE TRIGGER trg_room_draw_no_delete_frozen
 BEFORE DELETE ON room_draws
 WHEN OLD.status = 'frozen'
 BEGIN
-    SELECT RAISE(ABORT, 'Un plan validé ne peut pas être supprimé.');
+    SELECT RAISE(
+        ABORT,
+        'Un plan validé ne peut pas être supprimé.'
+    );
 END;
 
 
--- Exiger un responsable et une date lors de la validation.
+-- ============================================================
+-- 8. EXIGER UN RESPONSABLE ET UNE DATE POUR LA VALIDATION
+-- ============================================================
+
 CREATE TRIGGER trg_room_draw_validate_freeze
 BEFORE UPDATE OF status ON room_draws
 WHEN NEW.status = 'frozen'
- AND (NEW.frozen_by IS NULL OR NEW.frozen_at IS NULL)
+ AND (
+    NEW.frozen_by IS NULL
+    OR NEW.frozen_at IS NULL
+ )
 BEGIN
-    SELECT RAISE(ABORT, 'La validation exige un responsable et une date.');
-END;
+    SELECT RAISE(
+        ABORT,
+        'La validation exige un responsable et une date.'
+    );
 END;

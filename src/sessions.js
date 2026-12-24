@@ -21,15 +21,15 @@ async function readBody(request) {
 if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
   return null;
 }
-  const contentLength = Number(
-    request.headers.get("Content-Length") || 0
-  );
+    const rawContentLength = request.headers.get("Content-Length");
 
-  if (
-    Number.isFinite(contentLength) &&
-    contentLength > MAX_JSON_BODY_SIZE
-  ) {
-    return null;
+  if (rawContentLength !== null) {
+    if (
+      !/^\d+$/.test(rawContentLength) ||
+      Number(rawContentLength) > MAX_JSON_BODY_SIZE
+    ) {
+      return null;
+    }
   }
 
   if (!request.body) {

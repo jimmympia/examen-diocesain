@@ -16,6 +16,11 @@ function getIp(request) {
 }
 
 async function readBody(request) {
+  const contentType = request.headers.get("Content-Type") || "";
+
+if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+  return null;
+}
   const contentLength = Number(
     request.headers.get("Content-Length") || 0
   );

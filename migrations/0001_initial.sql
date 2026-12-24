@@ -76,6 +76,9 @@ CREATE TABLE users (
         CHECK (must_change_password IN (0,1)),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    CREATE UNIQUE INDEX idx_users_single_admin
+ON users(role)
+WHERE role = 'admin';
 );
 
 -- Matières
@@ -83,6 +86,7 @@ CREATE TABLE subjects (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL COLLATE NOCASE UNIQUE,
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1))
+    
 );
 
 -- Attributions des enseignants

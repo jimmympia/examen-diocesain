@@ -12,7 +12,25 @@ function json(data, status = 200) {
 }
 
 function validId(value) {
-  if (value === null || value === undefined || value === "") {
+  if (
+    value === null ||
+    value === undefined ||
+    value === ""
+  ) {
+    return null;
+  }
+
+  if (
+    typeof value !== "number" &&
+    typeof value !== "string"
+  ) {
+    return null;
+  }
+
+  if (
+    typeof value === "string" &&
+    !/^\d+$/.test(value)
+  ) {
     return null;
   }
 
@@ -52,9 +70,11 @@ function buildStats(records) {
     if (record.decision === "ADMIS") {
       stats.classified++;
       stats.admitted++;
+
     } else if (record.decision === "ÉCHOUE") {
       stats.classified++;
       stats.failed++;
+
     } else {
       stats.notClassified++;
     }
@@ -105,9 +125,14 @@ async function getLiveClassResults(
     classId
   );
 
-  if (calculated.error) {
+  if (
+    !calculated ||
+    calculated.error ||
+    !Array.isArray(calculated.results)
+  ) {
     return {
-      error: calculated.error
+      error: calculated?.error ||
+        "Impossible de calculer les résultats de cette classe."
     };
   }
 
@@ -132,7 +157,11 @@ async function getClassRecords(
       AND is_finalized = 1
     ORDER BY publication_number DESC, id DESC
     LIMIT 1
-  `).bind(sessionId, examId, classId).first();
+  `).bind(
+    sessionId,
+    examId,
+    classId
+  ).first();
 
   if (publication) {
     const snapshotsResult = await env.DB.prepare(`
@@ -202,7 +231,11 @@ async function getClassRecords(
   };
 }
 
-function groupRecords(records, keyFunction, labelFunction) {
+function groupRecords(
+  records,
+  keyFunction,
+  labelFunction
+) {
   const groups = new Map();
 
   for (const record of records) {
@@ -226,24 +259,88 @@ function groupRecords(records, keyFunction, labelFunction) {
   }));
 }
 
-export async function handleStatistics(request, env, user) {
+export async function handleStatistics(
+  request,
+  env,
+  user
+) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+
+  // =====================================================
+  // 1. IDENTIFIER LA ROUTE
+  // =====================================================
+
+  if (path !== "/api/admin/statistics") {
+    return null;
+  }
+
+  // =====================================================
+  // 2. VÉRIFIER LA MÉTHODE
+  // =====================================================
+
+  if (method !== "GET") {
+    return json({
+      error: "Méthode non autorisée."
+    }, 405);
+  }
+
+  // =====================================================
+  // 3. AUTHENTIFICATION ET AUTORISATION
+  // =====================================================
+
+  if (!user) {
+    return json({
+      error: "Authentification requise."
+    }, 401);
+  }
+
   if (user.role !== "admin") {
     return json({
       error: "Accès réservé à l'administration."
     }, 403);
   }
 
-  if (request.method !== "GET") {
+  const rawUserId = user.id ?? user.user_id;
+
+  const userId = validId(rawUserId);
+
+  if (!userId) {
     return json({
-      error: "Méthode non autorisée."
-    }, 405);
+      error: "Utilisateur invalide."
+    }, 401);
   }
 
-  const url = new URL(request.url);
+  const activeAdmin = await env.DB.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(userId).first();
 
-  const sessionId = validId(url.searchParams.get("sessionId"));
-  const examId = validId(url.searchParams.get("examId"));
-  const classId = validId(url.searchParams.get("classId"));
+  if (!activeAdmin) {
+    return json({
+      error: "Compte administrateur inactif ou invalide."
+    }, 403);
+  }
+
+  // =====================================================
+  // 4. VALIDER LES FILTRES
+  // =====================================================
+
+  const sessionId = validId(
+    url.searchParams.get("sessionId")
+  );
+
+  const examId = validId(
+    url.searchParams.get("examId")
+  );
+
+  const classId = validId(
+    url.searchParams.get("classId")
+  );
 
   const sex = url.searchParams.get("sex") || "";
 
@@ -274,29 +371,47 @@ export async function handleStatistics(request, env, user) {
     }, 400);
   }
 
-  if (sex && sex !== "M" && sex !== "F") {
+  if (
+    sex &&
+    sex !== "M" &&
+    sex !== "F"
+  ) {
     return json({
       error: "Filtre de sexe invalide."
     }, 400);
   }
 
+  // =====================================================
+  // 5. CHARGER LES DONNÉES DE RÉFÉRENCE
+  // =====================================================
+
   try {
     const db = env.DB;
 
     const sessionsResult = await db.prepare(`
-      SELECT id, name, is_active
+      SELECT
+        id,
+        name,
+        is_active
       FROM academic_sessions
-      ORDER BY name DESC
+      ORDER BY name DESC, id DESC
     `).all();
 
     const examsResult = await db.prepare(`
-      SELECT id, code, name
+      SELECT
+        id,
+        code,
+        name
       FROM exams
       ORDER BY id
     `).all();
 
     const sessions = sessionsResult.results || [];
     const exams = examsResult.results || [];
+
+    // =====================================================
+    // 6. CHARGER LES CLASSES SELON LES FILTRES
+    // =====================================================
 
     let classesQuery = `
       SELECT
@@ -307,52 +422,55 @@ export async function handleStatistics(request, env, user) {
         c.series,
         e.name AS exam_name
       FROM school_classes c
-      JOIN exams e ON e.id = c.exam_id
+      INNER JOIN exams e
+        ON e.id = c.exam_id
       WHERE 1 = 1
     `;
 
     const classParams = [];
 
     if (examId) {
-      classesQuery += " AND c.exam_id = ?";
+      classesQuery += `
+        AND c.exam_id = ?
+      `;
+
       classParams.push(examId);
     }
 
     if (classId) {
-      classesQuery += " AND c.id = ?";
+      classesQuery += `
+        AND c.id = ?
+      `;
+
       classParams.push(classId);
     }
 
-    classesQuery += " ORDER BY e.id, c.name";
+    classesQuery += `
+      ORDER BY e.id, c.name, c.id
+    `;
 
-    const classesResult = await db.prepare(classesQuery)
-      .bind(...classParams)
-      .all();
+    const classesResult = await db.prepare(
+      classesQuery
+    ).bind(
+      ...classParams
+    ).all();
 
     const classes = classesResult.results || [];
 
-    if (classes.length === 0) {
+    // Si une classe est explicitement demandée,
+    // elle doit exister et correspondre à l'examen choisi.
+
+    if (classId && classes.length === 0) {
       return json({
-        filters: {
-          sessionId,
-          examId,
-          classId,
-          sex
-        },
-        options: {
-          sessions,
-          exams,
-          classes: []
-        },
-        totals: emptyStats(),
-        byExam: [],
-        byClass: [],
-        bySeries: [],
-        bySex: [],
-        records: [],
-        sources: []
-      });
+        error: examId
+          ? "Cette classe n'appartient pas à l'examen sélectionné."
+          : "Classe introuvable."
+      }, 404);
     }
+
+    // =====================================================
+    // 7. SÉLECTIONNER LA SESSION
+    // =====================================================
 
     let selectedSessionId = sessionId;
 
@@ -382,6 +500,37 @@ export async function handleStatistics(request, env, user) {
       }, 404);
     }
 
+    // =====================================================
+    // 8. SI AUCUNE CLASSE N'EST DISPONIBLE
+    // =====================================================
+
+    if (classes.length === 0) {
+      return json({
+        filters: {
+          sessionId: selectedSessionId,
+          examId,
+          classId,
+          sex
+        },
+        options: {
+          sessions,
+          exams,
+          classes: []
+        },
+        totals: emptyStats(),
+        byExam: [],
+        byClass: [],
+        bySeries: [],
+        bySex: [],
+        records: [],
+        sources: []
+      });
+    }
+
+    // =====================================================
+    // 9. RÉCUPÉRER LES RÉSULTATS DE CHAQUE CLASSE
+    // =====================================================
+
     const selectedRecords = [];
     const sources = [];
 
@@ -409,7 +558,10 @@ export async function handleStatistics(request, env, user) {
       });
 
       for (const record of recordsResult.records) {
-        if (sex && record.sex !== sex) {
+        if (
+          sex &&
+          record.sex !== sex
+        ) {
           continue;
         }
 
@@ -426,7 +578,17 @@ export async function handleStatistics(request, env, user) {
       }
     }
 
-    const totals = buildStats(selectedRecords);
+    // =====================================================
+    // 10. CALCULER LES STATISTIQUES GLOBALES
+    // =====================================================
+
+    const totals = buildStats(
+      selectedRecords
+    );
+
+    // =====================================================
+    // 11. STATISTIQUES PAR EXAMEN
+    // =====================================================
 
     const byExam = groupRecords(
       selectedRecords,
@@ -434,11 +596,19 @@ export async function handleStatistics(request, env, user) {
       record => record.examName
     );
 
+    // =====================================================
+    // 12. STATISTIQUES PAR CLASSE
+    // =====================================================
+
     const byClass = groupRecords(
       selectedRecords,
       record => String(record.classId),
       record => record.className
     );
+
+    // =====================================================
+    // 13. STATISTIQUES PAR SÉRIE
+    // =====================================================
 
     const bySeries = groupRecords(
       selectedRecords,
@@ -446,22 +616,34 @@ export async function handleStatistics(request, env, user) {
       record => `${record.examName} - ${record.series}`
     );
 
+    // =====================================================
+    // 14. STATISTIQUES PAR SEXE
+    // =====================================================
+
     const bySex = [
       {
         key: "M",
         label: "Garçons",
         ...buildStats(
-          selectedRecords.filter(record => record.sex === "M")
+          selectedRecords.filter(
+            record => record.sex === "M"
+          )
         )
       },
       {
         key: "F",
         label: "Filles",
         ...buildStats(
-          selectedRecords.filter(record => record.sex === "F")
+          selectedRecords.filter(
+            record => record.sex === "F"
+          )
         )
       }
     ];
+
+    // =====================================================
+    // 15. RETOURNER LES STATISTIQUES
+    // =====================================================
 
     return json({
       filters: {

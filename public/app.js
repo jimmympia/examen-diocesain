@@ -1198,6 +1198,7 @@ function renderRooms() {
     </div>
 
     <div id="roomDrawHistory" class="section-card">
+    <div id="roomDrawDetail"></div>
       <h3>Historique des tirages</h3>
       <p>Chargement...</p>
     </div>

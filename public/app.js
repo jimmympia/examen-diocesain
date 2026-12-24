@@ -1375,10 +1375,7 @@ async function viewRoomDraw(drawId) {
   const session = currentSessions.find(
     row => Number(row.id) === Number(draw.session_id)
   );
-  const exam = currentAcademicData?.exams?.find(
-    row => Number(row.id) === Number(draw.exam_id)
-  );
-
+  
   const rooms = Array.isArray(data.rooms) ? data.rooms : [];
   const frozen = draw.status === "frozen";
 
@@ -1410,7 +1407,10 @@ async function viewRoomDraw(drawId) {
           <td>
             <strong>Table ${escapeHtml(candidate.table_number)}</strong><br>
             ${escapeHtml(candidate.last_name)} ${escapeHtml(candidate.first_name)}<br>
-            <small>${escapeHtml(candidate.class_code || candidate.class_name || "—")}</small>
+            <small>
+  ${escapeHtml(candidate.exam_name || candidate.exam_code || "Examen non précisé")}
+  — ${escapeHtml(candidate.class_code || candidate.class_name || "Classe non précisée")}
+</small>
           </td>
         `;
       };

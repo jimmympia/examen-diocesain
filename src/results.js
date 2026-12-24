@@ -235,22 +235,6 @@ export async function calculateResults(
     score
   };
 });
-      const mark = marksByAssignment.get(assignment.id);
-
-      return {
-        assignmentId: assignment.id,
-        subjectName: assignment.subject_name,
-        coefficient: Number(assignment.coefficient),
-        score: mark
-  ? (
-      scoreOverride &&
-      Number(mark.markId) === Number(scoreOverride.markId)
-        ? Number(scoreOverride.score)
-        : Number(mark.score)
-    )
-  : null
-      };
-    });
 
     const missingCount = detailedMarks.filter(
       mark => mark.score === null

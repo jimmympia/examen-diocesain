@@ -207,6 +207,34 @@ export async function calculateResults(
     );
 
     const detailedMarks = assignments.map(assignment => {
+  const mark = marksByAssignment.get(assignment.id);
+
+  let score = null;
+
+  if (mark) {
+    score = (
+      scoreOverride &&
+      Number(mark.markId) === Number(scoreOverride.markId)
+    )
+      ? Number(scoreOverride.score)
+      : Number(mark.score);
+
+    if (
+      !Number.isFinite(score) ||
+      score < 0 ||
+      score > 20
+    ) {
+      score = null;
+    }
+  }
+
+  return {
+    assignmentId: assignment.id,
+    subjectName: assignment.subject_name,
+    coefficient: Number(assignment.coefficient),
+    score
+  };
+});
       const mark = marksByAssignment.get(assignment.id);
 
       return {

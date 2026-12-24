@@ -1,13 +1,12 @@
-
 PRAGMA foreign_keys = ON;
 
 -- ============================================================
 -- MIGRATION 0017 : RENFORCEMENT DE LA PROTECTION DES CORRECTIONS
--- Projet : Examens Diocésains
+-- Projet : Examens Diocesains
 -- ============================================================
 
 -- ------------------------------------------------------------
--- 1. RECREER LE TRIGGER D'AUTORISATION D'INSERTION
+-- 1. RECRÉER LE TRIGGER D'AUTORISATION D'INSERTION
 -- ------------------------------------------------------------
 
 DROP TRIGGER IF EXISTS trg_mark_authorization_insert;
@@ -33,11 +32,14 @@ WHEN NOT EXISTS (
       AND u.is_active = 1
 )
 BEGIN
-    SELECT RAISE(ABORT, 'Autorisation de correction invalide.');
+    SELECT RAISE(
+        ABORT,
+        'Autorisation de correction invalide.'
+    );
 END;
 
 -- ------------------------------------------------------------
--- 2. PROTEGER LES NOTES VERROUILLEES
+-- 2. PROTÉGER LES NOTES VERROUILLÉES
 -- ------------------------------------------------------------
 
 DROP TRIGGER IF EXISTS trg_marks_score_protection;
@@ -73,7 +75,7 @@ BEGIN
 END;
 
 -- ------------------------------------------------------------
--- 3. PROTEGER LA VALIDATION DES DEMANDES DE CORRECTION
+-- 3. PROTÉGER LA VALIDATION DES DEMANDES DE CORRECTION
 -- ------------------------------------------------------------
 
 DROP TRIGGER IF EXISTS trg_correction_request_review_protection;
@@ -92,7 +94,8 @@ BEGIN
             'Une demande déjà traitée ne peut pas être modifiée.'
         )
 
-        WHEN NEW.status NOT IN ('approved', 'rejected')
+        WHEN NEW.status IS NULL
+          OR NEW.status NOT IN ('approved', 'rejected')
         THEN RAISE(
             ABORT,
             'Statut de correction interdit.'
@@ -159,8 +162,14 @@ BEGIN
 END;
 
 -- ------------------------------------------------------------
--- 4. INTERDIRE LA SUPPRESSION PREMATUREE D'UNE AUTORISATION
+-- 4. REMPLACER L'INTERDICTION ABSOLUE DE SUPPRESSION
+--
+--    La migration 0016 interdisait toute suppression.
+--    Désormais, une autorisation ne peut être supprimée
+--    qu'après approbation effective de la correction.
 -- ------------------------------------------------------------
+
+DROP TRIGGER IF EXISTS trg_mark_authorization_no_delete;
 
 DROP TRIGGER IF EXISTS trg_mark_authorization_delete_protection;
 

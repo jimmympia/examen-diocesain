@@ -1,4 +1,3 @@
-
 -- ============================================================
 -- MIGRATION 0013 : AUTORISER LES ADMINISTRATEURS À ENSEIGNER
 -- Projet : Examens Diocésains
@@ -6,7 +5,11 @@
 
 PRAGMA foreign_keys = ON;
 
--- Remplacer le déclencheur de vérification lors d'une insertion.
+-- ------------------------------------------------------------
+-- 1. Vérifier le compte enseignant ou administrateur
+--    lors de la création d'une attribution.
+-- ------------------------------------------------------------
+
 DROP TRIGGER IF EXISTS trg_assignment_teacher_insert;
 
 CREATE TRIGGER trg_assignment_teacher_insert
@@ -22,11 +25,15 @@ WHEN NOT EXISTS (
 BEGIN
     SELECT RAISE(
         ABORT,
-        'Le compte selectionne n est pas un enseignant actif ou un administrateur actif.'
+        'Le compte sélectionné n’est pas un enseignant actif ou un administrateur actif.'
     );
 END;
 
--- Remplacer le déclencheur de vérification lors d'une modification.
+-- ------------------------------------------------------------
+-- 2. Vérifier le compte enseignant ou administrateur
+--    lors du changement d'attribution.
+-- ------------------------------------------------------------
+
 DROP TRIGGER IF EXISTS trg_assignment_teacher_update;
 
 CREATE TRIGGER trg_assignment_teacher_update
@@ -42,6 +49,10 @@ WHEN NOT EXISTS (
 BEGIN
     SELECT RAISE(
         ABORT,
-        'Le compte selectionne n est pas un enseignant actif ou un administrateur actif.'
+        'Le compte sélectionné n’est pas un enseignant actif ou un administrateur actif.'
     );
 END;
+
+-- ============================================================
+-- FIN DE LA MIGRATION 0013
+-- ============================================================

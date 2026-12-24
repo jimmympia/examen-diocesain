@@ -1,3 +1,4 @@
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -25,11 +26,23 @@ function validId(value) {
 
 async function readBody(request) {
   try {
+    const contentType = (
+      request.headers.get("Content-Type") || ""
+    ).split(";")[0].trim().toLowerCase();
+
+    if (contentType !== "application/json") {
+      return null;
+    }
+
     const contentLength = Number(
       request.headers.get("Content-Length") || 0
     );
 
-    if (contentLength > MAX_JSON_BODY_SIZE) {
+    if (
+      !Number.isFinite(contentLength) ||
+      contentLength < 0 ||
+      contentLength > MAX_JSON_BODY_SIZE
+    ) {
       return null;
     }
 
@@ -152,8 +165,20 @@ function getAvailableNumbers(usedNumbers) {
   return available;
 }
 
+function findDuplicate(candidates, lastName, firstName, sex) {
+  const targetKey = nameKey(lastName, firstName, sex);
+
+  return candidates.find(candidate =>
+    nameKey(
+      candidate.last_name,
+      candidate.first_name,
+      candidate.sex
+    ) === targetKey
+  ) || null;
+}
+
 export async function handleCandidates(request, env, user) {
-  if (user.role !== "admin") {
+  if (!user || user.role !== "admin") {
     return json({
       error: "Accès réservé à l'administration."
     }, 403);
@@ -171,6 +196,22 @@ export async function handleCandidates(request, env, user) {
   const path = url.pathname;
   const db = env.DB;
   const ipAddress = getClientIp(request);
+
+  // Vérifier que l'administrateur existe toujours et est actif.
+
+  const administrator = await db.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ?
+      AND role = 'admin'
+      AND is_active = 1
+  `).bind(userId).first();
+
+  if (!administrator) {
+    return json({
+      error: "Compte administrateur inexistant ou désactivé."
+    }, 403);
+  }
 
   // =====================================================
   // 1. CONSULTER LES CANDIDATS
@@ -272,7 +313,8 @@ export async function handleCandidates(request, env, user) {
     const session = await db.prepare(`
       SELECT id
       FROM academic_sessions
-      WHERE id = ? AND is_active = 1
+      WHERE id = ?
+        AND is_active = 1
     `).bind(sessionId).first();
 
     if (!session) {
@@ -285,7 +327,8 @@ export async function handleCandidates(request, env, user) {
       SELECT c.id
       FROM school_classes c
       JOIN exams e ON e.id = c.exam_id
-      WHERE c.id = ? AND e.id = ?
+      WHERE c.id = ?
+        AND e.id = ?
     `).bind(classId, examId).first();
 
     if (!schoolClass) {
@@ -376,6 +419,9 @@ export async function handleCandidates(request, env, user) {
         continue;
       }
 
+      // Réserver le nom immédiatement pour empêcher
+      // les doublons à l'intérieur du même fichier importé.
+
       knownNames.add(key);
 
       accepted.push({
@@ -416,6 +462,7 @@ export async function handleCandidates(request, env, user) {
       }
 
       // Retirer immédiatement le numéro choisi.
+
       availableNumbers.splice(index, 1);
 
       const details = {
@@ -447,8 +494,8 @@ export async function handleCandidates(request, env, user) {
         )
       );
 
-      // Le numéro de table est unique dans la session.
-      // L'audit retrouve donc précisément le candidat inséré.
+      // Journaliser précisément le candidat inséré.
+
       statements.push(
         db.prepare(`
           INSERT INTO audit_logs (
@@ -609,25 +656,29 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
-    // Détecter les homonymes.
+    // Détecter les homonymes dans toute la session.
+    // La comparaison est effectuée après normalisation.
 
-    const duplicate = await db.prepare(`
+    const existingResult = await db.prepare(`
       SELECT
         id,
         class_id,
-        table_number
+        table_number,
+        last_name,
+        first_name,
+        sex
       FROM candidates
       WHERE session_id = ?
-        AND last_name = ? COLLATE NOCASE
-        AND first_name = ? COLLATE NOCASE
-        AND sex = ?
-      LIMIT 1
-    `).bind(
-      sessionId,
+    `).bind(sessionId).all();
+
+    const existingCandidates = existingResult.results || [];
+
+    const duplicate = findDuplicate(
+      existingCandidates,
       lastName,
       firstName,
       sex
-    ).first();
+    );
 
     if (duplicate && body.confirmDuplicate !== true) {
       return json({
@@ -641,14 +692,8 @@ export async function handleCandidates(request, env, user) {
 
     // Récupérer les numéros déjà utilisés.
 
-    const usedResult = await db.prepare(`
-      SELECT table_number
-      FROM candidates
-      WHERE session_id = ?
-    `).bind(sessionId).all();
-
     const usedNumbers = new Set(
-      (usedResult.results || []).map(row => row.table_number)
+      existingCandidates.map(row => row.table_number)
     );
 
     const availableNumbers = getAvailableNumbers(usedNumbers);

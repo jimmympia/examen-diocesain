@@ -1250,3 +1250,779 @@ body[data-theme="dark"] a {
     print-color-adjust: exact;
   }
 }
+
+
+/* =========================================================
+   20. NOUVELLE IDENTITÉ VISUELLE COSATHO
+   Émeraude • Bleu pétrole • Or champagne
+   ========================================================= */
+
+:root {
+  color-scheme: light;
+
+  --primary: #087f70;
+  --primary-dark: #056457;
+  --primary-light: #e1f3ed;
+
+  --background: #f4f6f1;
+  --surface: #ffffff;
+  --surface-soft: #eaf1ec;
+
+  --text: #20332f;
+  --text-muted: #657872;
+
+  --border: #d6e3dc;
+  --focus: #31a68c;
+
+  --success: #138363;
+  --warning: #a66a12;
+  --danger: #c0444b;
+
+  --accent: #c49a45;
+  --accent-light: #f6edda;
+
+  --shadow:
+    0 8px 28px rgba(27, 62, 50, 0.07);
+
+  font-family:
+    "Segoe UI",
+    Roboto,
+    Arial,
+    Helvetica,
+    sans-serif;
+}
+
+/* Fond général */
+
+body {
+  background:
+    radial-gradient(
+      ellipse at top right,
+      rgba(8, 127, 112, 0.07),
+      transparent 45%
+    ),
+    var(--background);
+
+  color: var(--text);
+}
+
+/* Filigrane */
+
+body::before {
+  opacity: 0.045;
+}
+
+/* Barre supérieure */
+
+.topbar {
+  background:
+    linear-gradient(
+      125deg,
+      #073e3b 0%,
+      #087f70 55%,
+      #126b63 100%
+    );
+
+  border-bottom: 3px solid var(--accent);
+
+  box-shadow:
+    0 5px 22px rgba(7, 62, 59, 0.18);
+}
+
+.brand strong {
+  font-size: 19px;
+  letter-spacing: 0.3px;
+}
+
+.brand small {
+  letter-spacing: 0.2px;
+}
+
+.logo {
+  border: 2px solid rgba(196, 154, 69, 0.7);
+  border-radius: 13px;
+
+  background:
+    linear-gradient(145deg, #ffffff, #e9f4ee);
+
+  color: #087f70;
+
+  box-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.12);
+}
+
+.topbar .theme-toggle,
+#installAppButton {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 10px;
+
+  background: rgba(255, 255, 255, 0.95);
+  color: #075c51;
+
+  font-weight: 700;
+}
+
+.topbar .theme-toggle:hover,
+#installAppButton:hover {
+  background: #f5ead2;
+  color: #064d43;
+}
+
+/* Titres */
+
+.intro h1 {
+  color: #075f54;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.panel h2,
+#adminDashboard h2,
+#teacherDashboard h2 {
+  color: #087568;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+
+h3 {
+  color: #28645a;
+}
+
+/* Cartes et panneaux */
+
+.panel {
+  background: rgba(255, 255, 255, 0.96);
+
+  border: 1px solid #d9e6de;
+  border-radius: 17px;
+
+  box-shadow:
+    0 6px 24px rgba(32, 69, 54, 0.055),
+    0 1px 3px rgba(32, 69, 54, 0.04);
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.panel:hover {
+  border-color: #bfd9cd;
+
+  box-shadow:
+    0 9px 30px rgba(32, 69, 54, 0.085);
+}
+
+/* Champs */
+
+input,
+select,
+textarea {
+  background: #fbfdfb;
+  color: #20332f;
+
+  border: 1px solid #cfddd5;
+  border-radius: 10px;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: #9fc8b6;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+
+  border-color: #078875;
+
+  box-shadow:
+    0 0 0 3px rgba(8, 127, 112, 0.13);
+
+  background: #ffffff;
+}
+
+/* Boutons principaux */
+
+button {
+  background:
+    linear-gradient(
+      135deg,
+      #098776,
+      #06695d
+    );
+
+  color: #ffffff;
+
+  border: 1px solid rgba(5, 100, 87, 0.35);
+  border-radius: 11px;
+
+  font-weight: 700;
+  letter-spacing: 0.15px;
+
+  box-shadow:
+    0 3px 9px rgba(8, 127, 112, 0.13);
+
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+button:hover:not(:disabled) {
+  background:
+    linear-gradient(
+      135deg,
+      #0a9784,
+      #087568
+    );
+
+  box-shadow:
+    0 5px 14px rgba(8, 127, 112, 0.22);
+
+  transform: translateY(-1px);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+button.secondary {
+  background: #e8f1ec;
+  color: #176253;
+
+  border: 1px solid #d0e1d7;
+  box-shadow: none;
+}
+
+button.secondary:hover:not(:disabled) {
+  background: #d9eae0;
+  color: #075447;
+}
+
+/* Navigation */
+
+#adminNavigation,
+#teacherNavigation {
+  padding: 7px;
+
+  border: 1px solid #d8e5dd;
+  border-radius: 14px;
+
+  background: #e9f0eb;
+}
+
+#adminNavigation button,
+#teacherNavigation button {
+  background: #ffffff;
+
+  border: 1px solid #d9e5dd;
+  border-radius: 9px;
+
+  color: #43665b;
+
+  box-shadow: none;
+  font-weight: 650;
+}
+
+#adminNavigation button:hover:not(:disabled),
+#teacherNavigation button:hover:not(:disabled) {
+  background: #dceee4;
+  color: #075f51;
+
+  border-color: #b9d8c8;
+}
+
+#adminNavigation button.active,
+#teacherNavigation button.active {
+  background:
+    linear-gradient(
+      135deg,
+      #087f70,
+      #075c51
+    );
+
+  border-color: #075c51;
+  color: #ffffff;
+
+  box-shadow:
+    0 3px 10px rgba(8, 127, 112, 0.2);
+}
+
+/* Messages */
+
+.message {
+  background: #e4f4ec;
+  border-color: #b9dfcc;
+  color: #176346;
+
+  border-radius: 11px;
+}
+
+.message.error {
+  background: #fff0ef;
+  border-color: #f0c6c2;
+  color: #a52e38;
+}
+
+/* Chargement et absence de données */
+
+.loading-state,
+.empty-state {
+  background: #eaf2ed;
+  color: #637a70;
+
+  border: 1px dashed #c9ddd0;
+  border-radius: 12px;
+}
+
+/* Tableaux */
+
+.table-wrap {
+  border: 1px solid #d5e3da;
+  border-radius: 12px;
+
+  box-shadow:
+    0 2px 8px rgba(32, 69, 54, 0.035);
+}
+
+.data-table {
+  background: #ffffff;
+  color: #263c34;
+}
+
+.data-table th,
+.table-container th,
+.candidates-table-wrapper th {
+  background: #e1eee6;
+  color: #145b4c;
+
+  border-bottom: 1px solid #cbded2;
+
+  font-weight: 750;
+}
+
+.data-table td,
+.table-container td,
+.candidates-table-wrapper td {
+  border-color: #e3ebe5;
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: #f5f9f6;
+}
+
+.data-table tbody tr:hover {
+  background: #e9f5ee;
+}
+
+/* Cartes statistiques */
+
+.summary-item {
+  background:
+    linear-gradient(
+      145deg,
+      #ffffff,
+      #f5faf6
+    );
+
+  border: 1px solid #d7e5db;
+  border-radius: 13px;
+
+  box-shadow:
+    0 3px 10px rgba(32, 69, 54, 0.04);
+}
+
+.summary-item span {
+  color: #708279;
+}
+
+.summary-item strong {
+  color: #087568;
+  font-weight: 800;
+}
+
+/* Import candidats */
+
+#candidateImportForm {
+  background: #edf5ef;
+  border-color: #d1e2d6;
+  border-radius: 14px;
+}
+
+#candidateImportForm h3 {
+  color: #087568;
+}
+
+#candidateImportPreview {
+  background: #ffffff;
+  border: 1px solid #dce8df;
+  border-radius: 10px;
+}
+
+/* Rapports */
+
+.statistics-header {
+  background: #ffffff;
+  border: 1px solid #dce5de;
+  border-radius: 12px;
+}
+
+.statistics-header h2,
+.statistics-header h3 {
+  color: #20332f;
+}
+
+/* =========================================================
+   21. MODE SOMBRE — BLEU NUIT ET ÉMERAUDE
+   ========================================================= */
+
+body[data-theme="dark"] {
+  color-scheme: dark;
+
+  --primary: #48c5a5;
+  --primary-dark: #2ca88a;
+  --primary-light: #1a3935;
+
+  --background: #0c141d;
+  --surface: #182530;
+  --surface-soft: #203541;
+
+  --text: #e8f1f0;
+  --text-muted: #a8bfbd;
+
+  --border: #304b55;
+  --focus: #48c5a5;
+
+  --success: #58d2a2;
+  --warning: #edc16b;
+  --danger: #ff858b;
+
+  --accent: #d5b36b;
+  --accent-light: #403727;
+
+  --shadow:
+    0 8px 28px rgba(0, 0, 0, 0.23);
+
+  background: var(--background);
+  color: var(--text);
+}
+
+body[data-theme="dark"] {
+  background:
+    radial-gradient(
+      ellipse at top right,
+      rgba(34, 143, 119, 0.10),
+      transparent 45%
+    ),
+    #0c141d;
+}
+
+/* Filigrane sombre */
+
+body[data-theme="dark"]::before {
+  opacity: 0.055;
+  filter: grayscale(100%) brightness(1.7);
+}
+
+/* Barre supérieure */
+
+body[data-theme="dark"] .topbar {
+  background:
+    linear-gradient(
+      125deg,
+      #071c25,
+      #103b3c 55%,
+      #075c51
+    );
+
+  border-bottom-color: #c5a15a;
+}
+
+body[data-theme="dark"] .logo {
+  background: #e6f2ec;
+  color: #087568;
+
+  border-color: #d5b36b;
+}
+
+body[data-theme="dark"] .topbar .theme-toggle,
+body[data-theme="dark"] #installAppButton {
+  background: #e7f1eb;
+  color: #075c51;
+
+  border-color: #d5b36b;
+}
+
+/* Titres */
+
+body[data-theme="dark"] .intro h1,
+body[data-theme="dark"] .panel h2,
+body[data-theme="dark"] #adminDashboard h2,
+body[data-theme="dark"] #teacherDashboard h2 {
+  color: #63d5b4;
+}
+
+body[data-theme="dark"] h3 {
+  color: #9adbc6;
+}
+
+/* Panneaux */
+
+body[data-theme="dark"] .panel {
+  background: rgba(24, 37, 48, 0.96);
+
+  border-color: #304b55;
+
+  box-shadow:
+    0 7px 25px rgba(0, 0, 0, 0.17);
+}
+
+body[data-theme="dark"] .panel:hover {
+  border-color: #456c70;
+}
+
+/* Champs */
+
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea {
+  background: #12212c;
+  color: #e8f1f0;
+
+  border-color: #38535e;
+}
+
+body[data-theme="dark"] input:hover,
+body[data-theme="dark"] select:hover,
+body[data-theme="dark"] textarea:hover {
+  border-color: #4b9b8b;
+}
+
+body[data-theme="dark"] input:focus,
+body[data-theme="dark"] select:focus,
+body[data-theme="dark"] textarea:focus {
+  border-color: #48c5a5;
+
+  box-shadow:
+    0 0 0 3px rgba(72, 197, 165, 0.15);
+
+  background: #152833;
+}
+
+body[data-theme="dark"] input::placeholder,
+body[data-theme="dark"] textarea::placeholder {
+  color: #8fa9a9;
+}
+
+/* Boutons */
+
+body[data-theme="dark"] button {
+  background:
+    linear-gradient(
+      135deg,
+      #168e78,
+      #106b5d
+    );
+
+  color: #ffffff;
+  border-color: #247e6c;
+
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.16);
+}
+
+body[data-theme="dark"] button:hover:not(:disabled) {
+  background:
+    linear-gradient(
+      135deg,
+      #20a88c,
+      #16816d
+    );
+}
+
+body[data-theme="dark"] button.secondary {
+  background: #263c49;
+  color: #c6e8db;
+
+  border-color: #3c5963;
+}
+
+body[data-theme="dark"] button.secondary:hover:not(:disabled) {
+  background: #304e5b;
+}
+
+/* Navigation */
+
+body[data-theme="dark"] #adminNavigation,
+body[data-theme="dark"] #teacherNavigation {
+  background: #13232e;
+  border-color: #304b55;
+}
+
+body[data-theme="dark"] #adminNavigation button,
+body[data-theme="dark"] #teacherNavigation button {
+  background: #203541;
+  color: #b4cfca;
+
+  border-color: #304b55;
+}
+
+body[data-theme="dark"] #adminNavigation button:hover:not(:disabled),
+body[data-theme="dark"] #teacherNavigation button:hover:not(:disabled) {
+  background: #294c50;
+  color: #d8f4e9;
+}
+
+body[data-theme="dark"] #adminNavigation button.active,
+body[data-theme="dark"] #teacherNavigation button.active {
+  background:
+    linear-gradient(
+      135deg,
+      #168e78,
+      #106b5d
+    );
+
+  color: #ffffff;
+  border-color: #329c83;
+}
+
+/* Messages */
+
+body[data-theme="dark"] .message {
+  background: #173a35;
+  border-color: #2b6c58;
+  color: #a8f0d1;
+}
+
+body[data-theme="dark"] .message.error {
+  background: #40272f;
+  border-color: #74434b;
+  color: #ffc3c7;
+}
+
+/* États vides */
+
+body[data-theme="dark"] .loading-state,
+body[data-theme="dark"] .empty-state {
+  background: #1c303b;
+  border-color: #35535d;
+  color: #afc8c3;
+}
+
+/* Tableaux */
+
+body[data-theme="dark"] .table-wrap {
+  border-color: #304b55;
+}
+
+body[data-theme="dark"] .data-table {
+  background: #172630;
+  color: #e3eeeb;
+}
+
+body[data-theme="dark"] .data-table th,
+body[data-theme="dark"] .table-container th,
+body[data-theme="dark"] .candidates-table-wrapper th {
+  background: #24413f;
+  color: #9ce1c8;
+
+  border-color: #385a57;
+}
+
+body[data-theme="dark"] .data-table td,
+body[data-theme="dark"] .table-container td,
+body[data-theme="dark"] .candidates-table-wrapper td {
+  border-color: #304650;
+  color: #dce9e6;
+}
+
+body[data-theme="dark"] .data-table tbody tr:nth-child(even) {
+  background: #1d303c;
+}
+
+body[data-theme="dark"] .data-table tbody tr:hover {
+  background: #25433f;
+}
+
+/* Statistiques */
+
+body[data-theme="dark"] .summary-item {
+  background:
+    linear-gradient(
+      145deg,
+      #1c303b,
+      #182832
+    );
+
+  border-color: #35515a;
+}
+
+body[data-theme="dark"] .summary-item span {
+  color: #a8bfbd;
+}
+
+body[data-theme="dark"] .summary-item strong {
+  color: #63d5b4;
+}
+
+/* Import candidats */
+
+body[data-theme="dark"] #candidateImportForm {
+  background: #1c303b;
+  border-color: #35515a;
+}
+
+body[data-theme="dark"] #candidateImportForm h3 {
+  color: #63d5b4;
+}
+
+body[data-theme="dark"] #candidateImportPreview {
+  background: #12212c;
+  border-color: #304b55;
+  color: #e3eeeb;
+}
+
+/* Rapports */
+
+body[data-theme="dark"] .statistics-header {
+  background: #182530;
+  color: #e8f1f0;
+  border-color: #304b55;
+}
+
+body[data-theme="dark"] .statistics-header h2,
+body[data-theme="dark"] .statistics-header h3 {
+  color: #e8f1f0;
+}
+
+/* Liens */
+
+body[data-theme="dark"] a {
+  color: #73dfbd;
+}
+
+/* Pied de page */
+
+body[data-theme="dark"] footer {
+  color: #92aaa6;
+}
+
+/* Animation réduite si souhaitée par l'utilisateur */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+

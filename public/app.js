@@ -1117,66 +1117,51 @@ async function generateCandidateList(type) {
 // TIRAGE AU SORT DES SALLES
 // ============================================================
 
-async function renderRooms(target) {
-  await loadAcademicData();
+function renderRooms() {
+  const content = document.getElementById("roomsContent");
 
-  const activeSession = currentSessions.find(
-    row => Number(row.is_active) === 1
-  );
+  if (!content) return;
 
-  const sessionOptions = optionsForSessions();
-  const examOptions = optionsForExams();
+  content.innerHTML = `
+    <div class="section-card">
+      <h2>Tirage global des salles</h2>
 
-  target.innerHTML = `
-    <h3>Générer un nouveau tirage</h3>
+      <p>
+        Le tirage est effectué en une seule opération pour tous
+        les candidats actifs de la session, tous examens et toutes classes confondus.
+      </p>
 
-    <p class="help">
-      Capacité : 5 salles, 20 bancs par salle et 2 places par banc,
-      soit 200 places. Deux candidats d'une même classe ne peuvent
-      pas partager le même banc.
-    </p>
+      <ul>
+        <li>Deux candidats du même examen ne partagent jamais un banc.</li>
+        <li>Les candidats d'une même classe et d'un même examen sont autant que possible éloignés.</li>
+        <li>La répartition est équilibrée entre cinq salles.</li>
+        <li>Chaque salle dispose de vingt bancs de deux places.</li>
+      </ul>
 
-    <div class="room-draw-controls">
-      <label for="roomDrawSession">Session académique</label>
-      <select id="roomDrawSession" required>
-        ${sessionOptions}
-      </select>
-
-      <label for="roomDrawExam">Examen</label>
-      <select id="roomDrawExam" required>
-        ${examOptions}
-      </select>
+      <div class="form-group">
+        <label for="roomDrawSession">Session académique</label>
+        <select id="roomDrawSession">
+          <option value="">Chargement des sessions...</option>
+        </select>
+      </div>
 
       <button
         type="button"
-        data-action="generate-room-draw"
+        class="btn btn-primary"
+        onclick="generateRoomDraw()"
       >
-        Générer le tirage aléatoire
+        Générer le tirage global
       </button>
     </div>
 
-    <hr>
-
-    <h3>Historique des tirages</h3>
-    <div id="roomDrawHistory">
-      <p class="help">Chargement des tirages...</p>
-    </div>
-
-    <hr>
-
-    <div id="roomDrawDetail">
-      <p class="help">
-        Génère un tirage ou sélectionne un tirage existant pour consulter
-        les placements par salle.
-      </p>
+    <div id="roomDrawHistory" class="section-card">
+      <h3>Historique des tirages</h3>
+      <p>Chargement...</p>
     </div>
   `;
 
-  if (activeSession && $("roomDrawSession")) {
-    $("roomDrawSession").value = String(activeSession.id);
-  }
-
-  await loadRoomDrawHistory();
+  loadRoomDrawSessions();
+  loadRoomDrawHistory();
 }
 
 async function loadRoomDrawHistory() {

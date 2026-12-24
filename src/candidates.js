@@ -896,6 +896,110 @@ export async function handleCandidates(request, env, user) {
     }, 503);
   }
 
+  
+  // =====================================================
+  // 4. GÉNÉRER LES LISTES DE CANDIDATS
+  // =====================================================
+
+  if (
+    path === "/api/admin/candidates/lists" &&
+    request.method === "GET"
+  ) {
+    const sessionId = url.searchParams.get("sessionId");
+    const examId = url.searchParams.get("examId");
+    const classId = url.searchParams.get("classId");
+    const listType = url.searchParams.get("type");
+
+    if (
+      !validId(sessionId) ||
+      !validId(examId) ||
+      !validId(classId)
+    ) {
+      return json({
+        error: "Session, examen ou classe invalide."
+      }, 400);
+    }
+
+    if (
+      !["anonymous", "correspondence"].includes(listType)
+    ) {
+      return json({
+        error:
+          "Type de liste invalide. Utilisez anonymous ou correspondence."
+      }, 400);
+    }
+
+    const result = await db.prepare(`
+      SELECT
+        c.table_number,
+        c.last_name,
+        c.first_name,
+        sc.name AS class_name,
+        e.name AS exam_name,
+        e.code AS exam_code,
+        s.name AS session_name
+      FROM candidates c
+      JOIN school_classes sc ON sc.id = c.class_id
+      JOIN exams e ON e.id = sc.exam_id
+      JOIN academic_sessions s ON s.id = c.session_id
+      WHERE c.session_id = ?
+        AND sc.exam_id = ?
+        AND c.class_id = ?
+        AND c.is_active = 1
+      ORDER BY
+        c.table_number COLLATE NOCASE
+    `).bind(
+      Number(sessionId),
+      Number(examId),
+      Number(classId)
+    ).all();
+
+    const candidates = result.results || [];
+
+    if (candidates.length === 0) {
+      return json({
+        success: true,
+        message: "Aucun candidat actif dans cette classe.",
+        candidates: []
+      });
+    }
+
+    const header = {
+      sessionName: candidates[0].session_name,
+      examName: candidates[0].exam_name,
+      examCode: candidates[0].exam_code,
+      className: candidates[0].class_name,
+      total: candidates.length,
+      type: listType
+    };
+
+    // Liste anonyme : aucun nom ni prénom.
+
+    if (listType === "anonymous") {
+      return json({
+        success: true,
+        header,
+        candidates: candidates.map((candidate, index) => ({
+          order: index + 1,
+          tableNumber: candidate.table_number
+        }))
+      });
+    }
+
+    // Liste nominative de correspondance.
+
+    return json({
+      success: true,
+      header,
+      candidates: candidates.map((candidate, index) => ({
+        order: index + 1,
+        tableNumber: candidate.table_number,
+        lastName: candidate.last_name,
+        firstName: candidate.first_name
+      }))
+    });
+  }
+
   return json({
     error: "Route candidats introuvable."
   }, 404);

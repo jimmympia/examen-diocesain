@@ -8,7 +8,7 @@ PRAGMA foreign_keys = ON;
 
 -- ------------------------------------------------------------
 -- 1. Conserver explicitement l'ancienne note.
--- Les demandes déjà existantes récupèrent la note actuelle.
+-- Les demandes existantes récupèrent leur note actuelle.
 -- ------------------------------------------------------------
 
 ALTER TABLE mark_correction_requests
@@ -23,7 +23,8 @@ SET old_score = (
 WHERE old_score IS NULL;
 
 -- ------------------------------------------------------------
--- 2. Vérifier la validité des notes lors d'une modification.
+-- 2. Vérifier la validité de l'ancienne note lors d'une
+-- modification directe de cette valeur.
 -- ------------------------------------------------------------
 
 CREATE TRIGGER IF NOT EXISTS trg_correction_old_score_update
@@ -70,8 +71,8 @@ BEGIN
 END;
 
 -- ------------------------------------------------------------
--- 5. Vérifier qu'une approbation correspond à une note
--- réellement modifiée vers la valeur proposée.
+-- 5. Vérifier la cohérence d'une approbation.
+-- La note doit avoir été modifiée vers la valeur proposée.
 -- ------------------------------------------------------------
 
 CREATE TRIGGER IF NOT EXISTS trg_correction_approval_consistency
@@ -82,6 +83,7 @@ WHEN NEW.status = 'approved'
      OLD.status <> 'pending'
      OR NEW.reviewed_by IS NULL
      OR NEW.reviewed_at IS NULL
+     OR NEW.old_score IS NULL
      OR NOT EXISTS (
          SELECT 1
          FROM marks m
@@ -95,7 +97,32 @@ BEGIN
 END;
 
 -- ------------------------------------------------------------
--- 6. Encadrer les transitions de statut.
+-- 6. Vérifier la cohérence d'un rejet.
+-- La note originale doit rester inchangée.
+-- ------------------------------------------------------------
+
+CREATE TRIGGER IF NOT EXISTS trg_correction_rejection_consistency
+BEFORE UPDATE OF status ON mark_correction_requests
+FOR EACH ROW
+WHEN NEW.status = 'rejected'
+ AND (
+     OLD.status <> 'pending'
+     OR NEW.reviewed_by IS NULL
+     OR NEW.reviewed_at IS NULL
+     OR NEW.old_score IS NULL
+     OR NOT EXISTS (
+         SELECT 1
+         FROM marks m
+         WHERE m.id = NEW.mark_id
+           AND m.score = NEW.old_score
+     )
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'Rejet impossible : la note originale doit rester inchangée.');
+END;
+
+-- ------------------------------------------------------------
+-- 7. Encadrer les transitions de statut.
 -- Une demande en attente ne peut être traitée qu'une fois.
 -- ------------------------------------------------------------
 
@@ -111,7 +138,7 @@ BEGIN
 END;
 
 -- ------------------------------------------------------------
--- 7. Index pour retrouver rapidement les demandes.
+-- 8. Index pour retrouver rapidement les demandes.
 -- ------------------------------------------------------------
 
 CREATE INDEX IF NOT EXISTS idx_correction_requests_status

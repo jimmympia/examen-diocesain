@@ -8,12 +8,14 @@ PRAGMA foreign_keys = ON;
 
 -- ------------------------------------------------------------
 -- 1. Vérifier la précision des notes lors d'une insertion.
+-- Note obligatoire entre 0 et 20, deux décimales maximum.
 -- ------------------------------------------------------------
 
 CREATE TRIGGER IF NOT EXISTS trg_marks_score_precision_insert
 BEFORE INSERT ON marks
 FOR EACH ROW
-WHEN NEW.score < 0
+WHEN NEW.score IS NULL
+  OR NEW.score < 0
   OR NEW.score > 20
   OR ABS(
       NEW.score * 100 - ROUND(NEW.score * 100)
@@ -29,7 +31,8 @@ END;
 CREATE TRIGGER IF NOT EXISTS trg_marks_score_precision_update
 BEFORE UPDATE OF score ON marks
 FOR EACH ROW
-WHEN NEW.score < 0
+WHEN NEW.score IS NULL
+  OR NEW.score < 0
   OR NEW.score > 20
   OR ABS(
       NEW.score * 100 - ROUND(NEW.score * 100)
@@ -42,6 +45,8 @@ END;
 -- 3. Interdire toute modification directe d'une note.
 -- Seule une correction en attente correspondant exactement
 -- à l'ancienne et à la nouvelle note est autorisée.
+--
+-- Les autres champs de la note restent immuables.
 -- ------------------------------------------------------------
 
 CREATE TRIGGER IF NOT EXISTS trg_marks_protect_update
@@ -87,7 +92,7 @@ END;
 CREATE TRIGGER IF NOT EXISTS trg_marks_insert_locked
 BEFORE INSERT ON marks
 FOR EACH ROW
-WHEN NEW.is_locked <> 1
+WHEN NEW.is_locked IS NOT 1
 BEGIN
     SELECT RAISE(ABORT, 'Toute note enregistrée doit être verrouillée.');
 END;

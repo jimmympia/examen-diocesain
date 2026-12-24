@@ -475,43 +475,7 @@ export async function handleCandidates(request, env, user) {
 
       statements.push(
 
-        INSERT INTO candidates (
-  session_id,
-  class_id,
-  table_number,
-  last_name,
-  first_name,
-  sex
-)
-SELECT ?, ?, ?, ?, ?, ?
-WHERE EXISTS (
-  SELECT 1
-  FROM users
-  WHERE id = ?
-    AND role = 'admin'
-    AND is_active = 1
-)
-AND EXISTS (
-  SELECT 1
-  FROM academic_sessions
-  WHERE id = ?
-    AND is_active = 1
-)
-AND EXISTS (
-  SELECT 1
-  FROM school_classes
-  WHERE id = ?
-)
-        `).bind(
-          sessionId,
-          classId,
-          tableNumber,
-          candidate.lastName,
-          candidate.firstName,
-          candidate.sex
-          userId,
-        )
-      );
+      
 
       // Journaliser précisément le candidat inséré.
 

@@ -3,18 +3,14 @@ PRAGMA foreign_keys = ON;
 
 -- ============================================================
 -- MIGRATION 0023 : AUTORISER LES TIRAGES GLOBAUX
--- Tous les examens et toutes les classes en une opération
 -- ============================================================
-
--- 0 = tirage limité à un examen (ancien fonctionnement)
--- 1 = tirage global (tous les examens)
 
 ALTER TABLE room_draws
 ADD COLUMN is_global INTEGER NOT NULL DEFAULT 0
 CHECK (is_global IN (0, 1));
 
 -- ============================================================
--- 1. MODIFIER LE CONTRÔLE DES CANDIDATS À L'INSERTION
+-- 1. VALIDATION À L'INSERTION
 -- ============================================================
 
 DROP TRIGGER IF EXISTS trg_room_assignment_validate_insert;
@@ -47,7 +43,7 @@ BEGIN
 END;
 
 -- ============================================================
--- 2. MODIFIER LE CONTRÔLE DES CANDIDATS À LA MODIFICATION
+-- 2. VALIDATION À LA MODIFICATION
 -- ============================================================
 
 DROP TRIGGER IF EXISTS trg_room_assignment_validate_update;
@@ -75,6 +71,6 @@ BEGIN
         THEN RAISE(
             ABORT,
             'Modification interdite pour ce tirage.'
-        );
+        )
     END;
 END;

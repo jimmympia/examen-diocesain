@@ -5,6 +5,9 @@ on:
 
 permissions:
   contents: read
+  concurrency:
+  group: examens-diocesains-d1-migrations
+  cancel-in-progress: false
 
 jobs:
   apply-migrations:
@@ -22,8 +25,9 @@ jobs:
       - name: Vérifier la configuration
         run: |
           test -f wrangler.jsonc
-          test -d migrations
-          test -n "$(find migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
+test -d migrations
+test -n "$(find migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
+grep -q 'examens-diocesains' wrangler.jsonc
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           echo "Configuration trouvée."

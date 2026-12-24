@@ -612,8 +612,7 @@ async function renderTeachers(target) {
     <h3>Créer un compte enseignant</h3>
 
     <p class="help">
-  Un mot de passe provisoire sécurisé sera généré
-  automatiquement à la création du compte.
+  Le mot de passe provisoire est 123456.
   Son changement sera obligatoire à la première connexion.
 </p>
 
@@ -1194,6 +1193,7 @@ async function renderResults(target) {
       </p>
     </div>
   `;
+    updateClassOptions("resultExam", "resultClass");
 
   if (currentResultFilters) {
     $("resultSession").value =

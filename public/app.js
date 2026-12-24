@@ -1212,6 +1212,7 @@ function renderRooms() {
 
 
 
+
 async function loadRoomDrawHistory() {
   const target = $("roomDrawHistory");
   if (!target) return;
@@ -1225,12 +1226,15 @@ async function loadRoomDrawHistory() {
 
     if (!currentRoomDraws.length) {
       target.innerHTML = `
+        <h3>Historique des tirages</h3>
         <p class="help">Aucun tirage n'a encore été créé.</p>
       `;
       return;
     }
 
     target.innerHTML = `
+      <h3>Historique des tirages</h3>
+
       <div class="table-container">
         <table>
           <thead>
@@ -1244,6 +1248,7 @@ async function loadRoomDrawHistory() {
               <th>Action</th>
             </tr>
           </thead>
+
           <tbody>
             ${currentRoomDraws.map(draw => {
               const session = (currentSessions || []).find(
@@ -1261,21 +1266,34 @@ async function loadRoomDrawHistory() {
               return `
                 <tr>
                   <td>${escapeHtml(draw.id)}</td>
-                  <td>${escapeHtml(session?.name || draw.session_id)}</td>
+
+                  <td>
+                    ${escapeHtml(session?.name || draw.session_id)}
+                  </td>
+
                   <td>
                     ${isGlobal
                       ? "Tous les examens et toutes les classes"
                       : escapeHtml(exam?.name || draw.exam_id)}
                   </td>
-                  <td>${escapeHtml(draw.candidate_count ?? "—")}</td>
-                  <td>${draw.status === "frozen" ? "Validé" : "Brouillon"}</td>
-                  <td>${escapeHtml(formatDate(draw.created_at))}</td>
+
+                  <td>
+                    ${escapeHtml(draw.candidate_count ?? "—")}
+                  </td>
+
+                  <td>
+                    ${draw.status === "frozen" ? "Validé" : "Brouillon"}
+                  </td>
+
+                  <td>
+                    ${escapeHtml(formatDate(draw.created_at))}
+                  </td>
+
                   <td>
                     <button
                       type="button"
                       class="secondary"
-                      data-action="view-room-draw"
-                      data-id="${escapeHtml(draw.id)}"
+                      onclick="viewRoomDraw(${Number(draw.id)})"
                     >
                       Consulter
                     </button>
@@ -1291,10 +1309,14 @@ async function loadRoomDrawHistory() {
     console.error("Erreur de chargement de l'historique :", error);
 
     target.innerHTML = `
-      <p class="help">Impossible de charger l'historique des tirages.</p>
+      <h3>Historique des tirages</h3>
+      <p class="help">
+        Impossible de charger l'historique des tirages.
+      </p>
     `;
   }
 }
+
 
 
 async function generateRoomDraw() {

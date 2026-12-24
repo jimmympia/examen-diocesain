@@ -1,4 +1,3 @@
-
 -- ============================================================
 -- MIGRATION 0012 : VALIDATION DES INSTANTANES
 -- Projet : Examens Diocesains
@@ -6,14 +5,26 @@
 
 PRAGMA foreign_keys = ON;
 
+-- ------------------------------------------------------------
+-- 1. Vérifier les statistiques et les instantanés avant
+--    la finalisation définitive d'une publication.
+-- ------------------------------------------------------------
+
 CREATE TRIGGER IF NOT EXISTS trg_publication_snapshot_validation
 BEFORE UPDATE OF is_finalized ON result_publication_history
 FOR EACH ROW
 WHEN OLD.is_finalized = 0
  AND NEW.is_finalized = 1
  AND (
-    -- Vérifier le nombre total de candidats.
-    (
+    -- Vérifier la cohérence globale des statistiques.
+    NEW.classified + NEW.not_classified
+        <> NEW.total_candidates
+
+    OR NEW.admitted + NEW.failed
+        <> NEW.classified
+
+    -- Vérifier le nombre total de candidats enregistrés.
+    OR (
       SELECT COUNT(*)
       FROM result_snapshots
       WHERE publication_id = NEW.id
@@ -27,7 +38,7 @@ WHEN OLD.is_finalized = 0
         AND decision IN ('ADMIS', 'ÉCHOUE')
     ) <> NEW.classified
 
-    -- Vérifier les non-classés.
+    -- Vérifier le nombre de candidats non classés.
     OR (
       SELECT COUNT(*)
       FROM result_snapshots
@@ -35,7 +46,7 @@ WHEN OLD.is_finalized = 0
         AND decision = 'NON CLASSÉ'
     ) <> NEW.not_classified
 
-    -- Vérifier les admis.
+    -- Vérifier le nombre d'admis.
     OR (
       SELECT COUNT(*)
       FROM result_snapshots
@@ -43,7 +54,7 @@ WHEN OLD.is_finalized = 0
         AND decision = 'ADMIS'
     ) <> NEW.admitted
 
-    -- Vérifier les échoués.
+    -- Vérifier le nombre d'échoués.
     OR (
       SELECT COUNT(*)
       FROM result_snapshots
@@ -51,15 +62,34 @@ WHEN OLD.is_finalized = 0
         AND decision = 'ÉCHOUE'
     ) <> NEW.failed
 
-    -- Vérifier les matières de chaque candidat.
+    -- Vérifier la présence et la structure JSON
+    -- des matières dans chaque instantané.
     OR EXISTS (
       SELECT 1
       FROM result_snapshots rs
       WHERE rs.publication_id = NEW.id
-        AND (
-          json_valid(rs.marks_json) <> 1
-          OR json_type(rs.marks_json) <> 'array'
-          OR json_array_length(rs.marks_json) <> NEW.total_subjects
+        AND CASE
+          WHEN json_valid(rs.marks_json) = 1 THEN
+            CASE
+              WHEN json_type(rs.marks_json) = 'array'
+                THEN json_array_length(rs.marks_json)
+                     <> NEW.total_subjects
+              ELSE 1
+            END
+          ELSE 1
+        END
+    )
+
+    -- Vérifier qu'aucun instantané ne possède
+    -- une décision autre que les trois décisions admises.
+    OR EXISTS (
+      SELECT 1
+      FROM result_snapshots rs
+      WHERE rs.publication_id = NEW.id
+        AND rs.decision NOT IN (
+          'ADMIS',
+          'ÉCHOUE',
+          'NON CLASSÉ'
         )
     )
  )

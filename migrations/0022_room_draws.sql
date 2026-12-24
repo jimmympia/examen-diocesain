@@ -155,4 +155,30 @@ BEFORE UPDATE OF status ON room_draws
 WHEN OLD.status = 'frozen' AND NEW.status <> 'frozen'
 BEGIN
     SELECT RAISE(ABORT, 'Un plan validé ne peut pas être déverrouillé.');
+-- Empêcher toute modification d'un tirage déjà validé.
+CREATE TRIGGER trg_room_draw_no_update_frozen
+BEFORE UPDATE ON room_draws
+WHEN OLD.status = 'frozen'
+BEGIN
+    SELECT RAISE(ABORT, 'Un plan validé ne peut plus être modifié.');
+END;
+
+
+-- Empêcher la suppression d'un tirage déjà validé.
+CREATE TRIGGER trg_room_draw_no_delete_frozen
+BEFORE DELETE ON room_draws
+WHEN OLD.status = 'frozen'
+BEGIN
+    SELECT RAISE(ABORT, 'Un plan validé ne peut pas être supprimé.');
+END;
+
+
+-- Exiger un responsable et une date lors de la validation.
+CREATE TRIGGER trg_room_draw_validate_freeze
+BEFORE UPDATE OF status ON room_draws
+WHEN NEW.status = 'frozen'
+ AND (NEW.frozen_by IS NULL OR NEW.frozen_at IS NULL)
+BEGIN
+    SELECT RAISE(ABORT, 'La validation exige un responsable et une date.');
+END;
 END;

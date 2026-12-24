@@ -268,6 +268,7 @@ function orderPairsForSpacing(pairs) {
 // RÉPARTITION ÉQUILIBRÉE ENTRE LES CINQ SALLES
 // ============================================================
 
+
 function distributePairsBetweenRooms(pairs) {
   const rooms = Array.from(
     { length: ROOM_COUNT },
@@ -278,39 +279,39 @@ function distributePairsBetweenRooms(pairs) {
     })
   );
 
+  // Placer les bancs de deux candidats en priorité.
+  // Les bancs d'un seul candidat seront ainsi placés à la fin.
   const sortedPairs = [...pairs].sort(
     (a, b) => b.length - a.length
   );
 
-  for (const pair of sortedPairs) {
-    const eligible = rooms
-      .filter(
-        room =>
-          room.pairs.length < BENCHES_PER_ROOM
-      )
-      .sort(
-        (a, b) =>
-          a.candidate_count - b.candidate_count ||
-          a.pairs.length - b.pairs.length
-      );
+  for (let index = 0; index < sortedPairs.length; index++) {
+    const roomIndex = Math.floor(
+      index / BENCHES_PER_ROOM
+    );
 
-    if (eligible.length === 0) {
+    if (roomIndex >= ROOM_COUNT) {
       throw new Error(
         "La capacité des cinq salles est dépassée."
       );
     }
 
-    eligible[0].pairs.push(pair);
-    eligible[0].candidate_count += pair.length;
+    const room = rooms[roomIndex];
+    const pair = sortedPairs[index];
+
+    room.pairs.push(pair);
+    room.candidate_count += pair.length;
   }
 
   return rooms;
 }
 
 
+
 // ============================================================
 // CRÉATION DES PLACEMENTS
 // ============================================================
+
 
 function createRoomAssignments(pairs) {
   if (
@@ -324,28 +325,11 @@ function createRoomAssignments(pairs) {
   const assignments = [];
 
   for (const room of rooms) {
-    const orderedPairs = orderPairsForSpacing(
-      room.pairs
-    );
-
-    // Si la salle n'utilise pas ses 20 bancs,
-    // réserver le banc 10 comme banc libre
-    // lorsque le placement atteint cette position.
-    const freeBench =
-      orderedPairs.length < BENCHES_PER_ROOM
-        ? 10
-        : null;
+    const orderedPairs = orderPairsForSpacing(room.pairs);
 
     let benchNumber = 1;
 
     for (const pair of orderedPairs) {
-      if (
-        freeBench &&
-        benchNumber === freeBench
-      ) {
-        benchNumber++;
-      }
-
       for (
         let seatIndex = 0;
         seatIndex < pair.length;
@@ -365,6 +349,7 @@ function createRoomAssignments(pairs) {
 
   return assignments;
 }
+
 
 
 // ============================================================

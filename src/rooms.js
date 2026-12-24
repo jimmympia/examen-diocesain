@@ -709,7 +709,41 @@ function createAuditStatement(
   );
 }
 
+// ============================================================
+// JOURNALISATION CONDITIONNELLE D'UNE SUPPRESSION
+// ============================================================
 
+function createDeleteAuditStatement(
+  db,
+  userId,
+  entityId,
+  details,
+  ipAddress
+) {
+  return db.prepare(`
+    INSERT INTO audit_logs (
+      user_id,
+      action,
+      entity_type,
+      entity_id,
+      details,
+      ip_address
+    )
+    SELECT
+      ?,
+      'ROOM_DRAW_DELETED',
+      'room_draw',
+      ?,
+      ?,
+      ?
+    WHERE changes() > 0
+  `).bind(
+    userId,
+    entityId,
+    JSON.stringify(details),
+    ipAddress
+  );
+}
 // ============================================================
 // GESTION PRINCIPALE DES TIRAGES
 // ============================================================
@@ -798,7 +832,110 @@ export async function handleRooms(
     }
   }
 
+  // ----------------------------------------------------------
+  // 3. SUPPRESSION D'UN TIRAGE
+  // DELETE /api/admin/rooms/:id
+  // Autorisée pour les brouillons et les tirages validés.
+  // ----------------------------------------------------------
 
+  const deleteMatch = path.match(
+    /^\/api\/admin\/rooms\/(\d+)$/
+  );
+
+  if (
+    method === "DELETE" &&
+    deleteMatch
+  ) {
+    try {
+      const drawId = validId(deleteMatch[1]);
+
+      if (!drawId) {
+        return jsonResponse({
+          error: "Identifiant du tirage invalide."
+        }, 400);
+      }
+
+      // Vérifier l'existence du tirage et récupérer
+      // les informations nécessaires au journal d'audit.
+      const draw = await db.prepare(`
+        SELECT
+          d.id,
+          d.session_id,
+          d.exam_id,
+          d.is_global,
+          d.status,
+          COUNT(ra.id) AS candidate_count
+
+        FROM room_draws d
+
+        LEFT JOIN room_assignments ra
+          ON ra.draw_id = d.id
+
+        WHERE d.id = ?
+
+        GROUP BY d.id
+      `).bind(drawId).first();
+
+      if (!draw) {
+        return jsonResponse({
+          error: "Ce tirage n'existe plus."
+        }, 404);
+      }
+
+      // La suppression du tirage entraîne automatiquement
+      // celle de ses affectations grâce à ON DELETE CASCADE.
+      // Le journal d'audit est écrit dans la même transaction.
+      const results = await db.batch([
+        db.prepare(`
+          DELETE FROM room_draws
+          WHERE id = ?
+        `).bind(drawId),
+
+        createDeleteAuditStatement(
+          db,
+          userId,
+          drawId,
+          {
+            sessionId: draw.session_id,
+            examId: draw.exam_id,
+            isGlobal: Number(draw.is_global) === 1,
+            previousStatus: draw.status,
+            candidateCount: Number(draw.candidate_count),
+            deletedAt: new Date().toISOString()
+          },
+          ipAddress
+        )
+      ]);
+
+      const deletedCount = Number(
+        results?.[0]?.meta?.changes || 0
+      );
+
+      if (deletedCount !== 1) {
+        return jsonResponse({
+          error: "Le tirage n'a pas pu être supprimé."
+        }, 409);
+      }
+
+      return jsonResponse({
+        success: true,
+        message: draw.status === "frozen"
+          ? "Le tirage validé et toutes ses affectations ont été supprimés."
+          : "Le tirage et toutes ses affectations ont été supprimés.",
+        deleted_id: drawId
+      });
+
+    } catch (error) {
+      console.error(
+        "Erreur suppression du tirage :",
+        error
+      );
+
+      return jsonResponse({
+        error: "Une erreur est survenue pendant la suppression du tirage."
+      }, 500);
+    }
+  }
   // ----------------------------------------------------------
   // 3. CRÉATION D'UN TIRAGE GLOBAL
   // POST /api/admin/rooms/draws

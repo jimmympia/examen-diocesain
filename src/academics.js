@@ -731,7 +731,7 @@ export async function handleAcademics(request, env, user) {
 
     try {
       const results = await db.batch([
-        db.prepare(`
+              db.prepare(`
           INSERT INTO assignments (
             session_id,
             exam_id,
@@ -740,14 +740,58 @@ export async function handleAcademics(request, env, user) {
             teacher_id,
             coefficient
           )
-          VALUES (?, ?, ?, ?, ?, ?)
+          SELECT ?, ?, ?, ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1
+            FROM users
+            WHERE id = ?
+              AND role = 'admin'
+              AND is_active = 1
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM academic_sessions
+            WHERE id = ?
+              AND is_active = 1
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM exams
+            WHERE id = ?
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM school_classes
+            WHERE id = ?
+              AND exam_id = ?
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM subjects
+            WHERE id = ?
+              AND is_active = 1
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM users
+            WHERE id = ?
+              AND role IN ('teacher', 'admin')
+              AND is_active = 1
+          )
         `).bind(
           sessionId,
           examId,
           classId,
           subjectId,
           teacherId,
-          coefficient
+          coefficient,
+          userId,
+          sessionId,
+          examId,
+          classId,
+          examId,
+          subjectId,
+          teacherId
         ),
 
         // L'audit utilise directement l'identifiant

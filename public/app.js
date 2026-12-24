@@ -3449,6 +3449,7 @@ if (!sessionId) {
 }
 
 
+
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
@@ -3460,14 +3461,28 @@ function printReport(reportId) {
     return;
   }
 
+  // Retirer une éventuelle ancienne sélection.
+  delete document.body.dataset.printReport;
+
+  // Sélectionner le rapport demandé.
   document.body.dataset.printReport = reportId;
 
-  window.addEventListener("afterprint", () => {
+  const cleanup = () => {
     delete document.body.dataset.printReport;
-  }, { once: true });
+  };
 
-  window.print();
+  window.addEventListener(
+    "afterprint",
+    cleanup,
+    { once: true }
+  );
+
+  // Laisser le navigateur appliquer les règles CSS.
+  requestAnimationFrame(() => {
+    window.print();
+  });
 }
+
 
 async function handleClick(event) {
   const button = event.target.closest("[data-action]");

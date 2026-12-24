@@ -1160,6 +1160,7 @@ async function loadRoomDrawSessions() {
   }
 }
 
+
 function renderRooms() {
   const content = document.getElementById("roomsContent");
 
@@ -1198,15 +1199,17 @@ function renderRooms() {
     </div>
 
     <div id="roomDrawHistory" class="section-card">
-    <div id="roomDrawDetail"></div>
       <h3>Historique des tirages</h3>
       <p>Chargement...</p>
     </div>
+
+    <div id="roomDrawDetail"></div>
   `;
 
   loadRoomDrawSessions();
   loadRoomDrawHistory();
 }
+
 
 
 async function loadRoomDrawHistory() {

@@ -1,4 +1,3 @@
-
 PRAGMA foreign_keys = ON;
 
 -- ============================================================
@@ -6,7 +5,10 @@ PRAGMA foreign_keys = ON;
 -- HISTORIQUE AUTOMATIQUE ET AUDIT DES DELAIS
 -- ============================================================
 
--- Métadonnées de la modification en cours.
+-- ------------------------------------------------------------
+-- 1. Métadonnées de création et de modification des échéances.
+-- ------------------------------------------------------------
+
 ALTER TABLE deadlines
 ADD COLUMN change_reason TEXT;
 
@@ -17,13 +19,14 @@ ALTER TABLE deadlines
 ADD COLUMN change_ip_address TEXT;
 
 -- ============================================================
--- HISTORIQUE AUTOMATIQUE A LA CREATION
+-- 2. HISTORIQUE AUTOMATIQUE À LA CRÉATION
 -- ============================================================
 
 CREATE TRIGGER IF NOT EXISTS trg_deadline_history_insert
 AFTER INSERT ON deadlines
 FOR EACH ROW
 BEGIN
+
     INSERT INTO deadline_history (
         deadline_id,
         session_id,
@@ -67,14 +70,16 @@ BEGIN
             'oldClosesAt', NULL,
             'newOpensAt', NEW.opens_at,
             'newClosesAt', NEW.closes_at,
+            'isActive', NEW.is_active,
             'reason', NEW.change_reason
         ),
         NEW.change_ip_address
     );
+
 END;
 
 -- ============================================================
--- HISTORIQUE AUTOMATIQUE A LA MODIFICATION
+-- 3. HISTORIQUE AUTOMATIQUE À LA MODIFICATION
 -- ============================================================
 
 CREATE TRIGGER IF NOT EXISTS trg_deadline_history_update
@@ -85,6 +90,7 @@ WHEN
     OR OLD.closes_at IS NOT NEW.closes_at
     OR OLD.is_active IS NOT NEW.is_active
 BEGIN
+
     INSERT INTO deadline_history (
         deadline_id,
         session_id,
@@ -128,8 +134,15 @@ BEGIN
             'oldClosesAt', OLD.closes_at,
             'newOpensAt', NEW.opens_at,
             'newClosesAt', NEW.closes_at,
+            'oldIsActive', OLD.is_active,
+            'newIsActive', NEW.is_active,
             'reason', NEW.change_reason
         ),
         NEW.change_ip_address
     );
+
 END;
+
+-- ============================================================
+-- FIN DE LA MIGRATION 0015
+-- ============================================================

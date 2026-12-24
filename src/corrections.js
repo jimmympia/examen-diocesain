@@ -127,6 +127,42 @@ export async function handleCorrections(request, env, user) {
   const path = url.pathname;
   const method = request.method;
 
+  // =====================================================
+  // IDENTIFICATION DES ROUTES GÉRÉES PAR CE MODULE
+  // =====================================================
+
+  const reviewMatch = path.match(
+    /^\/api\/admin\/correction-requests\/(\d+)\/review$/
+  );
+
+  const isCorrectionRoute =
+    (
+      ["GET", "POST"].includes(method) &&
+      path === "/api/teacher/correction-requests"
+    ) ||
+    (
+      method === "GET" &&
+      path === "/api/admin/correction-requests"
+    ) ||
+    (
+      method === "POST" &&
+      Boolean(reviewMatch)
+    );
+
+  if (!isCorrectionRoute) {
+    return null;
+  }
+
+  // =====================================================
+  // VÉRIFICATION DE LA SESSION UTILISATEUR
+  // =====================================================
+
+  if (!user) {
+    return json({
+      error: "Authentification requise."
+    }, 401);
+  }
+
   const rawUserId = user.id ?? user.user_id;
 
   if (!validId(rawUserId)) {
@@ -467,10 +503,6 @@ export async function handleCorrections(request, env, user) {
   // APPROBATION OU REJET PAR L'ADMINISTRATEUR
   // =====================================================
 
-  const reviewMatch = path.match(
-    /^\/api\/admin\/correction-requests\/(\d+)\/review$/
-  );
-
   if (
     user.role === "admin" &&
     method === "POST" &&
@@ -749,7 +781,7 @@ export async function handleCorrections(request, env, user) {
         if (mustRepublish) {
           const summary = calculated.summary;
 
-          // Historique créé seulement après approbation réelle.
+          // 5. Créer l'historique provisoire.
           statements.push(
             env.DB.prepare(`
               INSERT INTO result_publication_history (
@@ -815,7 +847,7 @@ export async function handleCorrections(request, env, user) {
             )
           );
 
-          // Instantanés des candidats.
+          // 6. Insérer les instantanés des candidats.
           for (const candidate of calculated.results) {
             statements.push(
               env.DB.prepare(`
@@ -878,7 +910,7 @@ export async function handleCorrections(request, env, user) {
             );
           }
 
-          // Pointer vers la publication courante.
+          // 7. Mettre à jour la publication courante.
           statements.push(
             env.DB.prepare(`
               INSERT INTO result_publications (
@@ -923,7 +955,7 @@ export async function handleCorrections(request, env, user) {
             )
           );
 
-          // Audit de la republication.
+          // 8. Enregistrer l'audit de la republication.
           statements.push(
             env.DB.prepare(`
               INSERT INTO audit_logs (
@@ -973,7 +1005,7 @@ export async function handleCorrections(request, env, user) {
             )
           );
 
-          // Finaliser la nouvelle publication.
+          // 9. Finaliser la nouvelle publication.
           statements.push(
             env.DB.prepare(`
               UPDATE result_publication_history
@@ -1008,7 +1040,6 @@ export async function handleCorrections(request, env, user) {
         // Une erreur SQL entraîne l'annulation du batch.
         const results = await env.DB.batch(statements);
 
-        // D1 peut retourner un succès SQL sans changement de ligne.
         // Contrôle des opérations critiques.
         const authorizationChanges =
           Number(results[0]?.meta?.changes || 0);
@@ -1019,27 +1050,41 @@ export async function handleCorrections(request, env, user) {
         const requestChanges =
           Number(results[2]?.meta?.changes || 0);
 
-        const expectedPublicationHistoryChanges =
-          mustRepublish ? 1 : 0;
-
+        // L'historique est toujours le cinquième statement.
         const actualPublicationHistoryChanges =
           mustRepublish
-            ? Number(results[4 + calculated.results.length]?.meta?.changes || 0)
+            ? Number(results[4]?.meta?.changes || 0)
             : 0;
+
+        // Le dernier statement est la finalisation.
+        const actualFinalizationChanges =
+          mustRepublish
+            ? Number(
+                results[7 + calculated.results.length]?.meta?.changes || 0
+              )
+            : 0;
+
+        const expectedPublicationHistoryChanges =
+          mustRepublish ? 1 : 0;
 
         if (
           authorizationChanges !== 1 ||
           markChanges !== 1 ||
           requestChanges !== 1 ||
           actualPublicationHistoryChanges !==
-            expectedPublicationHistoryChanges
+            expectedPublicationHistoryChanges ||
+          (
+            mustRepublish &&
+            actualFinalizationChanges !== 1
+          )
         ) {
           console.error("Correction approval inconsistency:", {
             requestId,
             authorizationChanges,
             markChanges,
             requestChanges,
-            actualPublicationHistoryChanges
+            actualPublicationHistoryChanges,
+            actualFinalizationChanges
           });
 
           return json({

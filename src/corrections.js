@@ -1,3 +1,4 @@
+
 import {
   calculateResults,
   getLatestPublication
@@ -55,7 +56,8 @@ async function readBody(request) {
   const contentType = request.headers.get("Content-Type") || "";
 
   if (
-    !contentType.toLowerCase().includes("application/json")
+    contentType.split(";")[0].trim().toLowerCase() !==
+    "application/json"
   ) {
     return null;
   }
@@ -137,6 +139,25 @@ async function readBody(request) {
 
 function getChanges(result) {
   return Number(result?.meta?.changes || 0);
+}
+
+// Vérifie immédiatement que la requête SQL précédente
+// a modifié exactement une ligne.
+//
+// Si ce n'est pas le cas, json() reçoit une valeur invalide
+// et provoque une erreur SQL. Dans DB.batch(), cette erreur
+// annule l'ensemble de la transaction.
+function addOneChangeGuard(env, statements) {
+  statements.push(
+    env.DB.prepare(`
+      SELECT json(
+        CASE
+          WHEN changes() = 1 THEN '{}'
+          ELSE 'invalid'
+        END
+      )
+    `)
+  );
 }
 
 export async function handleCorrections(request, env, user) {
@@ -525,9 +546,6 @@ export async function handleCorrections(request, env, user) {
         ON teacher.id = cr.requested_by
       INNER JOIN candidates ca
         ON ca.id = m.candidate_id
-    `;
-
-    query += `
       LEFT JOIN users reviewer
         ON reviewer.id = cr.reviewed_by
     `;
@@ -753,6 +771,8 @@ export async function handleCorrections(request, env, user) {
           )
         );
 
+        addOneChangeGuard(env, statements);
+
         // 2. Modifier uniquement la note attendue.
         statements.push(
           env.DB.prepare(`
@@ -791,6 +811,8 @@ export async function handleCorrections(request, env, user) {
             newScore
           )
         );
+
+        addOneChangeGuard(env, statements);
 
         // 3. Approuver uniquement si la note a réellement changé.
         statements.push(
@@ -832,9 +854,12 @@ export async function handleCorrections(request, env, user) {
           )
         );
 
+        addOneChangeGuard(env, statements);
+
         // 4. Supprimer l'autorisation temporaire.
         // La migration 0017 peut déjà l'avoir supprimée
         // automatiquement après l'approbation.
+        // Cette suppression est donc facultative.
         statements.push(
           env.DB.prepare(`
             DELETE FROM mark_correction_authorizations
@@ -931,6 +956,8 @@ export async function handleCorrections(request, env, user) {
             )
           );
 
+          addOneChangeGuard(env, statements);
+
           // 6. Insérer les instantanés des candidats.
           for (const candidate of calculated.results) {
             statements.push(
@@ -992,6 +1019,8 @@ export async function handleCorrections(request, env, user) {
                 now
               )
             );
+
+            addOneChangeGuard(env, statements);
           }
 
           // 7. Mettre à jour la publication courante.
@@ -1038,6 +1067,8 @@ export async function handleCorrections(request, env, user) {
               now
             )
           );
+
+          addOneChangeGuard(env, statements);
 
           // 8. Enregistrer l'audit de la republication.
           statements.push(
@@ -1089,6 +1120,8 @@ export async function handleCorrections(request, env, user) {
             )
           );
 
+          addOneChangeGuard(env, statements);
+
           // 9. Finaliser la nouvelle publication.
           statements.push(
             env.DB.prepare(`
@@ -1118,105 +1151,20 @@ export async function handleCorrections(request, env, user) {
               now
             )
           );
+
+          addOneChangeGuard(env, statements);
         }
 
         // =================================================
-        // EXÉCUTION DU BATCH
+        // EXÉCUTION TRANSACTIONNELLE DU BATCH
         // =================================================
 
-        const results = await env.DB.batch(statements);
-
-        const authorizationChanges = getChanges(results[0]);
-        const markChanges = getChanges(results[1]);
-        const requestChanges = getChanges(results[2]);
-
-        const actualPublicationHistoryChanges =
-          mustRepublish
-            ? getChanges(results[4])
-            : 0;
-
-        const expectedPublicationHistoryChanges =
-          mustRepublish ? 1 : 0;
-
-        let snapshotChanges = 0;
-        let publicationChanges = 0;
-        let publicationAuditChanges = 0;
-        let finalizationChanges = 0;
-
-        if (mustRepublish) {
-          const snapshotStartIndex = 5;
-          const publicationIndex =
-            snapshotStartIndex + calculated.results.length;
-          const auditIndex = publicationIndex + 1;
-          const finalizationIndex = auditIndex + 1;
-
-          for (
-            let i = snapshotStartIndex;
-            i < publicationIndex;
-            i++
-          ) {
-            snapshotChanges += getChanges(results[i]);
-          }
-
-          publicationChanges = getChanges(
-            results[publicationIndex]
-          );
-
-          publicationAuditChanges = getChanges(
-            results[auditIndex]
-          );
-
-          finalizationChanges = getChanges(
-            results[finalizationIndex]
-          );
-        }
-
-        const expectedSnapshotChanges =
-          mustRepublish
-            ? calculated.results.length
-            : 0;
-
-        const publicationIsConsistent =
-          !mustRepublish ||
-          (
-            actualPublicationHistoryChanges === 1 &&
-            snapshotChanges === expectedSnapshotChanges &&
-            publicationChanges === 1 &&
-            publicationAuditChanges === 1 &&
-            finalizationChanges === 1
-          );
-
-        if (
-          authorizationChanges !== 1 ||
-          markChanges !== 1 ||
-          requestChanges !== 1 ||
-          !publicationIsConsistent
-        ) {
-          console.error("Correction approval inconsistency:", {
-            requestId,
-            authorizationChanges,
-            markChanges,
-            requestChanges,
-            actualPublicationHistoryChanges,
-            snapshotChanges,
-            expectedSnapshotChanges,
-            publicationChanges,
-            publicationAuditChanges,
-            finalizationChanges
-          });
-
-          // Attention : le batch a déjà été exécuté.
-          // Ce contrôle détecte une incohérence après exécution ;
-          // il ne constitue pas un mécanisme de rollback.
-
-          return json({
-            error: mustRepublish
-              ? "Une incohérence a été détectée après l'approbation. Vérification administrative immédiate nécessaire avant toute nouvelle publication."
-              : "Une incohérence a été détectée après le traitement. Vérification administrative nécessaire.",
-            correctionRequestId: requestId,
-            verificationRequired: true
-          }, 500);
-        }
+        // Les contrôles SQL ajoutés après chaque opération
+        // critique provoquent une erreur si une opération
+        // attendue n'a pas modifié exactement une ligne.
+        //
+        // D1 annule alors l'ensemble du batch.
+        await env.DB.batch(statements);
 
         return json({
           success: true,
@@ -1235,7 +1183,7 @@ export async function handleCorrections(request, env, user) {
         console.error("Correction approval error:", error);
 
         return json({
-          error: "La correction ou la republication a échoué. Vérifiez les journaux et l'état de la demande."
+          error: "La correction ou la republication a échoué. Aucune modification du batch n'a été conservée. Vérifiez les journaux avant toute nouvelle tentative."
         }, 500);
       }
     }

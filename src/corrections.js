@@ -53,6 +53,13 @@ function nowISO() {
 }
 
 async function readBody(request) {
+  const contentType = request.headers.get("Content-Type") || "";
+
+if (
+  !contentType.toLowerCase().includes("application/json")
+) {
+  return null;
+}
   const contentLength = Number(
     request.headers.get("Content-Length") || 0
   );

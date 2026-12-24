@@ -559,8 +559,9 @@ export async function handleTeacher(request, env, user) {
         AND a.teacher_id = ?
         AND s.is_active = 1
         AND sub.is_active = 1
-        AND u.role IN ('teacher', 'admin')
-        AND u.is_active = 1
+        AND u.id = ?
+AND u.role IN ('teacher', 'admin')
+AND u.is_active = 1
         AND julianday(d.opens_at) <= julianday('now')
         AND julianday(
           CASE
@@ -598,6 +599,9 @@ export async function handleTeacher(request, env, user) {
       timestamp,
       candidateId,
       assignmentId,
+            candidateId,
+      assignmentId,
+      userId,
       userId
     );
 

@@ -852,19 +852,18 @@ export async function handleRooms(
       // Suppression directe.
       // Les affectations sont supprimées par ON DELETE CASCADE.
       const deleteResult = await db.prepare(`
-        DELETE FROM room_draws
-        WHERE id = ?
-      `).bind(drawId).run();
+  DELETE FROM room_draws
+  WHERE id = ?
+  RETURNING id
+`).bind(drawId).all();
 
-      const deletedCount = Number(
-        deleteResult.meta?.changes ?? 0
-      );
+const deletedRows = deleteResult.results || [];
 
-      if (deletedCount !== 1) {
-        return jsonResponse({
-          error: "La base de données n'a confirmé aucune suppression."
-        }, 409);
-      }
+if (deletedRows.length !== 1) {
+  return jsonResponse({
+    error: "Aucun tirage correspondant n'a été supprimé."
+  }, 409);
+}
 
       // Journalisation après confirmation de la suppression.
       let auditWarning = false;

@@ -712,38 +712,6 @@ function createAuditStatement(
 // ============================================================
 // JOURNALISATION CONDITIONNELLE D'UNE SUPPRESSION
 // ============================================================
-
-function createDeleteAuditStatement(
-  db,
-  userId,
-  entityId,
-  details,
-  ipAddress
-) {
-  return db.prepare(`
-    INSERT INTO audit_logs (
-      user_id,
-      action,
-      entity_type,
-      entity_id,
-      details,
-      ip_address
-    )
-    SELECT
-      ?,
-      'ROOM_DRAW_DELETED',
-      'room_draw',
-      ?,
-      ?,
-      ?
-    WHERE changes() > 0
-  `).bind(
-    userId,
-    entityId,
-    JSON.stringify(details),
-    ipAddress
-  );
-}
 // ============================================================
 // GESTION PRINCIPALE DES TIRAGES
 // ============================================================
@@ -832,10 +800,11 @@ export async function handleRooms(
     }
   }
 
+  
   // ----------------------------------------------------------
   // 3. SUPPRESSION D'UN TIRAGE
   // DELETE /api/admin/rooms/:id
-  // Autorisée pour les brouillons et les tirages validés.
+  // Brouillons et tirages validés autorisés.
   // ----------------------------------------------------------
 
   const deleteMatch = path.match(
@@ -855,8 +824,6 @@ export async function handleRooms(
         }, 400);
       }
 
-      // Vérifier l'existence du tirage et récupérer
-      // les informations nécessaires au journal d'audit.
       const draw = await db.prepare(`
         SELECT
           d.id,
@@ -882,18 +849,31 @@ export async function handleRooms(
         }, 404);
       }
 
-      // La suppression du tirage entraîne automatiquement
-      // celle de ses affectations grâce à ON DELETE CASCADE.
-      // Le journal d'audit est écrit dans la même transaction.
-      const results = await db.batch([
-        db.prepare(`
-          DELETE FROM room_draws
-          WHERE id = ?
-        `).bind(drawId),
+      // Suppression directe.
+      // Les affectations sont supprimées par ON DELETE CASCADE.
+      const deleteResult = await db.prepare(`
+        DELETE FROM room_draws
+        WHERE id = ?
+      `).bind(drawId).run();
 
-        createDeleteAuditStatement(
+      const deletedCount = Number(
+        deleteResult.meta?.changes ?? 0
+      );
+
+      if (deletedCount !== 1) {
+        return jsonResponse({
+          error: "La base de données n'a confirmé aucune suppression."
+        }, 409);
+      }
+
+      // Journalisation après confirmation de la suppression.
+      let auditWarning = false;
+
+      try {
+        await createAuditStatement(
           db,
           userId,
+          "ROOM_DRAW_DELETED",
           drawId,
           {
             sessionId: draw.session_id,
@@ -904,17 +884,15 @@ export async function handleRooms(
             deletedAt: new Date().toISOString()
           },
           ipAddress
-        )
-      ]);
+        ).run();
 
-      const deletedCount = Number(
-        results?.[0]?.meta?.changes || 0
-      );
+      } catch (auditError) {
+        auditWarning = true;
 
-      if (deletedCount !== 1) {
-        return jsonResponse({
-          error: "Le tirage n'a pas pu être supprimé."
-        }, 409);
+        console.error(
+          "Erreur journalisation suppression du tirage :",
+          auditError
+        );
       }
 
       return jsonResponse({
@@ -922,7 +900,8 @@ export async function handleRooms(
         message: draw.status === "frozen"
           ? "Le tirage validé et toutes ses affectations ont été supprimés."
           : "Le tirage et toutes ses affectations ont été supprimés.",
-        deleted_id: drawId
+        deleted_id: drawId,
+        audit_warning: auditWarning
       });
 
     } catch (error) {
@@ -936,7 +915,8 @@ export async function handleRooms(
       }, 500);
     }
   }
-  // ----------------------------------------------------------
+
+  // ---------------------------------------------------------
   // 3. CRÉATION D'UN TIRAGE GLOBAL
   // POST /api/admin/rooms/draws
   // ----------------------------------------------------------

@@ -1768,6 +1768,73 @@ body[data-theme="dark"] a {
   }
 }
 
+/* =========================================
+   CORRECTION DU LOGO ET DU FILIGRANE COSATHO
+   ========================================= */
+
+/* Logo de la page d'accueil */
+.brand .logo {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  max-width: 48px !important;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Taille et alignement de l'identité */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand img {
+  max-width: 48px;
+  max-height: 48px;
+  object-fit: contain;
+}
+
+/* Filigrane permanent */
+body {
+  position: relative;
+  isolation: isolate;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("/logo%20cosatho.png");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: min(38vw, 340px);
+  opacity: 0.10;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Le contenu reste au-dessus du filigrane */
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Filigrane discret en mode sombre */
+body[data-theme="dark"]::before {
+  opacity: 0.08;
+}
+
+/* Le filigrane ne doit pas gêner l'impression */
+@media print {
+  body::before {
+    opacity: 0.12;
+    background-size: 300px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
 /* 24. ACCESSIBILITÉ ET MOUVEMENTS */
 
 @media (prefers-reduced-motion: reduce) {

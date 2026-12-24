@@ -1275,54 +1275,67 @@ async function loadRoomDrawHistory() {
 
 async function generateRoomDraw() {
   const sessionId = Number($("roomDrawSession")?.value);
-  const examId = Number($("roomDrawExam")?.value);
 
-  if (!Number.isSafeInteger(sessionId) || sessionId <= 0 ||
-      !Number.isSafeInteger(examId) || examId <= 0) {
-    throw new Error("Sélectionne une session et un examen valides.");
+  if (!Number.isSafeInteger(sessionId) || sessionId <= 0) {
+    throw new Error("Sélectionne une session académique valide.");
   }
 
-  const session = currentSessions.find(
+  const session = (currentSessions || []).find(
     row => Number(row.id) === sessionId
-  );
-  const exam = currentAcademicData?.exams?.find(
-    row => Number(row.id) === examId
   );
 
   if (!confirm(
-    `Générer un nouveau tirage pour la session ${session?.name || sessionId}, ` +
-    `${exam?.name || "l'examen sélectionné"} ?`
+    `Générer UN SEUL TIRAGE GLOBAL pour la session ` +
+    `${session?.name || session?.academic_year || sessionId} ?\n\n` +
+    `Tous les candidats actifs des trois examens et de toutes les classes ` +
+    `seront répartis ensemble dans les cinq salles.\n\n` +
+    `Cette opération créera un nouveau tirage.`
   )) {
     return;
   }
 
   const detail = $("roomDrawDetail");
+
   if (detail) {
-    detail.innerHTML = `<p class="help">Génération du tirage en cours...</p>`;
+    detail.innerHTML = `
+      <p class="help">Génération du tirage global en cours...</p>
+    `;
   }
 
-  const result = await api("/api/admin/rooms/draws", {
-    method: "POST",
-    body: JSON.stringify({ sessionId, examId })
-  });
+  try {
+    const result = await api("/api/admin/rooms/draws", {
+      method: "POST",
+      body: JSON.stringify({ sessionId })
+    });
 
-  showMessage(
-    result.message || "Tirage généré avec succès.",
-    "success"
-  );
+    showMessage(
+      result.message || "Tirage global généré avec succès.",
+      "success"
+    );
 
-  await loadRoomDrawHistory();
+    await loadRoomDrawHistory();
 
-  const drawId = result.draw?.id;
-  if (drawId) {
-    await viewRoomDraw(drawId);
-  } else if (detail) {
-    detail.innerHTML = `
-      <p class="help">
-        Le tirage a été créé. Sélectionne-le dans l'historique pour afficher
-        les placements détaillés.
-      </p>
-    `;
+    const drawId = result.draw?.id;
+
+    if (drawId) {
+      await viewRoomDraw(drawId);
+    } else if (detail) {
+      detail.innerHTML = `
+        <p class="help">
+          Le tirage global a été créé.
+          Sélectionne-le dans l'historique pour afficher les placements.
+        </p>
+      `;
+    }
+  } catch (error) {
+    console.error("Erreur de génération du tirage global :", error);
+
+    showMessage(
+      error.message || "Impossible de générer le tirage global.",
+      "error"
+    );
+
+    throw error;
   }
 }
 

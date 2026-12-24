@@ -34,17 +34,17 @@ async function readBody(request) {
       return null;
     }
 
-    const contentLength = Number(
-      request.headers.get("Content-Length") || 0
-    );
+    const contentLength = request.headers.get("Content-Length");
 
-    if (
-      !Number.isFinite(contentLength) ||
-      contentLength < 0 ||
-      contentLength > MAX_JSON_BODY_SIZE
-    ) {
-      return null;
-    }
+if (
+  contentLength !== null &&
+  (
+    !/^\d+$/.test(contentLength) ||
+    Number(contentLength) > MAX_JSON_BODY_SIZE
+  )
+) {
+  return null;
+}
 
     if (!request.body) {
       return null;
@@ -474,16 +474,34 @@ export async function handleCandidates(request, env, user) {
       };
 
       statements.push(
-        db.prepare(`
-          INSERT INTO candidates (
-            session_id,
-            class_id,
-            table_number,
-            last_name,
-            first_name,
-            sex
-          )
-          VALUES (?, ?, ?, ?, ?, ?)
+
+        INSERT INTO candidates (
+  session_id,
+  class_id,
+  table_number,
+  last_name,
+  first_name,
+  sex
+)
+SELECT ?, ?, ?, ?, ?, ?
+WHERE EXISTS (
+  SELECT 1
+  FROM users
+  WHERE id = ?
+    AND role = 'admin'
+    AND is_active = 1
+)
+AND EXISTS (
+  SELECT 1
+  FROM academic_sessions
+  WHERE id = ?
+    AND is_active = 1
+)
+AND EXISTS (
+  SELECT 1
+  FROM school_classes
+  WHERE id = ?
+)
         `).bind(
           sessionId,
           classId,
@@ -491,6 +509,7 @@ export async function handleCandidates(request, env, user) {
           candidate.lastName,
           candidate.firstName,
           candidate.sex
+          userId,
         )
       );
 
@@ -727,14 +746,34 @@ export async function handleCandidates(request, env, user) {
         const results = await db.batch([
           db.prepare(`
             INSERT INTO candidates (
-              session_id,
-              class_id,
-              table_number,
-              last_name,
-              first_name,
-              sex
-            )
-            VALUES (?, ?, ?, ?, ?, ?)
+  session_id,
+  class_id,
+  table_number,
+  last_name,
+  first_name,
+  sex
+)
+SELECT ?, ?, ?, ?, ?, ?
+WHERE EXISTS (
+  SELECT 1
+  FROM users
+  WHERE id = ?
+    AND role = 'admin'
+    AND is_active = 1
+)
+AND EXISTS (
+  SELECT 1
+  FROM academic_sessions
+  WHERE id = ?
+    AND is_active = 1
+)
+AND EXISTS (
+  SELECT 1
+  FROM school_classes c
+  JOIN exams e ON e.id = c.exam_id
+  WHERE c.id = ?
+    AND e.id = ?
+)
           `).bind(
             sessionId,
             classId,
@@ -742,6 +781,10 @@ export async function handleCandidates(request, env, user) {
             lastName,
             firstName,
             sex
+            userId,
+sessionId,
+classId,
+examId
           ),
 
           db.prepare(`

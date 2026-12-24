@@ -734,7 +734,84 @@ export async function handleCorrections(request, env, user) {
         }
 
         const statements = [];
+        
+// Vérifier que la session est toujours active au début du lot.
+statements.push(
+  env.DB.prepare(`
+    SELECT json(
+      CASE
+        WHEN EXISTS (
+          SELECT 1
+          FROM academic_sessions
+          WHERE id = ?
+            AND is_active = 1
+        )
+        THEN '{}'
+        ELSE 'invalid'
+      END
+    )
+  `).bind(sessionId)
+);
 
+// Vérifier que l'état de publication n'a pas changé.
+if (mustRepublish) {
+  statements.push(
+    env.DB.prepare(`
+      SELECT json(
+        CASE
+          WHEN EXISTS (
+            SELECT 1
+            FROM result_publication_history
+            WHERE session_id = ?
+              AND exam_id = ?
+              AND class_id = ?
+              AND is_finalized = 1
+              AND publication_number = ?
+              AND NOT EXISTS (
+                SELECT 1
+                FROM result_publication_history newer
+                WHERE newer.session_id = ?
+                  AND newer.exam_id = ?
+                  AND newer.class_id = ?
+                  AND newer.is_finalized = 1
+                  AND newer.publication_number > ?
+              )
+          )
+          THEN '{}'
+          ELSE 'invalid'
+        END
+      )
+    `).bind(
+      sessionId,
+      examId,
+      classId,
+      latestPublication.publication_number,
+      sessionId,
+      examId,
+      classId,
+      latestPublication.publication_number
+    )
+  );
+} else {
+  statements.push(
+    env.DB.prepare(`
+      SELECT json(
+        CASE
+          WHEN NOT EXISTS (
+            SELECT 1
+            FROM result_publication_history
+            WHERE session_id = ?
+              AND exam_id = ?
+              AND class_id = ?
+              AND is_finalized = 1
+          )
+          THEN '{}'
+          ELSE 'invalid'
+        END
+      )
+    `).bind(sessionId, examId, classId)
+  );
+}
         // 1. Créer l'autorisation temporaire.
         statements.push(
           env.DB.prepare(`

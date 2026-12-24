@@ -81,13 +81,16 @@ function buildStats(records) {
 
     const average = Number(record.average);
 
-    if (
-      record.average !== null &&
-      record.average !== undefined &&
-      record.average !== "" &&
-      Number.isFinite(average) &&
-      record.decision !== "NON CLASSÉ"
-    ) {
+  if (
+  record.average !== null &&
+  record.average !== undefined &&
+  record.average !== "" &&
+  Number.isFinite(average) &&
+  (
+    record.decision === "ADMIS" ||
+    record.decision === "ÉCHOUE"
+  )
+) {
       averageTotal += average;
       averageCount++;
     }
@@ -408,6 +411,14 @@ export async function handleStatistics(
 
     const sessions = sessionsResult.results || [];
     const exams = examsResult.results || [];
+    if (
+  examId &&
+  !exams.some(exam => Number(exam.id) === examId)
+) {
+  return json({
+    error: "Examen introuvable."
+  }, 404);
+}
 
     // =====================================================
     // 6. CHARGER LES CLASSES SELON LES FILTRES

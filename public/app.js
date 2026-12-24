@@ -1123,13 +1123,12 @@ async function loadRoomDrawSessions() {
   if (!select) return;
 
   try {
-    const response = await api("/api/admin/sessions");
-    const sessions = response.sessions || response;
+    await loadAcademicData();
 
-    if (!Array.isArray(sessions) || sessions.length === 0) {
-      select.innerHTML = `
-        <option value="">Aucune session disponible</option>
-      `;
+    const sessions = currentSessions || [];
+
+    if (!sessions.length) {
+      select.innerHTML = '<option value="">Aucune session disponible</option>';
       return;
     }
 
@@ -1137,7 +1136,13 @@ async function loadRoomDrawSessions() {
       <option value="">Sélectionner une session</option>
       ${sessions.map(session => `
         <option value="${session.id}">
-          ${escapeHtml(session.name || session.label || session.year || session.id)}
+          ${escapeHtml(
+            session.name ||
+            session.academic_year ||
+            session.year ||
+            session.label ||
+            String(session.id)
+          )}
         </option>
       `).join("")}
     `;
@@ -1150,11 +1155,8 @@ async function loadRoomDrawSessions() {
       select.value = String(activeSession.id);
     }
   } catch (error) {
-    console.error("Erreur chargement sessions :", error);
-
-    select.innerHTML = `
-      <option value="">Erreur de chargement des sessions</option>
-    `;
+    console.error("Erreur de chargement des sessions :", error);
+    select.innerHTML = '<option value="">Erreur de chargement</option>';
   }
 }
 

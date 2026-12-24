@@ -70,27 +70,25 @@ function buildStats(records) {
     if (record.decision === "ADMIS") {
       stats.classified++;
       stats.admitted++;
-
     } else if (record.decision === "ÉCHOUE") {
       stats.classified++;
       stats.failed++;
-
     } else {
       stats.notClassified++;
     }
 
     const average = Number(record.average);
 
-  if (
-  record.average !== null &&
-  record.average !== undefined &&
-  record.average !== "" &&
-  Number.isFinite(average) &&
-  (
-    record.decision === "ADMIS" ||
-    record.decision === "ÉCHOUE"
-  )
-) {
+    if (
+      record.average !== null &&
+      record.average !== undefined &&
+      record.average !== "" &&
+      Number.isFinite(average) &&
+      (
+        record.decision === "ADMIS" ||
+        record.decision === "ÉCHOUE"
+      )
+    ) {
       averageTotal += average;
       averageCount++;
     }
@@ -306,7 +304,6 @@ export async function handleStatistics(
   }
 
   const rawUserId = user.id ?? user.user_id;
-
   const userId = validId(rawUserId);
 
   if (!userId) {
@@ -411,14 +408,16 @@ export async function handleStatistics(
 
     const sessions = sessionsResult.results || [];
     const exams = examsResult.results || [];
+
+    // Vérifier que l'examen demandé existe réellement.
     if (
-  examId &&
-  !exams.some(exam => Number(exam.id) === examId)
-) {
-  return json({
-    error: "Examen introuvable."
-  }, 404);
-}
+      examId &&
+      !exams.some(exam => Number(exam.id) === examId)
+    ) {
+      return json({
+        error: "Examen introuvable."
+      }, 404);
+    }
 
     // =====================================================
     // 6. CHARGER LES CLASSES SELON LES FILTRES
@@ -593,9 +592,7 @@ export async function handleStatistics(
     // 10. CALCULER LES STATISTIQUES GLOBALES
     // =====================================================
 
-    const totals = buildStats(
-      selectedRecords
-    );
+    const totals = buildStats(selectedRecords);
 
     // =====================================================
     // 11. STATISTIQUES PAR EXAMEN

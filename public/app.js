@@ -3213,14 +3213,17 @@ async function handleFormSubmit(event) {
       })
     });
 
-    form.reset();
-
     await renderTeachers($("teachersContent"));
 
-    showMessage(
-      "Compte enseignant créé avec succès. Mot de passe provisoire : 123456. L'enseignant devra le modifier à sa première connexion.",
-      "success"
-    );
+    const newMessage = $("teacherFormMessage");
+
+    if (newMessage) {
+      newMessage.textContent =
+        "Compte enseignant créé avec succès. Mot de passe provisoire : 123456. L'enseignant devra le modifier à sa première connexion.";
+
+      newMessage.className = "message success";
+      newMessage.classList.remove("hidden");
+    }
 
     return;
 

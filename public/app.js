@@ -725,6 +725,13 @@ async function renderAcademics(target) {
       >
 
       <button type="submit">Créer la matière</button>
+
+<div
+  id="subjectFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
     </form>
 
     <h3>Matières</h3>

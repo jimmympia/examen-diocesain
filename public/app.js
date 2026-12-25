@@ -3419,66 +3419,96 @@ async function handleFormSubmit(event) {
     if (id === "candidateImportForm") {
   event.preventDefault();
 
-  if (!importedCandidates.length) {
-    throw new Error("Sélectionne d'abord un fichier valide.");
-  }
+  const button = $("candidateImportButton");
+  const message = $("candidateImportMessage");
 
-  const activeSession = currentSessions.find(
-  row => Number(row.is_active) === 1
-);
-const sessionId = Number(activeSession?.id);
-  const examId = Number($("importExam").value);
-  const classId = Number($("importClass").value);
+  const showImportMessage = (text, type = "info") => {
+    if (!message) return;
 
-  if (!sessionId || !examId || !classId) {
-    throw new Error(
-      "Sélectionne la session, l'examen et la classe."
+    message.textContent = text;
+    message.className = `message ${type}`;
+    message.classList.remove("hidden");
+  };
+
+  try {
+    if (!importedCandidates.length) {
+      throw new Error("Sélectionne d'abord un fichier valide.");
+    }
+
+    const activeSession = currentSessions.find(
+      row => Number(row.is_active) === 1
     );
-  }
 
-  if (!confirm(
-    `Confirmer l'importation de ${importedCandidates.length} candidat(s) ?`
-  )) {
+    const sessionId = Number(activeSession?.id);
+    const examId = Number($("importExam").value);
+    const classId = Number($("importClass").value);
+
+    if (!sessionId) {
+      throw new Error(
+        "Aucune session académique active. Active une session avant l'importation."
+      );
+    }
+
+    if (!examId || !classId) {
+      throw new Error("Sélectionne l'examen et la classe.");
+    }
+
+    if (!confirm(
+      `Confirmer l'importation de ${importedCandidates.length} candidat(s) ?`
+    )) {
+      return;
+    }
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Importation en cours...";
+    }
+
+    const result = await api("/api/admin/candidates/import", {
+      method: "POST",
+      body: JSON.stringify({
+        sessionId,
+        examId,
+        classId,
+        candidates: importedCandidates
+      })
+    });
+
+    const importedCount = result.imported || 0;
+    const rejectedCount = result.rejected?.length || 0;
+
+    importedCandidates = [];
+    form.reset();
+
+    await renderCandidates($("candidatesContent"));
+
+    const newMessage = $("candidateImportMessage");
+
+    if (newMessage) {
+      newMessage.textContent =
+        `${importedCount} candidat(s) importé(s). ` +
+        `${rejectedCount} ligne(s) rejetée(s).`;
+
+      newMessage.className = "message success";
+      newMessage.classList.remove("hidden");
+    }
+
+    return;
+
+  } catch (error) {
+    showImportMessage(
+      error.message || "Erreur lors de l'importation.",
+      "error"
+    );
+
+    if (button) {
+      button.disabled = importedCandidates.length === 0;
+      button.textContent = "Importer les candidats";
+    }
+
     return;
   }
-if (!sessionId) {
-  showMessage(
-    "Aucune session académique active. Veuillez en activer une avant l'importation.",
-    "error"
-  );
-  return;
 }
-      
-  const result = await api("/api/admin/candidates/import", {
-    method: "POST",
-    body: JSON.stringify({
-      sessionId,
-      examId,
-      classId,
-      candidates: importedCandidates
-    })
-  });
-
-  importedCandidates = [];
-
-  form.reset();
-
-  const preview = $("candidateImportPreview");
-
-  if (preview) {
-    preview.textContent =
-      `${result.imported} candidat(s) importé(s). ` +
-      `${result.rejected?.length || 0} ligne(s) rejetée(s).`;
-  }
-
-  showMessage(
-    result.message || "Importation terminée.",
-    "success"
-  );
-
-  await renderCandidates($("candidatesContent"));
-
-  return;
 }
     if (id === "candidateForm") {
       event.preventDefault();

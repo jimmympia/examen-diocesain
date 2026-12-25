@@ -4040,25 +4040,56 @@ if (action === "print-candidate-list") {
       return;
     }
 
-    if (action === "activate-session") {
-      if (
-        !confirm("Activer cette session académique ?")
-      ) {
-        return;
+    
+if (action === "activate-session") {
+  const message = $(
+    `sessionActivationMessage${id}`
+  );
+
+  if (
+    !confirm("Activer cette session académique ?")
+  ) {
+    return;
+  }
+
+  button.disabled = true;
+
+  try {
+    await api(
+      `/api/admin/sessions/${id}/activate`,
+      {
+        method: "POST"
       }
+    );
 
-      await api(
-        `/api/admin/sessions/${id}/activate`,
-        {
-          method: "POST"
-        }
-      );
+    await renderSessions($("sessionsContent"));
 
-      showMessage("Session activée.", "success");
+    const successMessage = $(
+      `sessionActivationMessage${id}`
+    );
 
-      await renderSessions($("sessionsContent"));
-      return;
+    if (successMessage) {
+      successMessage.textContent =
+        "Session activée avec succès.";
+
+      successMessage.className =
+        "message success";
     }
+
+  } catch (error) {
+    if (message) {
+      message.textContent =
+        error.message || "Impossible d'activer cette session.";
+
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+  }
+
+  return;
+}
+
 
     if (action === "teacher-status") {
       const active = button.dataset.active === "true";

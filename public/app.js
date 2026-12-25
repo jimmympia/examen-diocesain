@@ -938,7 +938,14 @@ async function renderCandidates(target) {
           <option value="F">Féminin</option>
         </select>
 
-        <button type="submit">Enregistrer le candidat</button>
+      <button type="submit">Enregistrer le candidat</button>
+
+<div
+  id="candidateFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
       </form>
     </details>
 

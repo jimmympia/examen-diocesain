@@ -649,6 +649,13 @@ async function renderTeachers(target) {
       >
 
       <button type="submit">Créer l'enseignant</button>
+
+<div
+  id="teacherFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
     </form>
 
     <h3>Comptes existants</h3>

@@ -606,18 +606,27 @@ async function renderSessions(target) {
     )}
 
     <div class="action-list">
-      ${currentSessions.map(row => `
-        <button
-          type="button"
-          class="secondary"
-          data-action="activate-session"
-          data-id="${escapeHtml(row.id)}"
-          ${Number(row.is_active) === 1 ? "disabled" : ""}
-        >
-          Activer ${escapeHtml(row.name)}
-        </button>
-      `).join("")}
+  ${currentSessions.map(row => `
+    <div class="session-action">
+      <button
+        type="button"
+        class="secondary"
+        data-action="activate-session"
+        data-id="${escapeHtml(row.id)}"
+        ${Number(row.is_active) === 1 ? "disabled" : ""}
+      >
+        Activer ${escapeHtml(row.name)}
+      </button>
+
+      <div
+        id="sessionActivationMessage${escapeHtml(row.id)}"
+        class="message hidden"
+        role="status"
+        aria-live="polite">
+      </div>
     </div>
+  `).join("")}
+</div>
   `;
 }
 

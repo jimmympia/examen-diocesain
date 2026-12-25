@@ -3114,8 +3114,6 @@ async function handleFormSubmit(event) {
       });
 
       const user = result.user || result;
-      console.log("Réponse connexion :", result);
-console.log("Utilisateur :", user);
 
       if (
         result.mustChangePassword ||

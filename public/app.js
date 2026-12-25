@@ -4214,27 +4214,55 @@ if (action === "teacher-reset") {
   return;
 }
 
-    
 
-    if (action === "subject-status") {
-      const active = button.dataset.active === "true";
+if (action === "subject-status") {
+  const active = button.dataset.active === "true";
 
-      await api(
-        `/api/admin/subjects/${id}/status`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ active })
-        }
-      );
+  const message = $(
+    `subjectStatusMessage${id}`
+  );
 
-      showMessage(
-        "Statut de la matière modifié.",
-        "success"
-      );
+  button.disabled = true;
 
-      await renderAcademics($("academicsContent"));
-      return;
+  try {
+    await api(
+      `/api/admin/subjects/${id}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ active })
+      }
+    );
+
+    await renderAcademics($("academicsContent"));
+
+    const successMessage = $(
+      `subjectStatusMessage${id}`
+    );
+
+    if (successMessage) {
+      successMessage.textContent =
+        active
+          ? "Matière activée avec succès."
+          : "Matière désactivée avec succès.";
+
+      successMessage.className =
+        "message success";
     }
+
+  } catch (error) {
+    if (message) {
+      message.textContent =
+        error.message || "Impossible de modifier le statut de la matière.";
+
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+  }
+
+  return;
+}
+
 
     
 if (action === "review-correction") {

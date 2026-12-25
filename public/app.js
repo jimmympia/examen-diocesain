@@ -498,11 +498,10 @@ function showDashboardForRole() {
     `${name} — ${isAdmin ? "Administrateur" : "Enseignant"}`;
 
   if (isAdmin) {
-    setView("adminOverview", "admin");
-    setView("teacherOverview", "teacher");
-  } else {
-    setView("teacherOverview", "teacher");
-  }
+  setView("adminOverview", "admin");
+} else {
+  setView("teacherOverview", "teacher");
+}
 }
 
 async function loadAdminView(viewId) {
@@ -1337,19 +1336,21 @@ async function deleteRoomDraw(drawId) {
     alert("Ce tirage est introuvable dans l'historique.");
     return;
   }
-
+if (draw.status === "frozen") {
+  alert(
+    "Ce tirage est validé définitivement. " +
+    "Sa suppression est interdite."
+  );
+  return;
+}
   const isFrozen = draw.status === "frozen";
 
   const message = isFrozen
     ? `ATTENTION : ce tirage est déjà VALIDÉ.
 
-Sa suppression est définitive.
-Toutes ses affectations seront également supprimées.
-
-Voulez-vous vraiment supprimer le tirage n°${drawId} ?`
-    : `Voulez-vous vraiment supprimer le tirage brouillon n°${drawId} ?
-
-Cette opération est définitive.`;
+const message =
+  `Voulez-vous vraiment supprimer le tirage brouillon n°${drawId} ?\n\n` +
+  `Cette opération est définitive.`;
 
   if (!confirm(message)) return;
 

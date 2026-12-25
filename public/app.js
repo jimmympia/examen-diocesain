@@ -3637,54 +3637,119 @@ async function handleFormSubmit(event) {
     return;
   }
 }
+if (id === "deadlineForm") {
+  event.preventDefault();
 
-    if (id === "deadlineForm") {
-      event.preventDefault();
+  const submitButton = form.querySelector('button[type="submit"]');
 
-      const body = formObject(form);
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Enregistrement...";
+  }
 
-      body.sessionId = Number(body.sessionId);
-      body.examId = Number(body.examId);
-      body.classId = Number(body.classId);
-      body.opensAt = localDateToIso(body.opensAt);
-      body.closesAt = localDateToIso(body.closesAt);
+  try {
+    const body = formObject(form);
 
-      await api("/api/admin/deadlines", {
+    body.sessionId = Number(body.sessionId);
+    body.examId = Number(body.examId);
+    body.classId = Number(body.classId);
+    body.opensAt = localDateToIso(body.opensAt);
+    body.closesAt = localDateToIso(body.closesAt);
+
+    await api("/api/admin/deadlines", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+
+    await renderDeadlines($("deadlinesContent"));
+
+    const message = $("deadlineFormMessage");
+
+    if (message) {
+      message.textContent = "Échéance enregistrée avec succès.";
+      message.className = "message success";
+      message.classList.remove("hidden");
+    }
+
+    return;
+
+  } catch (error) {
+    const message = $("deadlineFormMessage");
+
+    if (message) {
+      message.textContent =
+        error.message || "Erreur lors de l'enregistrement de l'échéance.";
+      message.className = "message error";
+      message.classList.remove("hidden");
+    }
+
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Enregistrer l'échéance";
+    }
+
+    return;
+  }
+}
+  
+    if (id === "extensionForm") {
+  event.preventDefault();
+
+  const submitButton = form.querySelector('button[type="submit"]');
+
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Prolongation en cours...";
+  }
+
+  try {
+    const body = formObject(form);
+    const assignmentId = body.assignmentId;
+
+    delete body.assignmentId;
+
+    body.newClosingAt = localDateToIso(
+      body.newClosingAt
+    );
+
+    await api(
+      `/api/admin/assignments/${encodeURIComponent(assignmentId)}/extension`,
+      {
         method: "POST",
         body: JSON.stringify(body)
-      });
+      }
+    );
 
-      showMessage("Échéance enregistrée.", "success");
+    await renderDeadlines($("deadlinesContent"));
 
-      await renderDeadlines($("deadlinesContent"));
-      return;
+    const message = $("extensionFormMessage");
+
+    if (message) {
+      message.textContent = "Prolongation accordée avec succès.";
+      message.className = "message success";
+      message.classList.remove("hidden");
     }
 
-    if (id === "extensionForm") {
-      event.preventDefault();
+    return;
 
-      const body = formObject(form);
-      const assignmentId = body.assignmentId;
+  } catch (error) {
+    const message = $("extensionFormMessage");
 
-      delete body.assignmentId;
-
-      body.newClosingAt = localDateToIso(
-        body.newClosingAt
-      );
-
-      await api(
-        `/api/admin/assignments/${encodeURIComponent(assignmentId)}/extension`,
-        {
-          method: "POST",
-          body: JSON.stringify(body)
-        }
-      );
-
-      showMessage("Prolongation accordée.", "success");
-
-      await renderDeadlines($("deadlinesContent"));
-      return;
+    if (message) {
+      message.textContent =
+        error.message || "Erreur lors de la prolongation.";
+      message.className = "message error";
+      message.classList.remove("hidden");
     }
+
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Accorder la prolongation";
+    }
+
+    return;
+  }
+}
 
     if (id === "resultFilterForm") {
       event.preventDefault();

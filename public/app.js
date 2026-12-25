@@ -2866,8 +2866,15 @@ async function renderTeacherCorrections() {
       ></textarea>
 
       <button type="submit">
-        Envoyer la demande
-      </button>
+  Envoyer la demande
+</button>
+
+<div
+  id="teacherCorrectionFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
     </form>
   `;
 
@@ -3877,38 +3884,56 @@ if (id === "deadlineForm") {
     }
 
     if (id === "teacherCorrectionForm") {
-      event.preventDefault();
+  event.preventDefault();
 
-      const body = formObject(form);
+  const button = form.querySelector(
+    'button[type="submit"]'
+  );
 
-      delete body.assignmentId;
+  const message = $("teacherCorrectionFormMessage");
 
-      body.markId = Number(body.markId);
-      body.proposedScore = Number(body.proposedScore);
+  try {
+    button.disabled = true;
+    button.textContent = "Envoi en cours...";
 
-      await api("/api/teacher/correction-requests", {
-        method: "POST",
-        body: JSON.stringify(body)
-      });
+    const body = formObject(form);
 
-      showMessage(
-        "Demande de correction envoyée.",
-        "success"
-      );
+    delete body.assignmentId;
 
-      await renderTeacherCorrections();
-      return;
+    body.markId = Number(body.markId);
+    body.proposedScore = Number(body.proposedScore);
+
+    await api("/api/teacher/correction-requests", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+
+    await renderTeacherCorrections();
+
+    const successMessage = $("teacherCorrectionFormMessage");
+
+    if (successMessage) {
+      successMessage.textContent =
+        "Votre demande de correction a bien été envoyée.";
+
+      successMessage.className = "message success";
     }
 
   } catch (error) {
-    showMessage(
-      error.message || "Une erreur est survenue.",
-      "error"
-    );
+    if (message) {
+      message.textContent =
+        error.message || "Impossible d'envoyer la demande.";
+
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+    button.textContent = "Envoyer la demande";
   }
+
+  return;
 }
-
-
+}
 
 function printReport(reportId) {
   const report = document.getElementById(reportId);

@@ -3305,44 +3305,109 @@ async function handleFormSubmit(event) {
 }
 
     if (id === "subjectForm") {
-      event.preventDefault();
+  event.preventDefault();
 
-      await api("/api/admin/subjects", {
-        method: "POST",
-        body: JSON.stringify({
-          name: $("subjectName").value
-        })
-      });
+  const submitButton = form.querySelector('button[type="submit"]');
 
-      showMessage("Matière créée.", "success");
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Création en cours...";
+  }
 
-      await renderAcademics($("academicsContent"));
-      return;
+  try {
+    await api("/api/admin/subjects", {
+      method: "POST",
+      body: JSON.stringify({
+        name: $("subjectName").value
+      })
+    });
+
+    await renderAcademics($("academicsContent"));
+
+    const message = $("subjectFormMessage");
+
+    if (message) {
+      message.textContent = "Matière créée avec succès.";
+      message.className = "message success";
+      message.classList.remove("hidden");
     }
+
+    return;
+
+  } catch (error) {
+    const message = $("subjectFormMessage");
+
+    if (message) {
+      message.textContent =
+        error.message || "Erreur lors de la création de la matière.";
+      message.className = "message error";
+      message.classList.remove("hidden");
+    }
+
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Créer la matière";
+    }
+
+    return;
+  }
+}
 
     if (id === "assignmentForm") {
-      showMessage("Le formulaire d'attribution a bien été déclenché.", "info");
-      event.preventDefault();
+  event.preventDefault();
 
-      const body = formObject(form);
+  const submitButton = form.querySelector('button[type="submit"]');
 
-      body.sessionId = Number(body.sessionId);
-      body.examId = Number(body.examId);
-      body.classId = Number(body.classId);
-      body.subjectId = Number(body.subjectId);
-      body.teacherId = Number(body.teacherId);
-      body.coefficient = Number(body.coefficient);
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Création en cours...";
+  }
 
-      await api("/api/admin/assignments", {
-        method: "POST",
-        body: JSON.stringify(body)
-      });
+  try {
+    const body = formObject(form);
 
-      showMessage("Attribution créée.", "success");
+    body.sessionId = Number(body.sessionId);
+    body.examId = Number(body.examId);
+    body.classId = Number(body.classId);
+    body.subjectId = Number(body.subjectId);
+    body.teacherId = Number(body.teacherId);
+    body.coefficient = Number(body.coefficient);
 
-      await renderAcademics($("academicsContent"));
-      return;
+    await api("/api/admin/assignments", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+
+    await renderAcademics($("academicsContent"));
+
+    const message = $("assignmentFormMessage");
+
+    if (message) {
+      message.textContent = "Attribution créée avec succès.";
+      message.className = "message success";
+      message.classList.remove("hidden");
     }
+
+    return;
+
+  } catch (error) {
+    const message = $("assignmentFormMessage");
+
+    if (message) {
+      message.textContent =
+        error.message || "Erreur lors de la création de l'attribution.";
+      message.className = "message error";
+      message.classList.remove("hidden");
+    }
+
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Créer l'attribution";
+    }
+
+    return;
+  }
+}
 
     if (id === "candidateImportForm") {
   event.preventDefault();

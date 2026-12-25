@@ -1,4 +1,3 @@
-
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -60,9 +59,10 @@ async function readBody(request) {
   try {
     const contentType = request.headers.get("Content-Type") || "";
 
-if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
-  return null;
-}
+    if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+      return null;
+    }
+
     const contentLengthHeader = request.headers.get("Content-Length");
 
     if (contentLengthHeader !== null) {
@@ -511,9 +511,6 @@ export async function handleTeacher(request, env, user) {
     // L'insertion recontrôle les autorisations et l'échéance
     // directement dans la requête SQL.
     //
-    // Les dates sont comparées avec julianday() afin de
-    // prendre correctement en compte les fuseaux horaires.
-    //
     // Une prolongation n'est retenue que si elle dépasse
     // réellement la date de clôture initiale.
 
@@ -560,8 +557,8 @@ export async function handleTeacher(request, env, user) {
         AND s.is_active = 1
         AND sub.is_active = 1
         AND u.id = ?
-AND u.role IN ('teacher', 'admin')
-AND u.is_active = 1
+        AND u.role IN ('teacher', 'admin')
+        AND u.is_active = 1
         AND julianday(d.opens_at) <= julianday('now')
         AND julianday(
           CASE
@@ -592,7 +589,7 @@ AND u.is_active = 1
           WHERE existing.assignment_id = a.id
             AND existing.candidate_id = c.id
         )
-        ).bind(
+    `).bind(
       score,
       userId,
       timestamp,

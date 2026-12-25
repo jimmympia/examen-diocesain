@@ -2695,6 +2695,13 @@ async function loadTeacherCandidates(assignmentId) {
       >
 
       <button type="submit">Enregistrer la note</button>
+
+      <div
+        id="markFormMessage"
+        class="message hidden"
+        role="status"
+        aria-live="polite"
+      ></div>
     </form>
   `;
 }
@@ -3468,20 +3475,65 @@ if (!sessionId) {
     if (id === "markForm") {
       event.preventDefault();
 
+      const submitButton = form.querySelector('button[type="submit"]');
+      const scrollPosition = window.scrollY;
+
+      const showMarkMessage = (message, type = "info") => {
+        const element = $("markFormMessage");
+        if (!element) return;
+
+        element.textContent = message;
+        element.className = `message ${type}`;
+        element.classList.remove("hidden");
+      };
+
       const body = formObject(form);
 
       body.assignmentId = Number(body.assignmentId);
       body.candidateId = Number(body.candidateId);
       body.score = Number(body.score);
 
-      await api("/api/teacher/marks", {
-        method: "POST",
-        body: JSON.stringify(body)
-      });
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = "Enregistrement...";
+      }
 
-      showMessage("Note enregistrée.", "success");
+      try {
+        const result = await api("/api/teacher/marks", {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
 
-      await loadTeacherCandidates(body.assignmentId);
+        const successMessage =
+          result.message || "Note enregistrée et verrouillée.";
+
+        await loadTeacherCandidates(body.assignmentId);
+
+        showMarkMessage(successMessage, "success");
+
+        // Le rafraîchissement remplace le formulaire : restaurer
+        // la position de lecture pour éviter un retour en haut.
+        requestAnimationFrame(() => {
+          window.scrollTo({
+            top: scrollPosition,
+            behavior: "auto"
+          });
+        });
+      } catch (error) {
+        showMarkMessage(
+          error.message || "Erreur lors de l'enregistrement de la note.",
+          "error"
+        );
+
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = "Enregistrer la note";
+        }
+
+        // Garder l'erreur près du bouton et ne pas afficher
+        // le message global en haut de la page.
+      }
+
       return;
     }
 

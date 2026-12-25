@@ -592,14 +592,12 @@ AND u.is_active = 1
           WHERE existing.assignment_id = a.id
             AND existing.candidate_id = c.id
         )
-    `).bind(
+        ).bind(
       score,
       userId,
       timestamp,
       timestamp,
       candidateId,
-      assignmentId,
-            candidateId,
       assignmentId,
       userId,
       userId

@@ -681,38 +681,54 @@ async function renderTeachers(target) {
       ["full_name", "username", "role", "is_active"]
     )}
 
-    ${currentTeachers.map(row => `
-      <div class="action-list">
-        <strong>${escapeHtml(row.full_name)}</strong>
+  
+${currentTeachers.map(row => `
+  <div class="action-list">
+    <strong>${escapeHtml(row.full_name)}</strong>
 
-        <button
-          type="button"
-          class="secondary"
-          data-action="teacher-status"
-          data-id="${escapeHtml(row.id)}"
-          data-active="${
-            Number(row.is_active) === 1 ? "false" : "true"
-          }"
-        >
-          ${
-            Number(row.is_active) === 1
-              ? "Désactiver"
-              : "Activer"
-          }
-        </button>
+    <button
+      type="button"
+      class="secondary"
+      data-action="teacher-status"
+      data-id="${escapeHtml(row.id)}"
+      data-active="${
+        Number(row.is_active) === 1 ? "false" : "true"
+      }"
+    >
+      ${
+        Number(row.is_active) === 1
+          ? "Désactiver"
+          : "Activer"
+      }
+    </button>
 
-        ${row.role === "teacher" ? `
-          <button
-            type="button"
-            class="secondary"
-            data-action="teacher-reset"
-            data-id="${escapeHtml(row.id)}"
-          >
-            Réinitialiser le mot de passe
-          </button>
-        ` : ""}
+    <div
+      id="teacherStatusMessage${escapeHtml(row.id)}"
+      class="message hidden"
+      role="status"
+      aria-live="polite">
+    </div>
+
+    ${row.role === "teacher" ? `
+      <button
+        type="button"
+        class="secondary"
+        data-action="teacher-reset"
+        data-id="${escapeHtml(row.id)}"
+      >
+        Réinitialiser le mot de passe
+      </button>
+
+      <div
+        id="teacherResetMessage${escapeHtml(row.id)}"
+        class="message hidden"
+        role="status"
+        aria-live="polite">
       </div>
-    `).join("")}
+    ` : ""}
+  </div>
+`).join("")}
+
   `;
 }
 
@@ -4091,27 +4107,60 @@ if (action === "activate-session") {
 }
 
 
-    if (action === "teacher-status") {
-      const active = button.dataset.active === "true";
+if (action === "teacher-status") {
+  const active = button.dataset.active === "true";
 
-      await api(
-        `/api/admin/teachers/${id}/status`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ active })
-        }
-      );
+  const message = $(
+    `teacherStatusMessage${id}`
+  );
 
-      showMessage(
-        "Statut du compte modifié.",
-        "success"
-      );
+  button.disabled = true;
 
-      await renderTeachers($("teachersContent"));
-      return;
+  try {
+    await api(
+      `/api/admin/teachers/${id}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ active })
+      }
+    );
+
+    await renderTeachers($("teachersContent"));
+
+    const successMessage = $(
+      `teacherStatusMessage${id}`
+    );
+
+    if (successMessage) {
+      successMessage.textContent =
+        active
+          ? "Compte enseignant activé."
+          : "Compte enseignant désactivé.";
+
+      successMessage.className =
+        "message success";
     }
 
-    if (action === "teacher-reset") {
+  } catch (error) {
+    if (message) {
+      message.textContent =
+        error.message || "Impossible de modifier le statut.";
+
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+  }
+
+  return;
+}
+
+    
+if (action === "teacher-reset") {
+  const message = $(
+    `teacherResetMessage${id}`
+  );
+
   if (
     !confirm(
       "Réinitialiser le mot de passe de cet enseignant à 123456 ?"
@@ -4120,20 +4169,43 @@ if (action === "activate-session") {
     return;
   }
 
-  await api(
-    `/api/admin/teachers/${id}/reset-password`,
-    {
-      method: "POST"
-    }
-  );
+  button.disabled = true;
 
-  showMessage(
-    "Mot de passe réinitialisé à 123456. L'enseignant devra le modifier à sa prochaine connexion.",
-    "success"
-  );
+  try {
+    await api(
+      `/api/admin/teachers/${id}/reset-password`,
+      {
+        method: "POST"
+      }
+    );
+
+    const successMessage = $(
+      `teacherResetMessage${id}`
+    );
+
+    if (successMessage) {
+      successMessage.textContent =
+        "Mot de passe réinitialisé à 123456. L'enseignant devra le modifier à sa prochaine connexion.";
+
+      successMessage.className =
+        "message success";
+    }
+
+  } catch (error) {
+    if (message) {
+      message.textContent =
+        error.message || "Impossible de réinitialiser le mot de passe.";
+
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+  }
 
   return;
 }
+
+    
 
     if (action === "subject-status") {
       const active = button.dataset.active === "true";

@@ -766,27 +766,36 @@ async function renderAcademics(target) {
       ["name", "is_active"]
     )}
 
-    ${currentSubjects.map(row => `
-      <div class="action-list">
-        <span>${escapeHtml(row.name)}</span>
+    
+${currentSubjects.map(row => `
+  <div class="action-list">
+    <span>${escapeHtml(row.name)}</span>
 
-        <button
-          type="button"
-          class="secondary"
-          data-action="subject-status"
-          data-id="${escapeHtml(row.id)}"
-          data-active="${
-            Number(row.is_active) === 1 ? "false" : "true"
-          }"
-        >
-          ${
-            Number(row.is_active) === 1
-              ? "Désactiver"
-              : "Activer"
-          }
-        </button>
-      </div>
-    `).join("")}
+    <button
+      type="button"
+      class="secondary"
+      data-action="subject-status"
+      data-id="${escapeHtml(row.id)}"
+      data-active="${
+        Number(row.is_active) === 1 ? "false" : "true"
+      }"
+    >
+      ${
+        Number(row.is_active) === 1
+          ? "Désactiver"
+          : "Activer"
+      }
+    </button>
+
+    <div
+      id="subjectStatusMessage${escapeHtml(row.id)}"
+      class="message hidden"
+      role="status"
+      aria-live="polite">
+    </div>
+  </div>
+`).join("")}
+
 
     <h3>Créer une attribution</h3>
 

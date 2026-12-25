@@ -3011,3 +3011,66 @@ body.dark th {
   color: #ffffff !important;
 }
 
+/* =====================================================
+   COSATHO — UNIFORMISATION DES TITRES EN BLEU
+   ===================================================== */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.title,
+.panel-title,
+.view-heading h2,
+.dashboard-heading h1,
+.auth-heading h2,
+.sidebar-heading h2,
+.summary-item h3,
+.summary-card h3,
+.card h3,
+.statistics-header h2 {
+  color: #102b49 !important;
+}
+
+/* Titres des tableaux */
+th {
+  color: #102b49 !important;
+}
+
+/* Titres et libellés des sections */
+.section-eyebrow,
+.intro-kicker,
+.sidebar-overline,
+.nav-section-label {
+  color: #193e63 !important;
+}
+
+/* Titres dans les cartes en mode sombre */
+body.dark h1,
+body.dark h2,
+body.dark h3,
+body.dark h4,
+body.dark h5,
+body.dark h6,
+body.dark .title,
+body.dark .panel-title,
+body.dark th {
+  color: #8fb8e3 !important;
+}
+
+/* Exceptions : identité de la barre supérieure et navigation */
+.topbar .brand-copy,
+.topbar .brand-copy strong,
+.workspace-sidebar .sidebar-heading h2,
+.dashboard-navigation button {
+  color: #ffffff !important;
+}
+
+.workspace-sidebar .sidebar-overline,
+.workspace-sidebar .nav-section-label,
+.workspace-sidebar .nav-icon {
+  color: #e2cfaa !important;
+}
+

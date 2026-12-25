@@ -3174,20 +3174,61 @@ async function handleFormSubmit(event) {
     }
 
     if (id === "sessionForm") {
-      event.preventDefault();
+  event.preventDefault();
 
-      await api("/api/admin/sessions", {
-        method: "POST",
-        body: JSON.stringify({
-          name: $("sessionName").value
-        })
-      });
+  const submitButton = form.querySelector(
+    'button[type="submit"]'
+  );
 
-      showMessage("Session créée.", "success");
+  const messageElement = $("sessionFormMessage");
 
-      await renderSessions($("sessionsContent"));
-      return;
+  const showSessionMessage = (message, type = "info") => {
+    if (!messageElement) return;
+
+    messageElement.textContent = message;
+    messageElement.className = `message ${type}`;
+    messageElement.classList.remove("hidden");
+  };
+
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Création en cours...";
+  }
+
+  try {
+    await api("/api/admin/sessions", {
+      method: "POST",
+      body: JSON.stringify({
+        name: $("sessionName").value
+      })
+    });
+
+    await renderSessions($("sessionsContent"));
+
+    const newMessage = $("sessionFormMessage");
+
+    if (newMessage) {
+      newMessage.textContent = "Session créée avec succès.";
+      newMessage.className = "message success";
+      newMessage.classList.remove("hidden");
     }
+
+    return;
+
+  } catch (error) {
+    showSessionMessage(
+      error.message || "Erreur lors de la création de la session.",
+      "error"
+    );
+
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Créer la session";
+    }
+
+    return;
+  }
+}
 
     if (id === "teacherForm") {
   event.preventDefault();

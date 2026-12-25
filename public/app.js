@@ -3185,24 +3185,58 @@ async function handleFormSubmit(event) {
     if (id === "teacherForm") {
   event.preventDefault();
 
-  await api("/api/admin/teachers", {
-    method: "POST",
-    body: JSON.stringify({
-      fullName: $("teacherFullName").value,
-      username: $("teacherUsername").value
-    })
-  });
-
-  form.reset();
-
-  await renderTeachers($("teachersContent"));
-
-  showMessage(
-    "Compte enseignant créé avec succès. Mot de passe provisoire : 123456. L'enseignant devra le modifier à sa première connexion.",
-    "success"
+  const submitButton = form.querySelector(
+    'button[type="submit"]'
   );
 
-  return;
+  const messageElement = $("teacherFormMessage");
+
+  const showTeacherMessage = (message, type = "info") => {
+    if (!messageElement) return;
+
+    messageElement.textContent = message;
+    messageElement.className = `message ${type}`;
+    messageElement.classList.remove("hidden");
+  };
+
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Création en cours...";
+  }
+
+  try {
+    await api("/api/admin/teachers", {
+      method: "POST",
+      body: JSON.stringify({
+        fullName: $("teacherFullName").value,
+        username: $("teacherUsername").value
+      })
+    });
+
+    form.reset();
+
+    await renderTeachers($("teachersContent"));
+
+    showMessage(
+      "Compte enseignant créé avec succès. Mot de passe provisoire : 123456. L'enseignant devra le modifier à sa première connexion.",
+      "success"
+    );
+
+    return;
+
+  } catch (error) {
+    showTeacherMessage(
+      error.message || "Erreur lors de la création du compte.",
+      "error"
+    );
+
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Créer l'enseignant";
+    }
+
+    return;
+  }
 }
 
     if (id === "subjectForm") {

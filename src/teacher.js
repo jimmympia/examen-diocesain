@@ -493,20 +493,26 @@ export async function handleTeacher(request, env, user) {
     // Une note existante ne peut jamais être modifiée
     // directement par cette route.
     const existingMark = await db.prepare(`
-      SELECT id
-      FROM marks
-      WHERE assignment_id = ?
-        AND candidate_id = ?
-    `).bind(
-      assignmentId,
-      candidateId
-    ).first();
+  SELECT id, score
+  FROM marks
+  WHERE assignment_id = ?
+    AND candidate_id = ?
+`).bind(
+  assignmentId,
+  candidateId
+).first();
 
-    if (existingMark) {
-      return json({
-        error: "Une note existe déjà pour ce candidat. Toute correction doit suivre la procédure officielle."
-      }, 409);
-    }
+if (existingMark) {
+  return json({
+    success: true,
+    alreadyExists: true,
+    mark: {
+      id: existingMark.id,
+      score: existingMark.score
+    },
+    message: "Cette note est déjà enregistrée et verrouillée."
+  }, 200);
+}
 
     // L'insertion recontrôle les autorisations et l'échéance
     // directement dans la requête SQL.
@@ -608,10 +614,32 @@ export async function handleTeacher(request, env, user) {
       );
 
       if (inserted !== 1) {
-        return json({
-          error: "La note n'a pas pu être enregistrée. Vérifiez l'échéance, son ouverture ou contactez l'administrateur."
-        }, 409);
-      }
+  const savedMark = await db.prepare(`
+    SELECT id, score
+    FROM marks
+    WHERE assignment_id = ?
+      AND candidate_id = ?
+  `).bind(
+    assignmentId,
+    candidateId
+  ).first();
+
+  if (savedMark) {
+    return json({
+      success: true,
+      alreadyExists: true,
+      mark: {
+        id: savedMark.id,
+        score: savedMark.score
+      },
+      message: "Note enregistrée et verrouillée."
+    }, 200);
+  }
+
+  return json({
+    error: "La note n'a pas été enregistrée. Vérifiez l'échéance ou contactez l'administrateur."
+  }, 409);
+}
 
       // La migration 0009 journalise automatiquement
       // l'insertion dans audit_logs.

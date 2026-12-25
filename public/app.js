@@ -1189,12 +1189,12 @@ function renderRooms() {
       </div>
 
       <button
-        type="button"
-        class="btn btn-primary"
-        onclick="generateRoomDraw()"
-      >
-        Générer le tirage global
-      </button>
+  type="button"
+  class="btn btn-primary"
+  data-action="generate-room-draw"
+>
+  Générer le tirage global
+</button>
     </div>
 
     <div id="roomDrawHistory" class="section-card">

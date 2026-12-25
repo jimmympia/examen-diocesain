@@ -734,84 +734,91 @@ export async function handleCorrections(request, env, user) {
         }
 
         const statements = [];
-        
-// Vérifier que la session est toujours active au début du lot.
-statements.push(
-  env.DB.prepare(`
-    SELECT json(
-      CASE
-        WHEN EXISTS (
-          SELECT 1
-          FROM academic_sessions
-          WHERE id = ?
-            AND is_active = 1
-        )
-        THEN '{}'
-        ELSE 'invalid'
-      END
-    )
-  `).bind(sessionId)
-);
 
-// Vérifier que l'état de publication n'a pas changé.
-if (mustRepublish) {
-  statements.push(
-    env.DB.prepare(`
-      SELECT json(
-        CASE
-          WHEN EXISTS (
-            SELECT 1
-            FROM result_publication_history
-            WHERE session_id = ?
-              AND exam_id = ?
-              AND class_id = ?
-              AND is_finalized = 1
-              AND publication_number = ?
-              AND NOT EXISTS (
-                SELECT 1
-                FROM result_publication_history newer
-                WHERE newer.session_id = ?
-                  AND newer.exam_id = ?
-                  AND newer.class_id = ?
-                  AND newer.is_finalized = 1
-                  AND newer.publication_number > ?
+        // Identifiants exacts de la session, de l'examen
+        // et de la classe liés à cette demande.
+        const sessionId = Number(correction.session_id);
+        const examId = Number(correction.exam_id);
+        const classId = Number(correction.class_id);
+
+        // Vérifier que la session est toujours active au début du lot.
+        statements.push(
+          env.DB.prepare(`
+            SELECT json(
+              CASE
+                WHEN EXISTS (
+                  SELECT 1
+                  FROM academic_sessions
+                  WHERE id = ?
+                    AND is_active = 1
+                )
+                THEN '{}'
+                ELSE 'invalid'
+              END
+            )
+          `).bind(sessionId)
+        );
+
+        // Vérifier que l'état de publication n'a pas changé.
+        if (mustRepublish) {
+          statements.push(
+            env.DB.prepare(`
+              SELECT json(
+                CASE
+                  WHEN EXISTS (
+                    SELECT 1
+                    FROM result_publication_history
+                    WHERE session_id = ?
+                      AND exam_id = ?
+                      AND class_id = ?
+                      AND is_finalized = 1
+                      AND publication_number = ?
+                      AND NOT EXISTS (
+                        SELECT 1
+                        FROM result_publication_history newer
+                        WHERE newer.session_id = ?
+                          AND newer.exam_id = ?
+                          AND newer.class_id = ?
+                          AND newer.is_finalized = 1
+                          AND newer.publication_number > ?
+                      )
+                  )
+                  THEN '{}'
+                  ELSE 'invalid'
+                END
               )
-          )
-          THEN '{}'
-          ELSE 'invalid'
-        END
-      )
-    `).bind(
-      sessionId,
-      examId,
-      classId,
-      latestPublication.publication_number,
-      sessionId,
-      examId,
-      classId,
-      latestPublication.publication_number
-    )
-  );
-} else {
-  statements.push(
-    env.DB.prepare(`
-      SELECT json(
-        CASE
-          WHEN NOT EXISTS (
-            SELECT 1
-            FROM result_publication_history
-            WHERE session_id = ?
-              AND exam_id = ?
-              AND class_id = ?
-              AND is_finalized = 1
-          )
-          THEN '{}'
-          ELSE 'invalid'
-        END
-      )
-    `).bind(sessionId, examId, classId)
-  );
-}
+            `).bind(
+              sessionId,
+              examId,
+              classId,
+              latestPublication.publication_number,
+              sessionId,
+              examId,
+              classId,
+              latestPublication.publication_number
+            )
+          );
+        } else {
+          statements.push(
+            env.DB.prepare(`
+              SELECT json(
+                CASE
+                  WHEN NOT EXISTS (
+                    SELECT 1
+                    FROM result_publication_history
+                    WHERE session_id = ?
+                      AND exam_id = ?
+                      AND class_id = ?
+                      AND is_finalized = 1
+                  )
+                  THEN '{}'
+                  ELSE 'invalid'
+                END
+              )
+            `).bind(sessionId, examId, classId)
+          );
+        }
+
         // 1. Créer l'autorisation temporaire.
         statements.push(
           env.DB.prepare(`
@@ -1013,9 +1020,9 @@ if (mustRepublish) {
                   AND reviewer.is_active = 1
               )
             `).bind(
-              Number(correction.session_id),
-              Number(correction.exam_id),
-              Number(correction.class_id),
+              sessionId,
+              examId,
+              classId,
               publicationNumber,
               userId,
               publicationReason,
@@ -1089,9 +1096,9 @@ if (mustRepublish) {
                 candidate.missingCount,
                 JSON.stringify(candidate.marks),
                 requestId,
-                Number(correction.session_id),
-                Number(correction.exam_id),
-                Number(correction.class_id),
+                sessionId,
+                examId,
+                classId,
                 publicationNumber,
                 now
               )
@@ -1137,9 +1144,9 @@ if (mustRepublish) {
               userId,
               now,
               requestId,
-              Number(correction.session_id),
-              Number(correction.exam_id),
-              Number(correction.class_id),
+              sessionId,
+              examId,
+              classId,
               publicationNumber,
               now
             )
@@ -1180,9 +1187,9 @@ if (mustRepublish) {
             `).bind(
               userId,
               JSON.stringify({
-                session_id: Number(correction.session_id),
-                exam_id: Number(correction.exam_id),
-                class_id: Number(correction.class_id),
+                session_id: sessionId,
+                exam_id: examId,
+                class_id: classId,
                 publication_number: publicationNumber,
                 correction_request_id: requestId,
                 mark_id: Number(correction.mark_id),
@@ -1220,9 +1227,9 @@ if (mustRepublish) {
                     AND m.updated_at = ?
                 )
             `).bind(
-              Number(correction.session_id),
-              Number(correction.exam_id),
-              Number(correction.class_id),
+              sessionId,
+              examId,
+              classId,
               publicationNumber,
               requestId,
               now

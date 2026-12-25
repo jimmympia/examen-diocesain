@@ -970,7 +970,14 @@ async function renderCandidates(target) {
     </details>
   `;
 
+    updateClassOptions("listExam", "listClass");
   updateClassOptions("importExam", "importClass");
+
+  const candidateClass = $("candidateClass");
+
+  if (candidateClass) {
+    candidateClass.innerHTML = optionsForClasses();
+  }
 }
 
 async function generateCandidateList(type) {

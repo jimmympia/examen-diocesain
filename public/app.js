@@ -1911,6 +1911,7 @@ async function renderProgress(target) {
   `;
 }
 
+
 async function renderAdminCorrections(target) {
   const data = await api("/api/admin/correction-requests");
 
@@ -1956,10 +1957,18 @@ async function renderAdminCorrections(target) {
           >
             Rejeter
           </button>
+
+          <div
+            id="correctionReviewMessage${escapeHtml(row.id)}"
+            class="message hidden"
+            role="status"
+            aria-live="polite">
+          </div>
         </div>
       `).join("")}
   `;
 }
+
 
 function resultFilterForm() {
   return `

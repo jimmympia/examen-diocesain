@@ -1801,6 +1801,13 @@ async function renderDeadlines(target) {
       ></textarea>
 
       <button type="submit">Enregistrer l'échéance</button>
+
+<div
+  id="deadlineFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
     </form>
 
     <h3>Échéances enregistrées</h3>
@@ -1858,6 +1865,13 @@ async function renderDeadlines(target) {
       ></textarea>
 
       <button type="submit">Accorder la prolongation</button>
+
+<div
+  id="extensionFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
     </form>
   `;
 }

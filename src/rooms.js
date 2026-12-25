@@ -27,8 +27,25 @@ function jsonResponse(data, status = 200) {
 // ============================================================
 
 function validId(value) {
+  if (
+    typeof value !== "number" &&
+    typeof value !== "string"
+  ) {
+    return null;
+  }
+
+  if (
+    typeof value === "string" &&
+    !/^[1-9]\d*$/.test(value)
+  ) {
+    return null;
+  }
+
   const id = Number(value);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
+
+  return Number.isSafeInteger(id) && id > 0
+    ? id
+    : null;
 }
 
 
@@ -843,11 +860,11 @@ export async function handleRooms(
         GROUP BY d.id
       `).bind(drawId).first();
 
-      if (!draw) {
-        return jsonResponse({
-          error: "Ce tirage n'existe plus."
-        }, 404);
-      }
+      if (draw.status === "frozen") {
+  return jsonResponse({
+    error: "Un tirage définitivement validé ne peut pas être supprimé."
+  }, 403);
+}
 
       // Suppression directe.
       // Les affectations sont supprimées par ON DELETE CASCADE.
@@ -1388,40 +1405,40 @@ if (deletedRows.length !== 1) {
       );
 
       // Validation définitive et journalisation.
-      await db.batch([
-        db.prepare(`
-          UPDATE room_draws
+      const updateResult = await db.prepare(`
+  UPDATE room_draws
+  SET
+    status = 'frozen',
+    frozen_by = ?,
+    frozen_at = CURRENT_TIMESTAMP
+  WHERE id = ?
+    AND status = 'draft'
+`).bind(userId, drawId).run();
 
-          SET
-            status = 'frozen',
-            frozen_by = ?,
-            frozen_at = CURRENT_TIMESTAMP
+if (Number(updateResult.meta?.changes) !== 1) {
+  return jsonResponse({
+    error: "Ce tirage a déjà été validé ou son état a changé. Recharge la page."
+  }, 409);
+}
 
-          WHERE id = ?
-            AND status = 'draft'
-        `).bind(userId, drawId),
-
-        createAuditStatement(
-          db,
-          userId,
-          "ROOM_DRAW_FROZEN",
-          drawId,
-          {
-            sessionId: draw.session_id,
-            isGlobal:
-              Number(draw.is_global) === 1,
-            candidateCount: candidates.length,
-            benchCount: new Set(
-              assignments.map(
-                item =>
-                  `${item.room_number}-${item.bench_number}`
-              )
-            ).size,
-            spacing
-          },
-          ipAddress
-        )
-      ]);
+await createAuditStatement(
+  db,
+  userId,
+  "ROOM_DRAW_FROZEN",
+  drawId,
+  {
+    sessionId: draw.session_id,
+    isGlobal: Number(draw.is_global) === 1,
+    candidateCount: candidates.length,
+    benchCount: new Set(
+      assignments.map(item =>
+        `${item.room_number}-${item.bench_number}`
+      )
+    ).size,
+    spacing
+  },
+  ipAddress
+).run();
 
       const updatedDraw = await db.prepare(`
         SELECT

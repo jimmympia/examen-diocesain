@@ -4115,48 +4115,79 @@ if (action === "print-candidate-list") {
       return;
     }
 
-    if (action === "review-correction") {
-      const decision = button.dataset.decision;
-      let reason = "";
+    
+if (action === "review-correction") {
+  const decision = button.dataset.decision;
 
-      if (decision === "rejected") {
-        reason = prompt(
-          "Motif obligatoire du rejet :"
-        ) || "";
+  const message = $(
+    `correctionReviewMessage${id}`
+  );
 
-        if (reason.trim().length < 5) {
-          throw new Error(
-            "Le motif du rejet doit contenir au moins 5 caractères."
-          );
-        }
+  let reason = "";
 
-      } else if (
-        !confirm(
-          "Confirmer l'approbation de cette correction ?"
-        )
-      ) {
-        return;
+  if (decision === "rejected") {
+    reason = prompt(
+      "Motif obligatoire du rejet :"
+    ) || "";
+
+    if (reason.trim().length < 5) {
+      if (message) {
+        message.textContent =
+          "Le motif du rejet doit contenir au moins 5 caractères.";
+
+        message.className = "message error";
       }
-
-      await api(
-        `/api/admin/correction-requests/${id}/review`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            decision,
-            reason
-          })
-        }
-      );
-
-      showMessage("Demande traitée.", "success");
-
-      await renderAdminCorrections(
-        $("correctionsContent")
-      );
-
       return;
     }
+
+  } else if (
+    !confirm(
+      "Confirmer l'approbation de cette correction ?"
+    )
+  ) {
+    return;
+  }
+
+  try {
+    button.disabled = true;
+
+    await api(
+      `/api/admin/correction-requests/${id}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          decision,
+          reason
+        })
+      }
+    );
+
+    await renderAdminCorrections(
+      $("correctionsContent")
+    );
+
+    showMessage(
+      decision === "approved"
+        ? `La demande #${id} a été approuvée.`
+        : `La demande #${id} a été rejetée.`,
+      "success"
+    );
+
+    return;
+
+  } catch (error) {
+    if (message) {
+      message.textContent =
+        error.message || "Impossible de traiter cette demande.";
+
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+    return;
+  }
+}
+
 
     if (action === "load-history") {
       await loadPublicationHistory();

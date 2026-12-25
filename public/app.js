@@ -589,6 +589,13 @@ async function renderSessions(target) {
       >
 
       <button type="submit">Créer la session</button>
+
+<div
+  id="sessionFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
     </form>
 
     <h3>Sessions enregistrées</h3>

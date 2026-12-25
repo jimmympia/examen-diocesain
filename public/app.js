@@ -4162,18 +4162,29 @@ if (action === "review-correction") {
       }
     );
 
-    await renderAdminCorrections(
-      $("correctionsContent")
-    );
+    const successText =
+  decision === "approved"
+    ? `La demande #${id} a été approuvée.`
+    : `La demande #${id} a été rejetée.`;
 
-    showMessage(
-      decision === "approved"
-        ? `La demande #${id} a été approuvée.`
-        : `La demande #${id} a été rejetée.`,
-      "success"
-    );
+await renderAdminCorrections(
+  $("correctionsContent")
+);
 
-    return;
+const successMessage = document.createElement("div");
+
+successMessage.className = "message success";
+successMessage.setAttribute("role", "status");
+successMessage.setAttribute("aria-live", "polite");
+successMessage.textContent = successText;
+
+const correctionsContent = $("correctionsContent");
+
+if (correctionsContent) {
+  correctionsContent.prepend(successMessage);
+}
+
+return;
 
   } catch (error) {
     if (message) {

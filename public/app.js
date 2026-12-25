@@ -3517,73 +3517,112 @@ async function handleFormSubmit(event) {
   }
 }
 }
-    if (id === "candidateForm") {
-      event.preventDefault();
 
-      const body = formObject(form);
+  if (id === "candidateForm") {
+  event.preventDefault();
 
-      body.sessionId = Number(body.sessionId);
-      body.classId = Number(body.classId);
-      body.confirmDuplicate = false;
+  const submitButton = form.querySelector(
+    'button[type="submit"]'
+  );
 
-      let result;
+  const showCandidateMessage = (message, type = "info") => {
+    const element = $("candidateFormMessage");
 
-      try {
-        result = await api("/api/admin/candidates", {
-          method: "POST",
-          body: JSON.stringify(body)
-        });
+    if (!element) return;
 
-      } catch (error) {
-        if (
-          error.status !== 409 ||
-          !error.data?.duplicateWarning
-        ) {
-          throw error;
-        }
+    element.textContent = message;
+    element.className = `message ${type}`;
+    element.classList.remove("hidden");
+  };
 
-        const existingClass =
-          currentAcademicData?.classes?.find(
-            row =>
-              Number(row.id) ===
-              Number(error.data.existingClassId)
-          );
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Enregistrement...";
+  }
 
-        const className = existingClass
-          ? existingClass.name
-          : "une autre classe";
+  try {
+    const body = formObject(form);
 
-        const warning =
-          `${error.data.message}\n\n` +
-          `Candidat déjà enregistré en : ${className}\n` +
-          `Numéro de table : ${error.data.existingTableNumber}\n\n` +
-          `Souhaites-tu quand même inscrire ce candidat ?`;
+    body.sessionId = Number(body.sessionId);
+    body.classId = Number(body.classId);
+    body.confirmDuplicate = false;
 
-        if (!confirm(warning)) {
-          return;
-        }
+    let result;
 
-        body.confirmDuplicate = true;
+    try {
+      result = await api("/api/admin/candidates", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
 
-        result = await api("/api/admin/candidates", {
-          method: "POST",
-          body: JSON.stringify(body)
-        });
+    } catch (error) {
+      if (
+        error.status !== 409 ||
+        !error.data?.duplicateWarning
+      ) {
+        throw error;
       }
 
-      showMessage(
-        `${result.message || "Candidat enregistré."} ` +
-        `Numéro de table : ${
-          result.candidate?.tableNumber || ""
-        }`,
-        "success"
-      );
+      const existingClass =
+        currentAcademicData?.classes?.find(
+          row =>
+            Number(row.id) ===
+            Number(error.data.existingClassId)
+        );
 
-      form.reset();
+      const className = existingClass
+        ? existingClass.name
+        : "une autre classe";
 
-      await renderCandidates($("candidatesContent"));
-      return;
+      const warning =
+        `${error.data.message}\n\n` +
+        `Candidat déjà enregistré en : ${className}\n` +
+        `Numéro de table : ${error.data.existingTableNumber}\n\n` +
+        `Souhaites-tu quand même inscrire ce candidat ?`;
+
+      if (!confirm(warning)) {
+        return;
+      }
+
+      result = await api("/api/admin/candidates", {
+        method: "POST",
+        body: JSON.stringify({
+          ...body,
+          confirmDuplicate: true
+        })
+      });
     }
+
+    const successMessage =
+      `${result.message || "Candidat enregistré."} ` +
+      `Numéro de table : ${result.candidate?.tableNumber || ""}`;
+
+    await renderCandidates($("candidatesContent"));
+
+    const newMessage = $("candidateFormMessage");
+
+    if (newMessage) {
+      newMessage.textContent = successMessage;
+      newMessage.className = "message success";
+      newMessage.classList.remove("hidden");
+    }
+
+    return;
+
+  } catch (error) {
+    showCandidateMessage(
+      error.message || "Erreur lors de l'enregistrement du candidat.",
+      "error"
+    );
+
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Enregistrer le candidat";
+    }
+
+    return;
+  }
+}
 
     if (id === "deadlineForm") {
       event.preventDefault();

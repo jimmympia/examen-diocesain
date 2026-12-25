@@ -830,6 +830,13 @@ async function renderAcademics(target) {
       >
 
       <button type="submit">Créer l'attribution</button>
+
+<div
+  id="assignmentFormMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
     </form>
 
     <h3>Attributions existantes</h3>

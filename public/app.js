@@ -974,8 +974,15 @@ async function renderCandidates(target) {
         <div id="candidateImportPreview"></div>
 
         <button type="submit" id="candidateImportButton" disabled>
-          Importer les candidats
-        </button>
+  Importer les candidats
+</button>
+
+<div
+  id="candidateImportMessage"
+  class="message hidden"
+  role="status"
+  aria-live="polite">
+</div>
       </form>
     </details>
 

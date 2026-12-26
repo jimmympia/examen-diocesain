@@ -4050,6 +4050,7 @@ function printReport(reportId) {
 }
 
 
+
 async function handleClick(event) {
   const button = event.target.closest("[data-action]");
   if (!button) return;
@@ -4058,21 +4059,30 @@ async function handleClick(event) {
 
   const action = button.dataset.action;
   const id = button.dataset.id;
-const listType = button.dataset.type;
-  
+  const listType = button.dataset.type;
+
+  function setLocalMessage(elementId, text, type = "info") {
+    const element = $(elementId);
+
+    if (!element) return;
+
+    element.textContent = text;
+    element.className = `message ${type}`;
+  }
+
   try {
     if (action === "generate-candidate-list") {
-  await generateCandidateList(listType);
-  return;
-}
+      await generateCandidateList(listType);
+      return;
+    }
 
-if (action === "print-candidate-list") {
-  printReport("candidateListReport");
-  return;
-}
+    if (action === "print-candidate-list") {
+      printReport("candidateListReport");
+      return;
+    }
+
     clearMessage();
 
-    // Impression du rapport statistique
     if (action === "print-statistics") {
       printReport("statisticsReport");
       return;
@@ -4103,300 +4113,247 @@ if (action === "print-candidate-list") {
       return;
     }
 
-    
-if (action === "activate-session") {
-  const message = $(
-    `sessionActivationMessage${id}`
-  );
-
-  if (
-    !confirm("Activer cette session académique ?")
-  ) {
-    return;
-  }
-
-  button.disabled = true;
-
-  try {
-    await api(
-      `/api/admin/sessions/${id}/activate`,
-      {
-        method: "POST"
+    // Activation d'une session
+    if (action === "activate-session") {
+      if (!confirm("Activer cette session académique ?")) {
+        return;
       }
-    );
 
-    await renderSessions($("sessionsContent"));
+      button.disabled = true;
 
-    const successMessage = $(
-      `sessionActivationMessage${id}`
-    );
+      try {
+        await api(
+          `/api/admin/sessions/${id}/activate`,
+          {
+            method: "POST"
+          }
+        );
 
-    if (successMessage) {
-      successMessage.textContent =
-        "Session activée avec succès.";
+        await renderSessions($("sessionsContent"));
 
-      successMessage.className =
-        "message success";
-    }
+        setLocalMessage(
+          `sessionActivationMessage${id}`,
+          "Session activée avec succès.",
+          "success"
+        );
 
-  } catch (error) {
-    if (message) {
-      message.textContent =
-        error.message || "Impossible d'activer cette session.";
+      } catch (error) {
+        setLocalMessage(
+          `sessionActivationMessage${id}`,
+          error.message || "Impossible d'activer cette session.",
+          "error"
+        );
 
-      message.className = "message error";
-    }
-
-    button.disabled = false;
-  }
-
-  return;
-}
-
-
-if (action === "teacher-status") {
-  const active = button.dataset.active === "true";
-
-  const message = $(
-    `teacherStatusMessage${id}`
-  );
-
-  button.disabled = true;
-
-  try {
-    await api(
-      `/api/admin/teachers/${id}/status`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ active })
+        button.disabled = false;
       }
-    );
 
-    await renderTeachers($("teachersContent"));
-
-    const successMessage = $(
-      `teacherStatusMessage${id}`
-    );
-
-    if (successMessage) {
-      successMessage.textContent =
-        active
-          ? "Compte enseignant activé."
-          : "Compte enseignant désactivé.";
-
-      successMessage.className =
-        "message success";
-    }
-
-  } catch (error) {
-    if (message) {
-      message.textContent =
-        error.message || "Impossible de modifier le statut.";
-
-      message.className = "message error";
-    }
-
-    button.disabled = false;
-  }
-
-  return;
-}
-
-    
-if (action === "teacher-reset") {
-  const message = $(
-    `teacherResetMessage${id}`
-  );
-
-  if (
-    !confirm(
-      "Réinitialiser le mot de passe de cet enseignant à 123456 ?"
-    )
-  ) {
-    return;
-  }
-
-  button.disabled = true;
-
-  try {
-    await api(
-      `/api/admin/teachers/${id}/reset-password`,
-      {
-        method: "POST"
-      }
-    );
-
-    const successMessage = $(
-      `teacherResetMessage${id}`
-    );
-
-    if (successMessage) {
-      successMessage.textContent =
-        "Mot de passe réinitialisé à 123456. L'enseignant devra le modifier à sa prochaine connexion.";
-
-      successMessage.className =
-        "message success";
-    }
-
-  } catch (error) {
-    if (message) {
-      message.textContent =
-        error.message || "Impossible de réinitialiser le mot de passe.";
-
-      message.className = "message error";
-    }
-
-    button.disabled = false;
-  }
-
-  return;
-}
-
-
-if (action === "subject-status") {
-  const active = button.dataset.active === "true";
-
-  const message = $(
-    `subjectStatusMessage${id}`
-  );
-
-  button.disabled = true;
-
-  try {
-    await api(
-      `/api/admin/subjects/${id}/status`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ active })
-      }
-    );
-
-    await renderAcademics($("academicsContent"));
-
-    const successMessage = $(
-      `subjectStatusMessage${id}`
-    );
-
-    if (successMessage) {
-      successMessage.textContent =
-        active
-          ? "Matière activée avec succès."
-          : "Matière désactivée avec succès.";
-
-      successMessage.className =
-        "message success";
-    }
-
-  } catch (error) {
-    if (message) {
-      message.textContent =
-        error.message || "Impossible de modifier le statut de la matière.";
-
-      message.className = "message error";
-    }
-
-    button.disabled = false;
-  }
-
-  return;
-}
-
-
-    
-if (action === "review-correction") {
-  const decision = button.dataset.decision;
-
-  const message = $(
-    `correctionReviewMessage${id}`
-  );
-
-  let reason = "";
-
-  if (decision === "rejected") {
-    reason = prompt(
-      "Motif obligatoire du rejet :"
-    ) || "";
-
-    if (reason.trim().length < 5) {
-      if (message) {
-        message.textContent =
-          "Le motif du rejet doit contenir au moins 5 caractères.";
-
-        message.className = "message error";
-      }
       return;
     }
 
-  } else if (
-    !confirm(
-      "Confirmer l'approbation de cette correction ?"
-    )
-  ) {
-    return;
-  }
+    // Activation ou désactivation d'un enseignant
+    if (action === "teacher-status") {
+      const active = button.dataset.active === "true";
 
-  try {
-    button.disabled = true;
+      button.disabled = true;
 
-    await api(
-      `/api/admin/correction-requests/${id}/review`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          decision,
-          reason
-        })
+      try {
+        await api(
+          `/api/admin/teachers/${id}/status`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ active })
+          }
+        );
+
+        await renderTeachers($("teachersContent"));
+
+        setLocalMessage(
+          `teacherStatusMessage${id}`,
+          active
+            ? "Compte enseignant activé."
+            : "Compte enseignant désactivé.",
+          "success"
+        );
+
+      } catch (error) {
+        setLocalMessage(
+          `teacherStatusMessage${id}`,
+          error.message || "Impossible de modifier le statut.",
+          "error"
+        );
+
+        button.disabled = false;
       }
-    );
 
-    const successText =
-  decision === "approved"
-    ? `La demande #${id} a été approuvée.`
-    : `La demande #${id} a été rejetée.`;
-
-await renderAdminCorrections(
-  $("correctionsContent")
-);
-
-const successMessage = document.createElement("div");
-
-successMessage.className = "message success";
-successMessage.setAttribute("role", "status");
-successMessage.setAttribute("aria-live", "polite");
-successMessage.textContent = successText;
-
-const correctionsContent = $("correctionsContent");
-
-if (correctionsContent) {
-  correctionsContent.prepend(successMessage);
-}
-
-return;
-
-  } catch (error) {
-    if (message) {
-      message.textContent =
-        error.message || "Impossible de traiter cette demande.";
-
-      message.className = "message error";
+      return;
     }
 
-    button.disabled = false;
-    return;
-  }
-}
+    // Réinitialisation du mot de passe enseignant
+    if (action === "teacher-reset") {
+      if (
+        !confirm(
+          "Réinitialiser le mot de passe de cet enseignant à 123456 ?"
+        )
+      ) {
+        return;
+      }
 
+      button.disabled = true;
 
+      try {
+        await api(
+          `/api/admin/teachers/${id}/reset-password`,
+          {
+            method: "POST"
+          }
+        );
+
+        setLocalMessage(
+          `teacherResetMessage${id}`,
+          "Mot de passe réinitialisé à 123456. L'enseignant devra le modifier à sa prochaine connexion.",
+          "success"
+        );
+
+      } catch (error) {
+        setLocalMessage(
+          `teacherResetMessage${id}`,
+          error.message || "Impossible de réinitialiser le mot de passe.",
+          "error"
+        );
+
+        button.disabled = false;
+      }
+
+      return;
+    }
+
+    // Activation ou désactivation d'une matière
+    if (action === "subject-status") {
+      const active = button.dataset.active === "true";
+
+      button.disabled = true;
+
+      try {
+        await api(
+          `/api/admin/subjects/${id}/status`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ active })
+          }
+        );
+
+        await renderAcademics($("academicsContent"));
+
+        setLocalMessage(
+          `subjectStatusMessage${id}`,
+          active
+            ? "Matière activée avec succès."
+            : "Matière désactivée avec succès.",
+          "success"
+        );
+
+      } catch (error) {
+        setLocalMessage(
+          `subjectStatusMessage${id}`,
+          error.message || "Impossible de modifier le statut de la matière.",
+          "error"
+        );
+
+        button.disabled = false;
+      }
+
+      return;
+    }
+
+    // Approbation ou rejet d'une correction
+    if (action === "review-correction") {
+      const decision = button.dataset.decision;
+
+      const messageId = `correctionReviewMessage${id}`;
+
+      let reason = "";
+
+      if (decision === "rejected") {
+        reason = prompt("Motif obligatoire du rejet :") || "";
+
+        if (reason.trim().length < 5) {
+          setLocalMessage(
+            messageId,
+            "Le motif du rejet doit contenir au moins 5 caractères.",
+            "error"
+          );
+
+          return;
+        }
+
+      } else if (
+        !confirm("Confirmer l'approbation de cette correction ?")
+      ) {
+        return;
+      }
+
+      button.disabled = true;
+
+      try {
+        await api(
+          `/api/admin/correction-requests/${id}/review`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              decision,
+              reason
+            })
+          }
+        );
+
+        const successText =
+          decision === "approved"
+            ? `La demande #${id} a été approuvée.`
+            : `La demande #${id} a été rejetée.`;
+
+        await renderAdminCorrections(
+          $("correctionsContent")
+        );
+
+        const successMessage = document.createElement("div");
+
+        successMessage.className = "message success";
+        successMessage.setAttribute("role", "status");
+        successMessage.setAttribute("aria-live", "polite");
+        successMessage.textContent = successText;
+
+        const correctionsContent = $("correctionsContent");
+
+        if (correctionsContent) {
+          correctionsContent.prepend(successMessage);
+        }
+
+      } catch (error) {
+        setLocalMessage(
+          messageId,
+          error.message || "Impossible de traiter cette demande.",
+          "error"
+        );
+
+        button.disabled = false;
+      }
+
+      return;
+    }
+
+    // Historique des publications
     if (action === "load-history") {
       await loadPublicationHistory();
       return;
     }
 
+    // Consultation d'une publication
     if (action === "view-publication") {
       await viewPublication(id);
       return;
     }
 
+    // Sélection d'une attribution pour la saisie des notes
     if (action === "select-assignment") {
       selectedTeacherAssignment = Number(id);
 
@@ -4417,6 +4374,7 @@ return;
     );
   }
 }
+
 
 /* =========================================
    GESTION DU MODE CLAIR ET DU MODE SOMBRE

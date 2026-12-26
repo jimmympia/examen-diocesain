@@ -2209,27 +2209,36 @@ async function fetchResults(filters) {
 
     <h3>Publication officielle</h3>
 
-    <form id="publishForm">
-      <label for="publishReason">
-        Motif de publication ou republication
-      </label>
+    
+<form id="publishForm">
+  <label for="publishReason">
+    Motif de publication ou republication
+  </label>
 
-      <textarea
-        id="publishReason"
-        name="reason"
-        required
-        minlength="3"
-        maxlength="500"
-      ></textarea>
+  <textarea
+    id="publishReason"
+    name="reason"
+    required
+    minlength="3"
+    maxlength="500"
+  ></textarea>
 
-      <button type="submit">
-        ${
-          publication
-            ? "Republier les résultats"
-            : "Publier les résultats"
-        }
-      </button>
-    </form>
+  <button type="submit">
+    ${
+      publication
+        ? "Republier les résultats"
+        : "Publier les résultats"
+  }
+  </button>
+
+  <div
+    id="publishFormMessage"
+    class="message hidden"
+    role="status"
+    aria-live="polite">
+  </div>
+</form>
+
 
     <h3>Historique des publications</h3>
 
@@ -3822,44 +3831,73 @@ if (id === "deadlineForm") {
       return;
     }
 
-    if (id === "publishForm") {
-      event.preventDefault();
+  
+if (id === "publishForm") {
+  event.preventDefault();
 
-      if (!currentResultFilters) {
-        throw new Error(
-          "Sélectionne d'abord une classe."
-        );
-      }
+  const message = $("publishFormMessage");
+  const button = form.querySelector('button[type="submit"]');
 
-      if (
-        !confirm(
-          "Confirmer la publication officielle de ces résultats ?"
-        )
-      ) {
-        return;
-      }
-
-      const body = {
-        ...currentResultFilters,
-        reason: $("publishReason").value
-      };
-
-      const result = await api(
-        "/api/admin/results/publish",
-        {
-          method: "POST",
-          body: JSON.stringify(body)
-        }
-      );
-
-      showMessage(
-        result.message || "Publication enregistrée.",
-        "success"
-      );
-
-      await fetchResults(currentResultFilters);
-      return;
+  if (!currentResultFilters) {
+    if (message) {
+      message.textContent =
+        "Sélectionne d'abord une classe.";
+      message.className = "message error";
     }
+    return;
+  }
+
+  if (
+    !confirm(
+      "Confirmer la publication officielle de ces résultats ?"
+    )
+  ) {
+    return;
+  }
+
+  const body = {
+    ...currentResultFilters,
+    reason: $("publishReason").value
+  };
+
+  button.disabled = true;
+  button.textContent = "Publication en cours...";
+
+  try {
+    const result = await api(
+      "/api/admin/results/publish",
+      {
+        method: "POST",
+        body: JSON.stringify(body)
+      }
+    );
+
+    await fetchResults(currentResultFilters);
+
+    const successMessage = $("publishFormMessage");
+
+    if (successMessage) {
+      successMessage.textContent =
+        result.message || "Publication enregistrée.";
+
+      successMessage.className = "message success";
+    }
+
+  } catch (error) {
+    if (message) {
+      message.textContent =
+        error.message || "Impossible de publier les résultats.";
+
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+    button.textContent = "Publier les résultats";
+  }
+
+  return;
+}
+
 
     if (id === "markForm") {
       event.preventDefault();

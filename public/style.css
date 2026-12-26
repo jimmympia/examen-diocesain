@@ -3286,3 +3286,99 @@ footer {
 }
 
 
+/* TABLEAU COLLECTIF DES RÉSULTATS À L'IMPRESSION */
+
+.results-print-table {
+  display: none;
+}
+
+@media print {
+  .results-individual-list {
+    display: none !important;
+  }
+
+  .results-print-table {
+    display: block !important;
+  }
+
+  .print-results-sheet {
+    width: 100%;
+    color: #000;
+    background: #fff;
+    font-size: 9px;
+  }
+
+  .print-results-sheet > h3 {
+    text-align: center;
+    margin: 15px 0;
+    font-size: 14px;
+  }
+
+  .print-results-information {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px 15px;
+    margin-bottom: 12px;
+  }
+
+  .print-results-table-container {
+    width: 100%;
+    overflow: visible;
+  }
+
+  .print-results-table {
+    display: table !important;
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+  }
+
+  .print-results-table th,
+  .print-results-table td {
+    border: 1px solid #333;
+    padding: 5px 3px;
+    text-align: center;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+
+  .print-results-table th {
+    font-weight: bold;
+    background: #e8edf3 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-results-table .print-candidate-name {
+    text-align: left;
+    min-width: 100px;
+  }
+
+  .print-results-table small {
+    font-size: 8px;
+  }
+
+  .print-results-summary {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    font-weight: bold;
+  }
+
+  .print-results-signatures {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 45px;
+    text-align: center;
+    font-weight: bold;
+  }
+}
+
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+

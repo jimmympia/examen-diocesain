@@ -2129,6 +2129,38 @@ footer {
   }
 }
 
+/* =========================================================
+   13 NONIES — LISIBILITÉ DES RUBRIQUES
+   ========================================================= */
+
+@media screen {
+  .dashboard-navigation button:not(.active) {
+    color: #263d57 !important;
+    background: #f0f4f8 !important;
+    border: 1px solid #e1e8f0 !important;
+    opacity: 1 !important;
+    font-weight: 700;
+  }
+
+  .dashboard-navigation button:not(.active):hover {
+    color: #087f75 !important;
+    background: #e2f2ef !important;
+  }
+
+  .dashboard-navigation button.active {
+    color: #ffffff !important;
+    background: #102b49 !important;
+    opacity: 1 !important;
+  }
+
+  .dark-mode .dashboard-navigation button:not(.active) {
+    color: #e1eaf5 !important;
+    background: #263b53 !important;
+    border-color: #40536c !important;
+  }
+}
+
+
 
 /* 14. IMPRESSION DES RAPPORTS — À CONSERVER AVEC printReport() */
 

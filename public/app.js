@@ -4014,12 +4014,14 @@ if (id === "publishForm") {
   }
 
   return;
+    }
+  } catch (error) {
+    showMessage(
+      error.message || "Une erreur est survenue lors du traitement du formulaire.",
+      "error"
+    );
+  }
 }
-}
-
-
-
-
 
 function printReport(reportId) {
   const report = document.getElementById(reportId);

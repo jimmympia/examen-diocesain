@@ -3238,3 +3238,51 @@ footer {
 }
 
 
+/* HISTORIQUE — DÉTAIL D'UNE PUBLICATION */
+
+.publication-detail {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.publication-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.publication-detail-header h4 {
+  margin: 0;
+}
+
+.publication-history-label {
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.publication-detail-info {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--background, #f1f5f9);
+}
+
+.publication-detail-info p {
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+
+.publication-detail > h4 {
+  margin-top: 20px;
+}
+
+

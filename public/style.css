@@ -2986,3 +2986,109 @@ footer {
 }
 
 
+/* Gestion des délais : fiches et filtres */
+
+.deadline-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.deadline-filters input,
+.deadline-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.deadline-filter-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.deadline-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 280px), 1fr)
+  );
+  gap: 12px;
+}
+
+.deadline-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.deadline-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.deadline-card-heading strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.deadline-active {
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.deadline-inactive {
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.deadline-card-details {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #d7dee8);
+}
+
+.deadline-card-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.deadline-detail-label {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+}
+
+.deadline-card-details strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .deadline-filter-result {
+    flex-wrap: wrap;
+  }
+}
+
+

@@ -4036,74 +4036,79 @@ function printReport(reportId) {
     return;
   }
 
-  const reportHtml = report.outerHTML;
+  const printDocument = printWindow.document;
 
-  printWindow.document.open();
+  printWindow.document.title = "Rapport à imprimer";
 
-  printWindow.document.write(`
-    <!DOCTYPE html>
-    <html lang="fr">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Rapport à imprimer</title>
-      <link rel="stylesheet" href="/style.css">
-      <style>
-        @page {
-          size: A4 portrait;
-          margin: 15mm;
-        }
+  // Copier les feuilles de style de l'application.
+  document.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+    const newLink = printDocument.createElement("link");
+    newLink.rel = "stylesheet";
+    newLink.href = link.href;
+    printDocument.head.appendChild(newLink);
+  });
 
-        html, body {
-          display: block !important;
-          visibility: visible !important;
-          width: 100% !important;
-          height: auto !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          overflow: visible !important;
-          color: #000 !important;
-          background: #fff !important;
-        }
+  // Copier les styles intégrés.
+  document.querySelectorAll("style").forEach(style => {
+    const newStyle = printDocument.createElement("style");
+    newStyle.textContent = style.textContent;
+    printDocument.head.appendChild(newStyle);
+  });
 
-        #${reportId} {
-          display: block !important;
-          visibility: visible !important;
-          position: static !important;
-          width: 100% !important;
-          height: auto !important;
-          overflow: visible !important;
-          color: #000 !important;
-          background: #fff !important;
-        }
+  // Ajouter les règles propres à l'impression.
+  const printStyle = printDocument.createElement("style");
 
-        #${reportId} * {
-          visibility: visible !important;
-        }
+  printStyle.textContent = `
+    @page {
+      size: A4 portrait;
+      margin: 15mm;
+    }
 
-        @media print {
-          button, .no-print {
-            display: none !important;
-          }
-        }
-      </style>
-    </head>
-    <body data-print-report="${reportId}">
-      ${reportHtml}
-      <script>
-        window.addEventListener("load", function () {
-          setTimeout(function () {
-            window.print();
-          }, 500);
-        });
-      <\/script>
-    </body>
-    </html>
-  `);
+    html, body {
+      display: block !important;
+      visibility: visible !important;
+      width: 100% !important;
+      height: auto !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important;
+      color: #000 !important;
+      background: #fff !important;
+    }
 
-  printWindow.document.close();
+    #${reportId} {
+      display: block !important;
+      visibility: visible !important;
+      position: static !important;
+      width: 100% !important;
+      height: auto !important;
+      overflow: visible !important;
+      color: #000 !important;
+      background: #fff !important;
+    }
+
+    #${reportId} * {
+      visibility: visible !important;
+    }
+
+    button, .no-print {
+      display: none !important;
+    }
+  `;
+
+  printDocument.head.appendChild(printStyle);
+
+  // Insérer une copie réelle du rapport dans le nouvel onglet.
+  const reportCopy = report.cloneNode(true);
+
+  printDocument.body.appendChild(reportCopy);
+
+  // Laisser le temps aux styles de se charger.
+  setTimeout(() => {
+    printWindow.focus();
+    printWindow.print();
+  }, 1200);
 }
- 
 
 
 

@@ -4026,50 +4026,84 @@ function printReport(reportId) {
     return;
   }
 
-  const view = report.closest(".dashboard-view, .teacher-view");
+  const printWindow = window.open("", "_blank");
 
-  if (!view) {
-    showMessage("La section contenant le rapport est introuvable.", "error");
+  if (!printWindow) {
+    showMessage(
+      "Autorisez l'ouverture des fenêtres pour imprimer le rapport.",
+      "error"
+    );
     return;
   }
 
-  // Mémoriser les conteneurs masqués.
-  const hiddenAncestors = [];
-  let parent = report.parentElement;
+  const reportHtml = report.outerHTML;
 
-  while (parent && parent !== document.body) {
-    if (parent.classList.contains("hidden")) {
-      hiddenAncestors.push(parent);
-      parent.classList.remove("hidden");
-    }
-    parent = parent.parentElement;
-  }
+  printWindow.document.open();
 
-  document.querySelectorAll(".print-active").forEach(element => {
-    element.classList.remove("print-active");
-  });
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Rapport à imprimer</title>
+      <link rel="stylesheet" href="/style.css">
+      <style>
+        @page {
+          size: A4 portrait;
+          margin: 15mm;
+        }
 
-  view.classList.add("print-active");
-  document.body.dataset.printReport = reportId;
+        html, body {
+          display: block !important;
+          visibility: visible !important;
+          width: 100% !important;
+          height: auto !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          overflow: visible !important;
+          color: #000 !important;
+          background: #fff !important;
+        }
 
-  const cleanup = () => {
-    document.body.removeAttribute("data-print-report");
-    view.classList.remove("print-active");
+        #${reportId} {
+          display: block !important;
+          visibility: visible !important;
+          position: static !important;
+          width: 100% !important;
+          height: auto !important;
+          overflow: visible !important;
+          color: #000 !important;
+          background: #fff !important;
+        }
 
-    hiddenAncestors.forEach(element => {
-      element.classList.add("hidden");
-    });
-  };
+        #${reportId} * {
+          visibility: visible !important;
+        }
 
-  window.addEventListener("afterprint", cleanup, { once: true });
+        @media print {
+          button, .no-print {
+            display: none !important;
+          }
+        }
+      </style>
+    </head>
+    <body data-print-report="${reportId}">
+      ${reportHtml}
+      <script>
+        window.addEventListener("load", function () {
+          setTimeout(function () {
+            window.print();
+          }, 500);
+        });
+      <\/script>
+    </body>
+    </html>
+  `);
 
-  requestAnimationFrame(() => {
-    window.print();
-  });
+  printWindow.document.close();
 }
  
-
-
 
 
 

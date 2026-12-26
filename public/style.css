@@ -2129,36 +2129,68 @@ footer {
   }
 }
 
+
 /* =========================================================
-   13 NONIES — LISIBILITÉ DES RUBRIQUES
+   13 NONIES — PALETTE SOBRE ET INSTITUTIONNELLE
    ========================================================= */
 
 @media screen {
+  .workspace-sidebar {
+    background: #e5eaf0 !important;
+    border: 1px solid #cbd5e0 !important;
+    box-shadow: none !important;
+  }
+
+  .sidebar-heading {
+    color: #24364b !important;
+  }
+
   .dashboard-navigation button:not(.active) {
-    color: #263d57 !important;
-    background: #f0f4f8 !important;
-    border: 1px solid #e1e8f0 !important;
+    color: #34465b !important;
+    background: #d9e0e8 !important;
+    border: 1px solid #cbd5e0 !important;
     opacity: 1 !important;
-    font-weight: 700;
+    box-shadow: none !important;
+    font-weight: 650;
   }
 
   .dashboard-navigation button:not(.active):hover {
-    color: #087f75 !important;
-    background: #e2f2ef !important;
+    color: #102b49 !important;
+    background: #cbd6e2 !important;
   }
 
   .dashboard-navigation button.active {
     color: #ffffff !important;
-    background: #102b49 !important;
-    opacity: 1 !important;
+    background: #183653 !important;
+    border: 1px solid #183653 !important;
+    box-shadow: none !important;
+  }
+
+  .dark-mode .workspace-sidebar {
+    background: #19283b !important;
+    border-color: #34465c !important;
+  }
+
+  .dark-mode .sidebar-heading {
+    color: #dce5ef !important;
   }
 
   .dark-mode .dashboard-navigation button:not(.active) {
-    color: #e1eaf5 !important;
-    background: #263b53 !important;
-    border-color: #40536c !important;
+    color: #d1dbe7 !important;
+    background: #26374b !important;
+    border-color: #3b4d63 !important;
+  }
+
+  .dark-mode .dashboard-navigation button:not(.active):hover {
+    background: #30465e !important;
+  }
+
+  .dark-mode .dashboard-navigation button.active {
+    color: #ffffff !important;
+    background: #176b68 !important;
   }
 }
+
 
 
 

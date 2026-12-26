@@ -3024,24 +3024,56 @@ function updateClassOptions(examSelectId, classSelectId) {
 
 
         
+
 function renderPrintableResults(data) {
   const results = data.results || [];
-const assignments = data.assignments || [];
+  const assignments = data.assignments || [];
 
-// Exclure les non-classés et trier par ordre de mérite.
-const classifiedResults = results
-  .filter(candidate =>
-    candidate.rank !== null &&
-    candidate.rank !== undefined &&
-    candidate.decision !== "NON CLASSÉ" &&
-    candidate.decision !== "NON CLASSE"
-  )
-  .sort((a, b) =>
-    Number(a.rank) - Number(b.rank)
-  );
+  // Normaliser les décisions pour reconnaître les variantes accentuées.
+  const normalizeDecision = value =>
+    String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toUpperCase();
 
-  // Priorité aux matières enregistrées dans les résultats historiques.
-  const firstCandidateWithMarks = const firstCandidateWithMarks = classifiedResults.find(
+  // Garder uniquement les candidats ayant une moyenne valide.
+  const classifiedResults = results
+    .filter(candidate => {
+      const decision = normalizeDecision(candidate.decision);
+
+      return (
+        decision !== "NON CLASSE" &&
+        candidate.average !== null &&
+        candidate.average !== undefined &&
+        candidate.average !== "" &&
+        Number.isFinite(Number(candidate.average))
+      );
+    })
+    // Ordre de mérite : moyenne décroissante.
+    .sort((a, b) => {
+      const averageDifference =
+        Number(b.average) - Number(a.average);
+
+      if (averageDifference !== 0) {
+        return averageDifference;
+      }
+
+      // En cas d'égalité, départager par le rang.
+      const rankA = Number(a.rank);
+      const rankB = Number(b.rank);
+
+      if (Number.isFinite(rankA) && Number.isFinite(rankB)) {
+        return rankA - rankB;
+      }
+
+      if (Number.isFinite(rankA)) return -1;
+      if (Number.isFinite(rankB)) return 1;
+
+      return 0;
+    });
+
+  const firstCandidateWithMarks = classifiedResults.find(
     candidate =>
       Array.isArray(candidate.marks) &&
       candidate.marks.length > 0
@@ -3063,24 +3095,11 @@ const classifiedResults = results
         coefficient: assignment.coefficient
       }));
 
-  if (!subjects.length) {
+  if (!subjects.length || !classifiedResults.length) {
     return `
       <p class="help">
-        Aucune matière disponible pour établir le relevé collectif.
-      </p>
-    `;
-  }
-
-  if (!classifiedResults.length) {
-  return `
-    <p class="help">
-      Aucun candidat classé disponible pour l'impression.
-    </p>
-  `;
-}
-    return `
-      <p class="help">
-        Aucun candidat disponible pour l'impression.
+        Aucun candidat classé avec des matières disponibles
+        pour l'impression.
       </p>
     `;
   }
@@ -3134,7 +3153,7 @@ const classifiedResults = results
           </thead>
 
           <tbody>
-            ${results.map(candidate => {
+            ${classifiedResults.map(candidate => {
               const marks = candidate.marks || [];
 
               return `
@@ -3168,12 +3187,7 @@ const classifiedResults = results
                   }).join("")}
 
                   <td>
-                    ${
-                      candidate.average === null ||
-                      candidate.average === undefined
-                        ? "—"
-                        : escapeHtml(formatValue("average", candidate.average))
-                    }
+                    ${escapeHtml(formatValue("average", candidate.average))}
                   </td>
 
                   <td>${escapeHtml(candidate.rank ?? "—")}</td>
@@ -3188,8 +3202,8 @@ const classifiedResults = results
 
       <div class="print-results-summary">
         <p>Candidats classés : ${classifiedResults.length}</p>
-<p>Admis : ${escapeHtml(data.summary?.admitted ?? 0)}</p>
-<p>Échoués : ${escapeHtml(data.summary?.failed ?? 0)}</p>
+        <p>Admis : ${escapeHtml(data.summary?.admitted ?? 0)}</p>
+        <p>Échoués : ${escapeHtml(data.summary?.failed ?? 0)}</p>
       </div>
 
       <div class="print-results-signatures">
@@ -3200,6 +3214,10 @@ const classifiedResults = results
     </section>
   `;
 }
+
+      
+
+  
         
 
 

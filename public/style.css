@@ -2882,4 +2882,107 @@ footer {
   }
 }
 
+/* Gestion des sessions : fiches et filtres */
+
+.session-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.session-filters input,
+.session-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.session-filter-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.session-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 280px), 1fr)
+  );
+  gap: 12px;
+}
+
+.session-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.session-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.session-card-heading strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.session-active {
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.session-inactive {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.session-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.session-detail-label {
+  color: var(--text-muted, #64748b);
+}
+
+.session-card-actions {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #d7dee8);
+}
+
+.session-card-actions button {
+  width: 100%;
+}
+
+@media (max-width: 480px) {
+  .session-filter-result {
+    flex-wrap: wrap;
+  }
+}
+
 

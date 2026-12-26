@@ -2036,6 +2036,99 @@ footer {
 }
 
 
+/* =========================================================
+   13 OCTIES — NAVIGATION ET MENU
+   ========================================================= */
+
+@media screen {
+  .workspace {
+    gap: 22px;
+    align-items: start;
+  }
+
+  .workspace-sidebar {
+    border: 1px solid #e0e8f1;
+    border-radius: 14px;
+    padding: 16px;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgba(20, 45, 78, .045);
+  }
+
+  .sidebar-heading {
+    margin-bottom: 14px;
+    color: #142d4e;
+    font-weight: 800;
+  }
+
+  .dashboard-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dashboard-navigation button {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 12px;
+    text-align: left;
+    border-radius: 9px;
+    transition: background .2s ease, color .2s ease;
+  }
+
+  .dashboard-navigation button:hover {
+    background: #edf4f8;
+  }
+
+  .dashboard-navigation button.active,
+  .dashboard-navigation button[aria-current="page"] {
+    color: #ffffff;
+    background: #102b49;
+    box-shadow: 0 3px 9px rgba(16, 43, 73, .16);
+  }
+
+  .workspace-content {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dark-mode .workspace-sidebar {
+    background: #19283b;
+    border-color: #304158;
+  }
+
+  .dark-mode .sidebar-heading {
+    color: #e5edf7;
+  }
+
+  .dark-mode .dashboard-navigation button:hover {
+    background: #263b53;
+  }
+
+  @media (max-width: 760px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .workspace-sidebar {
+      padding: 12px;
+    }
+
+    .dashboard-navigation {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .dashboard-navigation button {
+      min-width: 0;
+      font-size: 12px;
+      text-align: center;
+      padding: 9px 6px;
+    }
+  }
+}
+
 
 /* 14. IMPRESSION DES RAPPORTS — À CONSERVER AVEC printReport() */
 

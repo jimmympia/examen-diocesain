@@ -3022,6 +3022,151 @@ function updateClassOptions(examSelectId, classSelectId) {
 }
 
 
+function renderPrintableResults(data) {
+  const results = data.results || [];
+  const assignments = data.assignments || [];
+
+  if (!results.length || !assignments.length) {
+    return `
+      <p class="help">
+        Aucun résultat détaillé disponible pour l'impression.
+      </p>
+    `;
+  }
+
+  const subjects = assignments.map(assignment => ({
+    id: Number(assignment.id),
+    name: assignment.subject_name,
+    coefficient: assignment.coefficient
+  }));
+
+  return `
+    <section class="print-results-sheet">
+
+      <h3>RELEVÉ COLLECTIF DES RÉSULTATS</h3>
+
+      <div class="print-results-information">
+        <p>
+          <strong>Session :</strong>
+          ${escapeHtml(data.academicClass?.session_name || "")}
+        </p>
+        <p>
+          <strong>Examen :</strong>
+          ${escapeHtml(data.academicClass?.exam_name || "")}
+        </p>
+        <p>
+          <strong>Classe :</strong>
+          ${escapeHtml(data.academicClass?.name || "")}
+        </p>
+      </div>
+
+      <div class="print-results-table-container">
+        <table class="print-results-table">
+          <thead>
+            <tr>
+              <th rowspan="2">N°</th>
+              <th rowspan="2">Nom et prénom</th>
+
+              ${subjects.map(subject => `
+                <th>
+                  ${escapeHtml(subject.name)}
+                </th>
+              `).join("")}
+
+              <th rowspan="2">Moyenne</th>
+              <th rowspan="2">Rang</th>
+              <th rowspan="2">Décision</th>
+            </tr>
+
+            <tr>
+              ${subjects.map(subject => `
+                <th>
+                  /20<br>
+                  <small>Coef. ${escapeHtml(subject.coefficient)}</small>
+                </th>
+              `).join("")}
+            </tr>
+          </thead>
+
+          <tbody>
+            ${results.map(candidate => {
+              const marks = candidate.marks || [];
+
+              return `
+                <tr>
+                  <td>
+                    ${escapeHtml(candidate.tableNumber ?? "—")}
+                  </td>
+
+                  <td class="print-candidate-name">
+                    ${escapeHtml(candidate.lastName || "")}
+                    ${escapeHtml(candidate.firstName || "")}
+                  </td>
+
+                  ${subjects.map(subject => {
+                    const mark = marks.find(item =>
+                      Number(item.assignmentId) === subject.id
+                    );
+
+                    return `
+                      <td>
+                        ${
+                          mark && mark.score !== null &&
+                          Number.isFinite(Number(mark.score))
+                            ? escapeHtml(formatValue("average", mark.score))
+                            : "—"
+                        }
+                      </td>
+                    `;
+                  }).join("")}
+
+                  <td>
+                    ${
+                      candidate.average === null
+                        ? "—"
+                        : escapeHtml(formatValue("average", candidate.average))
+                    }
+                  </td>
+
+                  <td>
+                    ${escapeHtml(candidate.rank ?? "—")}
+                  </td>
+
+                  <td>
+                    ${escapeHtml(candidate.decision || "—")}
+                  </td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="print-results-summary">
+        <p>
+          Effectif : ${escapeHtml(data.summary?.totalCandidates ?? 0)}
+        </p>
+        <p>
+          Admis : ${escapeHtml(data.summary?.admitted ?? 0)}
+        </p>
+        <p>
+          Échoués : ${escapeHtml(data.summary?.failed ?? 0)}
+        </p>
+        <p>
+          Non classés : ${escapeHtml(data.summary?.notClassified ?? 0)}
+        </p>
+      </div>
+
+      <div class="print-results-signatures">
+        <div>Le Responsable des examens</div>
+        <div>Le Chef d'établissement</div>
+      </div>
+
+    </section>
+  `;
+}
+
+
 async function fetchResults(filters) {
   const output = $("resultOutput");
   if (!output) return;

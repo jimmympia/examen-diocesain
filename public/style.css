@@ -573,22 +573,44 @@ body[data-theme="dark"] .message.error { border-color: #684141; color: #f0aaaa; 
 }
 
 /* 14. IMPRESSION DES RAPPORTS — À CONSERVER AVEC printReport() */
+
+
 @media print {
-  @page { size: A4 portrait; margin: 15mm; }
-  html, body {
+
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+  }
+
+  html,
+  body {
+    width: 100% !important;
     min-height: 0 !important;
     height: auto !important;
     overflow: visible !important;
     background: #fff !important;
     color: #000 !important;
-    font-size: 11pt !important;
+    font-size: 10pt !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  body::before { display: none !important; }
-  .topbar, .workspace-sidebar, .dashboard-heading, .intro, footer, button, .no-print {
+
+  body::before,
+  .topbar,
+  .workspace-sidebar,
+  .dashboard-heading,
+  .intro,
+  footer,
+  button,
+  .no-print {
     display: none !important;
   }
-  .container, #dashboardPanel, #adminDashboard, #teacherDashboard, .workspace,
-  .workspace-content, .panel {
+
+  body[data-print-report] [data-print-excluded] {
+    display: none !important;
+  }
+
+  .print-active {
     display: block !important;
     visibility: visible !important;
     position: static !important;
@@ -596,7 +618,21 @@ body[data-theme="dark"] .message.error { border-color: #684141; color: #f0aaaa; 
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
-    max-width: 100% !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  [data-print-target] {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -604,36 +640,67 @@ body[data-theme="dark"] .message.error { border-color: #684141; color: #f0aaaa; 
     box-shadow: none !important;
     background: #fff !important;
     color: #000 !important;
+    box-sizing: border-box !important;
   }
-  .dashboard-view, .teacher-view { display: none !important; }
-  .dashboard-view.print-active, .teacher-view.print-active {
-    display: block !important;
-    visibility: visible !important;
-    position: static !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
+
+  [data-print-target] * {
+    box-sizing: border-box;
   }
-  body[data-print-report] .dashboard-view:not(.print-active),
-  body[data-print-report] .teacher-view:not(.print-active) { display: none !important; }
-  body[data-print-report] .dashboard-view.print-active,
-  body[data-print-report] .teacher-view.print-active { display: block !important; visibility: visible !important; }
-  body[data-print-report] #statisticsReport,
-  body[data-print-report] #resultsReport,
-  body[data-print-report] #roomDrawReport,
-  body[data-print-report] #candidateListReport {
-    display: block !important;
-    visibility: visible !important;
-    position: static !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
+
+  [data-print-target] h1,
+  [data-print-target] h2,
+  [data-print-target] h3,
+  [data-print-target] h4 {
+    page-break-after: avoid !important;
+    break-after: avoid-page !important;
     color: #000 !important;
+  }
+
+  [data-print-target] table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
     background: #fff !important;
   }
-  body[data-print-report] .dashboard-view.print-active * { visibility: visible !important; }
-  table { width: 100% !important; border-collapse: collapse !important; page-break-inside: auto; background: #fff !important; }
-  th, td { padding: 6px 7px !important; border: 1px solid #777 !important; color: #000 !important; background: #fff !important; font-size: 9pt !important; }
-  tr { page-break-inside: avoid; }
-  img { max-width: 100%; }
+
+  [data-print-target] thead {
+    display: table-header-group;
+  }
+
+  [data-print-target] tfoot {
+    display: table-footer-group;
+  }
+
+  [data-print-target] tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  [data-print-target] th,
+  [data-print-target] td {
+    padding: 5px 6px !important;
+    border: 1px solid #777 !important;
+    color: #000 !important;
+    background: #fff !important;
+    font-size: 9pt !important;
+    vertical-align: middle !important;
+  }
+
+  [data-print-target] img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  [data-print-target] .report-section,
+  [data-print-target] .report-card {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  [data-print-target] {
+    orphans: 3;
+    widows: 3;
+  }
 }

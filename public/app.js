@@ -3766,6 +3766,7 @@ async function loadPublicationHistory() {
 }
 
 
+
 async function viewPublication(publicationId) {
   const target = $("publicationHistory");
   if (!target) return;
@@ -3784,69 +3785,58 @@ async function viewPublication(publicationId) {
     const publication = data.publication || {};
     const results = data.results || [];
 
+    const normalizeDecision = value =>
+      String(value || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toUpperCase();
+
+    const classifiedResults = results
+      .filter(candidate => {
+        const decision = normalizeDecision(candidate.decision);
+
+        return (
+          decision !== "NON CLASSE" &&
+          candidate.average !== null &&
+          candidate.average !== undefined &&
+          candidate.average !== "" &&
+          Number.isFinite(Number(candidate.average))
+        );
+      })
+      .sort((a, b) => {
+        const difference = Number(b.average) - Number(a.average);
+
+        if (difference !== 0) return difference;
+
+        return Number(a.rank || Infinity) -
+          Number(b.rank || Infinity);
+      });
+
+    const firstCandidate = results.find(
+      candidate =>
+        Array.isArray(candidate.marks) &&
+        candidate.marks.length > 0
+    );
+
+    const subjects = firstCandidate
+      ? firstCandidate.marks.map(mark => ({
+          id: Number(mark.assignmentId),
+          name: mark.subjectName,
+          coefficient: mark.coefficient
+        }))
+      : [];
+
     const cards = [
       ["Candidats", results.length],
-      ["Classés", results.filter(row =>
-        row.decision !== "NON CLASSÉ" &&
-        row.decision !== "NON CLASSE"
-      ).length],
+      ["Classés", classifiedResults.length],
       ["Admis", results.filter(row =>
-        row.decision === "ADMIS"
+        normalizeDecision(row.decision) === "ADMIS"
       ).length],
       ["Ayant échoué", results.filter(row =>
-        row.decision === "ÉCHOUE" ||
-        row.decision === "ECHOUE"
+        normalizeDecision(row.decision) === "ECHOUE"
       ).length]
     ];
-
-    const rows = results.map(row => {
-      const decision = String(row.decision || "").toUpperCase();
-
-      let decisionClass = "result-decision-neutral";
-
-      if (decision === "ADMIS") {
-        decisionClass = "result-decision-admitted";
-      } else if (decision === "ÉCHOUE" || decision === "ECHOUE") {
-        decisionClass = "result-decision-failed";
-      } else if (decision === "NON CLASSÉ" || decision === "NON CLASSE") {
-        decisionClass = "result-decision-unclassified";
-      }
-
-      return `
-        <article class="result-card">
-          <div class="result-card-header">
-            <div>
-              <strong>
-                ${escapeHtml(row.lastName || "")}
-                ${escapeHtml(row.firstName || "")}
-              </strong>
-              <span class="result-candidate-number">
-                N° ${escapeHtml(row.tableNumber ?? "—")}
-              </span>
-            </div>
-
-            <span class="result-decision ${decisionClass}">
-              ${escapeHtml(row.decision || "—")}
-            </span>
-          </div>
-
-          <div class="result-card-details">
-            <div>
-              <span>Moyenne</span>
-              <strong>${escapeHtml(formatValue("average", row.average))}</strong>
-            </div>
-            <div>
-              <span>Rang</span>
-              <strong>${escapeHtml(row.rank ?? "—")}</strong>
-            </div>
-            <div>
-              <span>Matières manquantes</span>
-              <strong>${escapeHtml(row.missingCount ?? 0)}</strong>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join("");
 
     target.innerHTML = `
       <section class="publication-detail">
@@ -3854,7 +3844,7 @@ async function viewPublication(publicationId) {
         <div class="publication-detail-header">
           <h4>
             Publication n°
-            ${escapeHtml(publication.publication_number)}
+            ${escapeHtml(publication.publication_number ?? "—")}
           </h4>
 
           <span class="publication-history-label">
@@ -3900,13 +3890,83 @@ async function viewPublication(publicationId) {
           `).join("")}
         </div>
 
-        <h4>Résultats archivés</h4>
+        <h4>Relevé collectif archivé</h4>
 
-        <div class="results-individual-list">
-          ${rows || `
-            <p class="help">Aucun résultat dans cette publication.</p>
-          `}
-        </div>
+        ${subjects.length && classifiedResults.length ? `
+          <div class="print-results-table-container">
+            <table class="print-results-table">
+              <thead>
+                <tr>
+                  <th rowspan="2">N°</th>
+                  <th rowspan="2">Nom et prénom</th>
+
+                  ${subjects.map(subject => `
+                    <th>${escapeHtml(subject.name || "")}</th>
+                  `).join("")}
+
+                  <th rowspan="2">Moyenne</th>
+                  <th rowspan="2">Rang</th>
+                  <th rowspan="2">Décision</th>
+                </tr>
+
+                <tr>
+                  ${subjects.map(subject => `
+                    <th>
+                      /20<br>
+                      <small>
+                        Coef. ${escapeHtml(subject.coefficient ?? "—")}
+                      </small>
+                    </th>
+                  `).join("")}
+                </tr>
+              </thead>
+
+              <tbody>
+                ${classifiedResults.map(candidate => `
+                  <tr>
+                    <td>${escapeHtml(candidate.tableNumber ?? "—")}</td>
+
+                    <td class="print-candidate-name">
+                      ${escapeHtml(candidate.lastName || "")}
+                      ${escapeHtml(candidate.firstName || "")}
+                    </td>
+
+                    ${subjects.map(subject => {
+                      const mark = (candidate.marks || []).find(item =>
+                        Number(item.assignmentId) === subject.id
+                      );
+
+                      return `
+                        <td>
+                          ${
+                            mark &&
+                            mark.score !== null &&
+                            mark.score !== undefined &&
+                            Number.isFinite(Number(mark.score))
+                              ? escapeHtml(formatValue("average", mark.score))
+                              : "—"
+                          }
+                        </td>
+                      `;
+                    }).join("")}
+
+                    <td>
+                      ${escapeHtml(formatValue("average", candidate.average))}
+                    </td>
+
+                    <td>${escapeHtml(candidate.rank ?? "—")}</td>
+
+                    <td>${escapeHtml(candidate.decision || "—")}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <p class="help">
+            Aucun relevé collectif détaillé disponible dans cette archive.
+          </p>
+        `}
 
         <button
           type="button"
@@ -3938,6 +3998,9 @@ async function viewPublication(publicationId) {
     `;
   }
 }
+
+        
+    
 
 
 async function loadTeacherView(viewId) {

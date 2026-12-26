@@ -860,10 +860,10 @@ export async function handleRooms(
         GROUP BY d.id
       `).bind(drawId).first();
 
-      if (draw.status === "frozen") {
+      if (!draw) {
   return jsonResponse({
-    error: "Un tirage définitivement validé ne peut pas être supprimé."
-  }, 403);
+    error: "Aucun tirage correspondant n'a été trouvé."
+  }, 404);
 }
 
       // Suppression directe.

@@ -2757,3 +2757,129 @@ footer {
   }
 }
 
+/* Matières et attributions : affichage en fiches */
+
+.academic-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.academic-filters input,
+.academic-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.academic-filter-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.subject-list,
+.assignment-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 280px), 1fr)
+  );
+  gap: 12px;
+}
+
+.subject-card,
+.assignment-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.subject-card-heading,
+.assignment-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.subject-card-heading strong,
+.assignment-card-heading strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.subject-active {
+  color: #15803d;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.subject-inactive {
+  color: #b91c1c;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.subject-card-actions {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #d7dee8);
+}
+
+.subject-card-actions button {
+  width: 100%;
+}
+
+.assignment-coefficient {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+}
+
+.assignment-card-details {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #d7dee8);
+}
+
+.assignment-card-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.assignment-detail-label {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+}
+
+.assignment-card-details strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .academic-filter-result {
+    flex-wrap: wrap;
+  }
+}
+
+

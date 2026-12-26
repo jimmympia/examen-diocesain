@@ -914,52 +914,107 @@ async function renderCandidates(target) {
 
   currentCandidates = findArray(data, ["candidates"]);
 
+  const getValue = (row, key) => {
+    const value = row[key];
+    return value === null || value === undefined ? "" : String(value);
+  };
+
+  const uniqueClasses = [
+    ...new Set(
+      currentCandidates
+        .map(row => getValue(row, "class_name"))
+        .filter(Boolean)
+    )
+  ].sort((a, b) => a.localeCompare(b, "fr"));
+
+  const renderCandidateCards = rows => {
+    if (!rows.length) {
+      return `<p class="help">Aucun candidat ne correspond à la recherche.</p>`;
+    }
+
+    return rows.map(row => {
+      const sex = getValue(row, "sex");
+      const active = getValue(row, "is_active");
+
+      return `
+        <article class="candidate-card">
+          <div class="candidate-card-heading">
+            <div>
+              <strong>
+                ${escapeHtml(getValue(row, "last_name"))}
+                ${escapeHtml(getValue(row, "first_name"))}
+              </strong>
+
+              <p>
+                ${escapeHtml(getValue(row, "class_name"))}
+              </p>
+            </div>
+
+            <span class="candidate-card-table">
+              Table ${escapeHtml(getValue(row, "table_number") || "—")}
+            </span>
+          </div>
+
+          <div class="candidate-card-footer">
+            <span>
+              ${sex === "M" ? "Masculin" : sex === "F" ? "Féminin" : escapeHtml(sex || "Sexe non renseigné")}
+            </span>
+
+            <span class="${active === "0" || active === "false" ? "candidate-inactive" : "candidate-active"}">
+              ${active === "0" || active === "false" ? "Inactif" : "Actif"}
+            </span>
+          </div>
+        </article>
+      `;
+    }).join("");
+  };
+
   target.innerHTML = `
     <h2>Gestion des candidats</h2>
 
-<details class="panel">
-  <summary>
-    <strong>Générer les listes de candidats</strong>
-  </summary>
+    <details class="panel">
+      <summary>
+        <strong>Générer les listes de candidats</strong>
+      </summary>
 
-  <form id="candidateListForm">
-    <label for="listSession">Session académique</label>
-    <select id="listSession" required>
-      ${optionsForSessions()}
-    </select>
+      <form id="candidateListForm">
+        <label for="listSession">Session académique</label>
+        <select id="listSession" required>
+          ${optionsForSessions()}
+        </select>
 
-    <label for="listExam">Examen</label>
-    <select id="listExam" required>
-      ${optionsForExams()}
-    </select>
+        <label for="listExam">Examen</label>
+        <select id="listExam" required>
+          ${optionsForExams()}
+        </select>
 
-    <label for="listClass">Classe ou série</label>
-    <select id="listClass" required>
-      ${optionsForClasses()}
-    </select>
+        <label for="listClass">Classe ou série</label>
+        <select id="listClass" required>
+          ${optionsForClasses()}
+        </select>
 
-    <div class="action-list">
-      <button
-        type="button"
-        data-action="generate-candidate-list"
-        data-type="anonymous"
-      >
-        Générer la liste anonyme
-      </button>
+        <div class="action-list">
+          <button
+            type="button"
+            data-action="generate-candidate-list"
+            data-type="anonymous"
+          >
+            Générer la liste anonyme
+          </button>
 
-      <button
-        type="button"
-        class="secondary"
-        data-action="generate-candidate-list"
-        data-type="correspondence"
-      >
-        Générer la liste nominative
-      </button>
-    </div>
-  </form>
+          <button
+            type="button"
+            class="secondary"
+            data-action="generate-candidate-list"
+            data-type="correspondence"
+          >
+            Générer la liste nominative
+          </button>
+        </div>
+      </form>
 
-  <div id="candidateListsOutput"></div>
-</details>
+      <div id="candidateListsOutput"></div>
+    </details>
 
     <details class="panel">
       <summary>
@@ -992,14 +1047,14 @@ async function renderCandidates(target) {
           <option value="F">Féminin</option>
         </select>
 
-      <button type="submit">Enregistrer le candidat</button>
+        <button type="submit">Enregistrer le candidat</button>
 
-<div
-  id="candidateFormMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
+        <div
+          id="candidateFormMessage"
+          class="message hidden"
+          role="status"
+          aria-live="polite">
+        </div>
       </form>
     </details>
 
@@ -1035,15 +1090,15 @@ async function renderCandidates(target) {
         <div id="candidateImportPreview"></div>
 
         <button type="submit" id="candidateImportButton" disabled>
-  Importer les candidats
-</button>
+          Importer les candidats
+        </button>
 
-<div
-  id="candidateImportMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
+        <div
+          id="candidateImportMessage"
+          class="message hidden"
+          role="status"
+          aria-live="polite">
+        </div>
       </form>
     </details>
 
@@ -1055,18 +1110,48 @@ async function renderCandidates(target) {
         </strong>
       </summary>
 
-      ${renderTable(currentCandidates, [
-  "class_name",
-  "table_number",
-  "last_name",
-  "first_name",
-  "sex",
-  "is_active"
-])}
+      <div class="candidate-filters">
+        <input
+          type="search"
+          id="candidateSearch"
+          placeholder="Rechercher un nom, prénom ou numéro de table..."
+        >
+
+        <div class="candidate-filter-grid">
+          <select id="candidateClassFilter">
+            <option value="">Toutes les classes</option>
+            ${uniqueClasses.map(value => `
+              <option value="${escapeHtml(value)}">
+                ${escapeHtml(value)}
+              </option>
+            `).join("")}
+          </select>
+
+          <select id="candidateSexFilter">
+            <option value="">Tous les sexes</option>
+            <option value="M">Masculin</option>
+            <option value="F">Féminin</option>
+          </select>
+        </div>
+
+        <div class="candidate-filter-result">
+          <span id="candidateResultCount">
+            ${currentCandidates.length} candidat(s)
+          </span>
+
+          <button type="button" id="candidateReset">
+            Réinitialiser
+          </button>
+        </div>
+      </div>
+
+      <div class="candidate-list" id="candidateList">
+        ${renderCandidateCards(currentCandidates)}
+      </div>
     </details>
   `;
 
-    updateClassOptions("listExam", "listClass");
+  updateClassOptions("listExam", "listClass");
   updateClassOptions("importExam", "importClass");
 
   const candidateClass = $("candidateClass");
@@ -1074,7 +1159,54 @@ async function renderCandidates(target) {
   if (candidateClass) {
     candidateClass.innerHTML = optionsForClasses();
   }
+
+  const searchInput = target.querySelector("#candidateSearch");
+  const classFilter = target.querySelector("#candidateClassFilter");
+  const sexFilter = target.querySelector("#candidateSexFilter");
+  const resultCount = target.querySelector("#candidateResultCount");
+  const candidateList = target.querySelector("#candidateList");
+  const resetButton = target.querySelector("#candidateReset");
+
+  const applyFilters = () => {
+    const search = searchInput.value.trim().toLocaleLowerCase("fr");
+    const selectedClass = classFilter.value;
+    const selectedSex = sexFilter.value;
+
+    const filtered = currentCandidates.filter(row => {
+      const searchableText = [
+        getValue(row, "last_name"),
+        getValue(row, "first_name"),
+        getValue(row, "table_number")
+      ].join(" ").toLocaleLowerCase("fr");
+
+      return (
+        searchableText.includes(search) &&
+        (!selectedClass || getValue(row, "class_name") === selectedClass) &&
+        (!selectedSex || getValue(row, "sex") === selectedSex)
+      );
+    });
+
+    candidateList.innerHTML = renderCandidateCards(filtered);
+
+    resultCount.textContent =
+      `${filtered.length} candidat(s) sur ${currentCandidates.length}`;
+  };
+
+  searchInput.addEventListener("input", applyFilters);
+  classFilter.addEventListener("change", applyFilters);
+  sexFilter.addEventListener("change", applyFilters);
+
+  resetButton.addEventListener("click", () => {
+    searchInput.value = "";
+    classFilter.value = "";
+    sexFilter.value = "";
+    applyFilters();
+  });
 }
+
+          
+          
+  
 
 async function generateCandidateList(type) {
   const sessionId = $("listSession")?.value;

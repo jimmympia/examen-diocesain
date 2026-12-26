@@ -650,6 +650,7 @@ async function renderSessions(target) {
   `;
 }
 
+
 async function renderTeachers(target) {
   const data = await api("/api/admin/teachers");
 
@@ -659,9 +660,9 @@ async function renderTeachers(target) {
     <h3>Créer un compte enseignant</h3>
 
     <p class="help">
-  Le mot de passe provisoire est 123456.
-  Son changement sera obligatoire à la première connexion.
-</p>
+      Le mot de passe provisoire est 123456.
+      Son changement sera obligatoire à la première connexion.
+    </p>
 
     <form id="teacherForm">
       <label for="teacherFullName">Nom complet</label>
@@ -686,71 +687,176 @@ async function renderTeachers(target) {
 
       <button type="submit">Créer l'enseignant</button>
 
-<div
-  id="teacherFormMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
-    </form>
-
-    <h3>Comptes existants</h3>
-
-    ${renderTable(
-      currentTeachers,
-      ["full_name", "username", "role", "is_active"]
-    )}
-
-  
-${currentTeachers.map(row => `
-  <div class="action-list">
-    <strong>${escapeHtml(row.full_name)}</strong>
-
-    <button
-      type="button"
-      class="secondary"
-      data-action="teacher-status"
-      data-id="${escapeHtml(row.id)}"
-      data-active="${
-        Number(row.is_active) === 1 ? "false" : "true"
-      }"
-    >
-      ${
-        Number(row.is_active) === 1
-          ? "Désactiver"
-          : "Activer"
-      }
-    </button>
-
-    <div
-      id="teacherStatusMessage${escapeHtml(row.id)}"
-      class="message hidden"
-      role="status"
-      aria-live="polite">
-    </div>
-
-    ${row.role === "teacher" ? `
-      <button
-        type="button"
-        class="secondary"
-        data-action="teacher-reset"
-        data-id="${escapeHtml(row.id)}"
-      >
-        Réinitialiser le mot de passe
-      </button>
-
       <div
-        id="teacherResetMessage${escapeHtml(row.id)}"
+        id="teacherFormMessage"
         class="message hidden"
         role="status"
         aria-live="polite">
       </div>
-    ` : ""}
-  </div>
-`).join("")}
+    </form>
 
+    <h3>Comptes existants</h3>
+
+    <div class="teacher-filters">
+      <input
+        type="search"
+        id="teacherSearch"
+        placeholder="Rechercher un nom ou un identifiant..."
+        aria-label="Rechercher un enseignant"
+      >
+
+      <select id="teacherStatusFilter">
+        <option value="all">Tous les comptes</option>
+        <option value="active">Comptes actifs</option>
+        <option value="inactive">Comptes désactivés</option>
+      </select>
+
+      <div class="teacher-filter-result">
+        <span id="teacherCount"></span>
+
+        <button
+          type="button"
+          id="teacherFilterReset"
+          class="secondary">
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+
+    <div id="teacherList" class="teacher-list"></div>
   `;
+
+  const list = target.querySelector("#teacherList");
+  const search = target.querySelector("#teacherSearch");
+  const statusFilter = target.querySelector("#teacherStatusFilter");
+  const count = target.querySelector("#teacherCount");
+  const reset = target.querySelector("#teacherFilterReset");
+
+  function renderTeacherCards() {
+    const query = search.value.trim().toLowerCase();
+    const status = statusFilter.value;
+
+    const filtered = currentTeachers.filter(row => {
+      const name = String(row.full_name || "").toLowerCase();
+      const username = String(row.username || "").toLowerCase();
+
+      const active = Number(row.is_active) === 1;
+
+      const matchesSearch =
+        name.includes(query) ||
+        username.includes(query);
+
+      const matchesStatus =
+        status === "all" ||
+        (status === "active" && active) ||
+        (status === "inactive" && !active);
+
+      return matchesSearch && matchesStatus;
+    });
+
+    count.textContent =
+      `${filtered.length} compte(s) affiché(s) sur ${currentTeachers.length}`;
+
+    if (!filtered.length) {
+      list.innerHTML = `
+        <p class="help">
+          Aucun compte enseignant ne correspond à cette recherche.
+        </p>
+      `;
+      return;
+    }
+
+    list.innerHTML = filtered.map(row => {
+      const active = Number(row.is_active) === 1;
+      const isTeacher = row.role === "teacher";
+
+      return `
+        <article class="teacher-card">
+
+          <div class="teacher-card-heading">
+            <div>
+              <strong>${escapeHtml(row.full_name || "")}</strong>
+
+              <p>
+                Identifiant :
+                <span>${escapeHtml(row.username || "")}</span>
+              </p>
+            </div>
+
+            <span class="${
+              active ? "teacher-active" : "teacher-inactive"
+            }">
+              ${active ? "Actif" : "Désactivé"}
+            </span>
+          </div>
+
+          <div class="teacher-card-info">
+            <span>
+              Rôle :
+              ${escapeHtml(
+                isTeacher ? "Enseignant" : row.role || "Non défini"
+              )}
+            </span>
+          </div>
+
+          <div class="teacher-card-actions">
+
+            <button
+              type="button"
+              class="secondary"
+              data-action="teacher-status"
+              data-id="${escapeHtml(row.id)}"
+              data-active="${active ? "false" : "true"}"
+            >
+              ${active ? "Désactiver le compte" : "Activer le compte"}
+            </button>
+
+            <div
+              id="teacherStatusMessage${escapeHtml(row.id)}"
+              class="message hidden"
+              role="status"
+              aria-live="polite">
+            </div>
+
+            ${isTeacher ? `
+              <button
+                type="button"
+                class="secondary"
+                data-action="teacher-reset"
+                data-id="${escapeHtml(row.id)}"
+              >
+                Réinitialiser le mot de passe
+              </button>
+
+              <div
+                id="teacherResetMessage${escapeHtml(row.id)}"
+                class="message hidden"
+                role="status"
+                aria-live="polite">
+              </div>
+            ` : ""}
+
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  search.addEventListener("input", renderTeacherCards);
+  statusFilter.addEventListener("change", renderTeacherCards);
+
+  reset.addEventListener("click", () => {
+    search.value = "";
+    statusFilter.value = "all";
+    renderTeacherCards();
+  });
+
+  renderTeacherCards();
 }
+
+
+
+
 
 async function renderAcademics(target) {
   await loadAcademicData();

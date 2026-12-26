@@ -2330,6 +2330,7 @@ async function freezeRoomDraw(drawId) {
 
 
 
+
 async function renderDeadlines(target) {
   await loadAcademicData();
 
@@ -2407,24 +2408,54 @@ async function renderDeadlines(target) {
 
       <button type="submit">Enregistrer l'échéance</button>
 
-<div
-  id="deadlineFormMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
+      <div
+        id="deadlineFormMessage"
+        class="message hidden"
+        role="status"
+        aria-live="polite">
+      </div>
     </form>
 
     <h3>Échéances enregistrées</h3>
 
-    ${renderTable(currentDeadlines, [
-      "session_name",
-      "exam_name",
-      "class_name",
-      "opens_at",
-      "closes_at",
-      "is_active"
-    ])}
+    <div class="deadline-filters">
+      <input
+        type="search"
+        id="deadlineSearch"
+        placeholder="Rechercher une session, classe ou examen..."
+        aria-label="Rechercher une échéance"
+      >
+
+      <select id="deadlineExamFilter">
+        <option value="all">Tous les examens</option>
+        ${[...new Set(
+          currentDeadlines.map(row => row.exam_name).filter(Boolean)
+        )].map(value => `
+          <option value="${escapeHtml(value)}">
+            ${escapeHtml(value)}
+          </option>
+        `).join("")}
+      </select>
+
+      <select id="deadlineStatusFilter">
+        <option value="all">Tous les statuts</option>
+        <option value="active">Échéances actives</option>
+        <option value="inactive">Échéances inactives</option>
+      </select>
+
+      <div class="deadline-filter-result">
+        <span id="deadlineCount"></span>
+
+        <button
+          type="button"
+          class="secondary"
+          id="deadlineFilterReset">
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+
+    <div id="deadlineList" class="deadline-list"></div>
 
     <h3>Prolongation individuelle</h3>
 
@@ -2471,15 +2502,145 @@ async function renderDeadlines(target) {
 
       <button type="submit">Accorder la prolongation</button>
 
-<div
-  id="extensionFormMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
+      <div
+        id="extensionFormMessage"
+        class="message hidden"
+        role="status"
+        aria-live="polite">
+      </div>
     </form>
   `;
+
+  const deadlineSearch =
+    target.querySelector("#deadlineSearch");
+
+  const deadlineExamFilter =
+    target.querySelector("#deadlineExamFilter");
+
+  const deadlineStatusFilter =
+    target.querySelector("#deadlineStatusFilter");
+
+  const deadlineList =
+    target.querySelector("#deadlineList");
+
+  const deadlineCount =
+    target.querySelector("#deadlineCount");
+
+  const deadlineFilterReset =
+    target.querySelector("#deadlineFilterReset");
+
+  function renderDeadlineCards() {
+    const query = deadlineSearch.value.trim().toLowerCase();
+    const exam = deadlineExamFilter.value;
+    const status = deadlineStatusFilter.value;
+
+    const filtered = currentDeadlines.filter(row => {
+      const searchable = [
+        row.session_name,
+        row.exam_name,
+        row.class_name,
+        row.opens_at,
+        row.closes_at
+      ].join(" ").toLowerCase();
+
+      const active = Number(row.is_active) === 1;
+
+      return (
+        searchable.includes(query) &&
+        (exam === "all" || row.exam_name === exam) &&
+        (
+          status === "all" ||
+          (status === "active" && active) ||
+          (status === "inactive" && !active)
+        )
+      );
+    });
+
+    deadlineCount.textContent =
+      `${filtered.length} échéance(s) affichée(s) sur ${currentDeadlines.length}`;
+
+    if (!filtered.length) {
+      deadlineList.innerHTML = `
+        <p class="help">
+          Aucune échéance ne correspond à cette recherche.
+        </p>
+      `;
+      return;
+    }
+
+    deadlineList.innerHTML = filtered.map(row => {
+      const active = Number(row.is_active) === 1;
+
+      return `
+        <article class="deadline-card">
+
+          <div class="deadline-card-heading">
+            <strong>${escapeHtml(row.class_name || "")}</strong>
+
+            <span class="${
+              active ? "deadline-active" : "deadline-inactive"
+            }">
+              ${active ? "Active" : "Inactive"}
+            </span>
+          </div>
+
+          <div class="deadline-card-details">
+
+            <div>
+              <span class="deadline-detail-label">Session</span>
+              <strong>${escapeHtml(row.session_name || "")}</strong>
+            </div>
+
+            <div>
+              <span class="deadline-detail-label">Examen</span>
+              <strong>${escapeHtml(row.exam_name || "")}</strong>
+            </div>
+
+            <div>
+              <span class="deadline-detail-label">Ouverture</span>
+              <strong>${escapeHtml(row.opens_at || "")}</strong>
+            </div>
+
+            <div>
+              <span class="deadline-detail-label">Fermeture</span>
+              <strong>${escapeHtml(row.closes_at || "")}</strong>
+            </div>
+
+          </div>
+
+        </article>
+      `;
+    }).join("");
+  }
+
+  deadlineSearch.addEventListener(
+    "input",
+    renderDeadlineCards
+  );
+
+  deadlineExamFilter.addEventListener(
+    "change",
+    renderDeadlineCards
+  );
+
+  deadlineStatusFilter.addEventListener(
+    "change",
+    renderDeadlineCards
+  );
+
+  deadlineFilterReset.addEventListener("click", () => {
+    deadlineSearch.value = "";
+    deadlineExamFilter.value = "all";
+    deadlineStatusFilter.value = "all";
+
+    renderDeadlineCards();
+  });
+
+  renderDeadlineCards();
 }
+
+  
+  
 
 
 

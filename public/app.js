@@ -4018,6 +4018,7 @@ if (id === "publishForm") {
 
 
 
+
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
@@ -4029,55 +4030,35 @@ function printReport(reportId) {
     return;
   }
 
-  const originalParent = report.parentNode;
+  const view = report.closest(
+    ".dashboard-view, .teacher-view"
+  );
 
-  if (!originalParent) {
+  if (!view) {
     showMessage(
-      "Impossible de préparer le rapport.",
+      "La section contenant le rapport est introuvable.",
       "error"
     );
     return;
   }
 
-  // Mémoriser la position initiale du rapport.
-  const placeholder = document.createComment(
-    "Emplacement original du rapport"
-  );
-
-  originalParent.insertBefore(
-    placeholder,
-    report
-  );
-
-  // Retirer les anciennes sélections.
-  delete document.body.dataset.printReport;
+  // Nettoyer une éventuelle ancienne impression.
+  document.body.removeAttribute("data-print-report");
 
   document
-    .querySelectorAll(
-      ".dashboard-view.print-active, .teacher-view.print-active"
-    )
-    .forEach(view => {
-      view.classList.remove("print-active");
+    .querySelectorAll(".print-active")
+    .forEach(element => {
+      element.classList.remove("print-active");
     });
 
-  // Placer le rapport directement dans body.
-  document.body.appendChild(report);
+  // Conserver le rapport dans sa section d'origine.
+  view.classList.add("print-active");
 
-  // Activer les règles d'impression.
   document.body.dataset.printReport = reportId;
 
   const cleanup = () => {
-    delete document.body.dataset.printReport;
-
-    // Remettre le rapport à sa position initiale.
-    if (placeholder.parentNode) {
-      placeholder.parentNode.insertBefore(
-        report,
-        placeholder
-      );
-
-      placeholder.remove();
-    }
+    document.body.removeAttribute("data-print-report");
+    view.classList.remove("print-active");
   };
 
   window.addEventListener(
@@ -4090,6 +4071,7 @@ function printReport(reportId) {
     window.print();
   });
 }
+
 
 
 

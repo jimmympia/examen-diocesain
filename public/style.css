@@ -1954,6 +1954,87 @@ footer {
 }
 
 
+/* =========================================================
+   13 SEPTIES — HARMONISATION DES FORMULAIRES
+   ========================================================= */
+
+@media screen {
+  #dashboardPanel input:not([type="checkbox"]):not([type="radio"]),
+  #dashboardPanel select,
+  #dashboardPanel textarea,
+  #loginPanel input,
+  #setupPanel input,
+  #passwordPanel input {
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 11px 13px;
+    color: #172b43;
+    background: #ffffff;
+    border: 1px solid #d6e0eb;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 14px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+
+  #dashboardPanel textarea {
+    min-height: 100px;
+    resize: vertical;
+  }
+
+  #dashboardPanel input:focus,
+  #dashboardPanel select:focus,
+  #dashboardPanel textarea:focus,
+  #loginPanel input:focus,
+  #setupPanel input:focus,
+  #passwordPanel input:focus {
+    outline: none;
+    border-color: #168c83;
+    box-shadow: 0 0 0 3px rgba(22, 140, 131, .13);
+  }
+
+  #dashboardPanel label {
+    display: block;
+    margin-bottom: 6px;
+    color: #263d57;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  #dashboardPanel button,
+  #loginPanel button,
+  #setupPanel button,
+  #passwordPanel button {
+    min-height: 42px;
+    border-radius: 9px;
+    font-weight: 700;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+
+  #dashboardPanel button:hover,
+  #loginPanel button:hover,
+  #setupPanel button:hover,
+  #passwordPanel button:hover {
+    transform: translateY(-1px);
+  }
+
+  .dark-mode #dashboardPanel input:not([type="checkbox"]):not([type="radio"]),
+  .dark-mode #dashboardPanel select,
+  .dark-mode #dashboardPanel textarea,
+  .dark-mode #loginPanel input,
+  .dark-mode #setupPanel input,
+  .dark-mode #passwordPanel input {
+    color: #e5edf7;
+    background: #19283b;
+    border-color: #40536c;
+  }
+
+  .dark-mode #dashboardPanel label {
+    color: #d3dfed;
+  }
+}
+
 
 
 /* 14. IMPRESSION DES RAPPORTS — À CONSERVER AVEC printReport() */

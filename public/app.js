@@ -587,6 +587,8 @@ if (
   }
 }
 
+
+  
 async function renderSessions(target) {
   const data = await api("/api/admin/sessions");
 
@@ -610,45 +612,149 @@ async function renderSessions(target) {
 
       <button type="submit">Créer la session</button>
 
-<div
-  id="sessionFormMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
-    </form>
-
-    <h3>Sessions enregistrées</h3>
-
-    ${renderTable(
-      currentSessions,
-      ["name", "is_active", "created_at"]
-    )}
-
-    <div class="action-list">
-  ${currentSessions.map(row => `
-    <div class="session-action">
-      <button
-        type="button"
-        class="secondary"
-        data-action="activate-session"
-        data-id="${escapeHtml(row.id)}"
-        ${Number(row.is_active) === 1 ? "disabled" : ""}
-      >
-        Activer ${escapeHtml(row.name)}
-      </button>
-
       <div
-        id="sessionActivationMessage${escapeHtml(row.id)}"
+        id="sessionFormMessage"
         class="message hidden"
         role="status"
         aria-live="polite">
       </div>
+    </form>
+
+    <h3>Sessions enregistrées</h3>
+
+    <div class="session-filters">
+      <input
+        type="search"
+        id="sessionSearch"
+        placeholder="Rechercher une session..."
+        aria-label="Rechercher une session"
+      >
+
+      <select id="sessionStatusFilter">
+        <option value="all">Toutes les sessions</option>
+        <option value="active">Session active</option>
+        <option value="inactive">Sessions inactives</option>
+      </select>
+
+      <div class="session-filter-result">
+        <span id="sessionCount"></span>
+
+        <button
+          type="button"
+          class="secondary"
+          id="sessionFilterReset">
+          Réinitialiser
+        </button>
+      </div>
     </div>
-  `).join("")}
-</div>
+
+    <div id="sessionList" class="session-list"></div>
   `;
+
+  const sessionList = target.querySelector("#sessionList");
+  const sessionSearch = target.querySelector("#sessionSearch");
+  const sessionStatusFilter =
+    target.querySelector("#sessionStatusFilter");
+  const sessionCount = target.querySelector("#sessionCount");
+  const sessionFilterReset =
+    target.querySelector("#sessionFilterReset");
+
+  function renderSessionCards() {
+    const query = sessionSearch.value.trim().toLowerCase();
+    const status = sessionStatusFilter.value;
+
+    const filtered = currentSessions.filter(row => {
+      const name = String(row.name || "").toLowerCase();
+      const active = Number(row.is_active) === 1;
+
+      return (
+        name.includes(query) &&
+        (
+          status === "all" ||
+          (status === "active" && active) ||
+          (status === "inactive" && !active)
+        )
+      );
+    });
+
+    sessionCount.textContent =
+      `${filtered.length} session(s) affichée(s) sur ${currentSessions.length}`;
+
+    if (!filtered.length) {
+      sessionList.innerHTML = `
+        <p class="help">
+          Aucune session ne correspond à cette recherche.
+        </p>
+      `;
+      return;
+    }
+
+    sessionList.innerHTML = filtered.map(row => {
+      const active = Number(row.is_active) === 1;
+
+      return `
+        <article class="session-card">
+
+          <div class="session-card-heading">
+            <strong>${escapeHtml(row.name || "")}</strong>
+
+            <span class="${
+              active ? "session-active" : "session-inactive"
+            }">
+              ${active ? "Session active" : "Session inactive"}
+            </span>
+          </div>
+
+          <div class="session-card-info">
+            <span class="session-detail-label">
+              Date de création
+            </span>
+
+            <span>
+              ${escapeHtml(row.created_at || "Non renseignée")}
+            </span>
+          </div>
+
+          <div class="session-card-actions">
+            <button
+              type="button"
+              class="secondary"
+              data-action="activate-session"
+              data-id="${escapeHtml(row.id)}"
+              ${active ? "disabled" : ""}
+            >
+              ${active ? "Session actuellement active" : "Activer cette session"}
+            </button>
+
+            <div
+              id="sessionActivationMessage${escapeHtml(row.id)}"
+              class="message hidden"
+              role="status"
+              aria-live="polite">
+            </div>
+          </div>
+
+        </article>
+      `;
+    }).join("");
+  }
+
+  sessionSearch.addEventListener("input", renderSessionCards);
+
+  sessionStatusFilter.addEventListener(
+    "change",
+    renderSessionCards
+  );
+
+  sessionFilterReset.addEventListener("click", () => {
+    sessionSearch.value = "";
+    sessionStatusFilter.value = "all";
+    renderSessionCards();
+  });
+
+  renderSessionCards();
 }
+
 
 
 async function renderTeachers(target) {

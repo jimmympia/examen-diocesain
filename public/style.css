@@ -3091,4 +3091,150 @@ footer {
   }
 }
 
+/* =====================================================
+   RÉSULTATS — PRÉSENTATION INDIVIDUELLE
+   ===================================================== */
+
+.results-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.results-summary-card {
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.results-summary-card span {
+  color: var(--muted, #64748b);
+  font-size: 0.82rem;
+}
+
+.results-summary-card strong {
+  color: var(--navy, #102b49);
+  font-size: 1.35rem;
+}
+
+.results-publication-status,
+.results-publication-form,
+.results-history {
+  margin: 18px 0;
+  padding: 15px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.results-individual-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.result-card {
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.result-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.result-card-header > div {
+  display: grid;
+  gap: 5px;
+}
+
+.result-candidate-number {
+  color: var(--muted, #64748b);
+  font-size: 0.82rem;
+}
+
+.result-decision {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.result-decision-admitted {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.result-decision-failed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.result-decision-unclassified {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.result-decision-neutral {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.result-card-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #d7dee8);
+}
+
+.result-card-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.result-card-details span {
+  color: var(--muted, #64748b);
+  font-size: 0.78rem;
+}
+
+.result-card-details strong {
+  font-size: 0.95rem;
+}
+
+@media (min-width: 700px) {
+  .result-card-details {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .results-summary-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .result-card {
+    break-inside: avoid;
+  }
+
+  .results-publication-form,
+  .results-history,
+  #resultsReport > button {
+    display: none !important;
+  }
+}
+
 

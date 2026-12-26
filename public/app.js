@@ -1932,6 +1932,7 @@ async function renderDeadlines(target) {
 }
 
 
+
 async function renderProgress(target, showDetails = true) {
   const data = await api("/api/admin/progress");
 
@@ -1960,12 +1961,83 @@ async function renderProgress(target, showDetails = true) {
     const value = row[key];
     return value === null || value === undefined || value === ""
       ? "Non renseigné"
-      : value;
+      : String(value);
   };
 
   const getNumber = value => {
     const number = Number(value);
     return Number.isFinite(number) ? number : 0;
+  };
+
+  const uniqueValues = key => [
+    ...new Set(
+      assignments
+        .map(row => getValue(row, key))
+        .filter(value => value !== "Non renseigné")
+    )
+  ].sort((a, b) => a.localeCompare(b, "fr"));
+
+  const renderAssignmentCards = rows => {
+    if (!rows.length) {
+      return `<p class="help">Aucune attribution ne correspond à votre recherche.</p>`;
+    }
+
+    return rows.map(row => {
+      const expected = getNumber(row.expected_marks);
+      const entered = getNumber(row.entered_marks);
+      const missing = getNumber(row.missing_marks);
+
+      const percentage = Math.max(
+        0,
+        Math.min(100, getNumber(row.progress_percentage))
+      );
+
+      return `
+        <article class="progress-card">
+          <div class="progress-card-heading">
+            <div>
+              <strong>
+                ${escapeHtml(getValue(row, "exam_name"))}
+                — ${escapeHtml(getValue(row, "class_name"))}
+              </strong>
+
+              <p>
+                ${escapeHtml(getValue(row, "subject_name"))}
+              </p>
+            </div>
+
+            <span class="progress-card-percent">
+              ${percentage} %
+            </span>
+          </div>
+
+          <div class="progress-card-teacher">
+            Enseignant :
+            ${escapeHtml(getValue(row, "teacher_name"))}
+          </div>
+
+          <div class="progress-card-bar">
+            <div style="width: ${percentage}%"></div>
+          </div>
+
+          <div class="progress-card-stats">
+            <span>${entered} / ${expected} notes saisies</span>
+            <span>${missing} restantes</span>
+          </div>
+
+          <div class="progress-card-footer">
+            <span>
+              ${escapeHtml(getValue(row, "deadline_status"))}
+            </span>
+
+            <span>
+              Clôture :
+              ${escapeHtml(getValue(row, "effective_closing_at"))}
+            </span>
+          </div>
+        </article>
+      `;
+    }).join("");
   };
 
   target.innerHTML = `
@@ -1976,74 +2048,112 @@ async function renderProgress(target, showDetails = true) {
     ${showDetails ? `
       <h3>Détail des attributions</h3>
 
-      <div class="progress-list">
-        ${assignments.length ? assignments.map(row => {
-          const expected = getNumber(row.expected_marks);
-          const entered = getNumber(row.entered_marks);
-          const missing = getNumber(row.missing_marks);
+      <div class="progress-filters">
 
-          const percentage = Math.max(
-            0,
-            Math.min(100, getNumber(row.progress_percentage))
-          );
+        <input
+          type="search"
+          id="progressSearch"
+          placeholder="Rechercher une matière ou un enseignant..."
+        >
 
-          return `
-            <article class="progress-card">
-              <div class="progress-card-heading">
-                <div>
-                  <strong>
-                    ${escapeHtml(getValue(row, "exam_name"))}
-                    — ${escapeHtml(getValue(row, "class_name"))}
-                  </strong>
+        <div class="progress-filter-grid">
+          <select id="progressExamFilter">
+            <option value="">Tous les examens</option>
+            ${uniqueValues("exam_name").map(value => `
+              <option value="${escapeHtml(value)}">
+                ${escapeHtml(value)}
+              </option>
+            `).join("")}
+          </select>
 
-                  <p>
-                    ${escapeHtml(getValue(row, "subject_name"))}
-                  </p>
-                </div>
+          <select id="progressClassFilter">
+            <option value="">Toutes les classes</option>
+            ${uniqueValues("class_name").map(value => `
+              <option value="${escapeHtml(value)}">
+                ${escapeHtml(value)}
+              </option>
+            `).join("")}
+          </select>
+        </div>
 
-                <span class="progress-card-percent">
-                  ${percentage} %
-                </span>
-              </div>
+        <select id="progressTeacherFilter">
+          <option value="">Tous les enseignants</option>
+          ${uniqueValues("teacher_name").map(value => `
+            <option value="${escapeHtml(value)}">
+              ${escapeHtml(value)}
+            </option>
+          `).join("")}
+        </select>
 
-              <div class="progress-card-teacher">
-                Enseignant :
-                ${escapeHtml(getValue(row, "teacher_name"))}
-              </div>
+        <div class="progress-filter-result">
+          <span id="progressResultCount">
+            ${assignments.length} attribution(s)
+          </span>
 
-              <div class="progress-card-bar">
-                <div style="width: ${percentage}%"></div>
-              </div>
+          <button type="button" id="progressReset">
+            Réinitialiser
+          </button>
+        </div>
+      </div>
 
-              <div class="progress-card-stats">
-                <span>
-                  ${entered} / ${expected} notes saisies
-                </span>
-
-                <span>
-                  ${missing} restantes
-                </span>
-              </div>
-
-              <div class="progress-card-footer">
-                <span>
-                  ${escapeHtml(getValue(row, "deadline_status"))}
-                </span>
-
-                <span>
-                  Clôture :
-                  ${escapeHtml(getValue(row, "effective_closing_at"))}
-                </span>
-              </div>
-            </article>
-          `;
-        }).join("") : `
-          <p class="help">Aucune attribution disponible.</p>
-        `}
+      <div class="progress-list" id="progressList">
+        ${renderAssignmentCards(assignments)}
       </div>
     ` : ""}
   `;
+
+  if (!showDetails) return;
+
+  const searchInput = target.querySelector("#progressSearch");
+  const examFilter = target.querySelector("#progressExamFilter");
+  const classFilter = target.querySelector("#progressClassFilter");
+  const teacherFilter = target.querySelector("#progressTeacherFilter");
+  const resultCount = target.querySelector("#progressResultCount");
+  const progressList = target.querySelector("#progressList");
+  const resetButton = target.querySelector("#progressReset");
+
+  const applyFilters = () => {
+    const search = searchInput.value.trim().toLocaleLowerCase("fr");
+    const exam = examFilter.value;
+    const selectedClass = classFilter.value;
+    const teacher = teacherFilter.value;
+
+    const filtered = assignments.filter(row => {
+      const searchableText = [
+        getValue(row, "subject_name"),
+        getValue(row, "teacher_name")
+      ].join(" ").toLocaleLowerCase("fr");
+
+      return (
+        searchableText.includes(search) &&
+        (!exam || getValue(row, "exam_name") === exam) &&
+        (!selectedClass || getValue(row, "class_name") === selectedClass) &&
+        (!teacher || getValue(row, "teacher_name") === teacher)
+      );
+    });
+
+    progressList.innerHTML = renderAssignmentCards(filtered);
+
+    resultCount.textContent =
+      `${filtered.length} attribution(s) sur ${assignments.length}`;
+  };
+
+  searchInput.addEventListener("input", applyFilters);
+  examFilter.addEventListener("change", applyFilters);
+  classFilter.addEventListener("change", applyFilters);
+  teacherFilter.addEventListener("change", applyFilters);
+
+  resetButton.addEventListener("click", () => {
+    searchInput.value = "";
+    examFilter.value = "";
+    classFilter.value = "";
+    teacherFilter.value = "";
+    applyFilters();
+  });
 }
+
+              
+      
 
 
 

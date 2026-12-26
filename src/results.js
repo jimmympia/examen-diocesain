@@ -479,9 +479,23 @@ export async function handleResults(request, env, user) {
           rank,
           table_number
       `).bind(latest.id).all();
+        const assignmentsResult = await env.DB.prepare(`
+    SELECT
+      a.id,
+      a.subject_id,
+      s.name AS subject_name,
+      a.coefficient
+    FROM assignments a
+    JOIN subjects s ON s.id = a.subject_id
+    WHERE a.session_id = ?
+      AND a.exam_id = ?
+      AND a.class_id = ?
+    ORDER BY s.name COLLATE NOCASE
+  `).bind(sessionId, examId, classId).all();
 
       return json({
         academicClass,
+        assignments: assignmentsResult.results || [],
         summary: {
           totalCandidates: latest.total_candidates,
           classified: latest.classified,
@@ -518,7 +532,9 @@ export async function handleResults(request, env, user) {
     }
 
     return json({
+      
       academicClass,
+      assignments: calculated.assignments,
       summary: calculated.summary,
       publication: null,
       results: calculated.results

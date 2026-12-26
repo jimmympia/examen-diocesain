@@ -3562,57 +3562,180 @@ async function loadPublicationHistory() {
   `;
 }
 
+
 async function viewPublication(publicationId) {
-  const data = await api(
-    `/api/admin/results/history/${encodeURIComponent(publicationId)}`
-  );
-
-  selectedHistoryPublication = data;
-
   const target = $("publicationHistory");
   if (!target) return;
 
   target.innerHTML = `
-    <h4>
-      Publication n°
-      ${escapeHtml(data.publication.publication_number)}
-    </h4>
-
-    <p>
-      ${escapeHtml(data.publication.session_name)} —
-      ${escapeHtml(data.publication.exam_name)} —
-      ${escapeHtml(data.publication.class_name)}
-    </p>
-
-    <p>
-      Publié par :
-      ${escapeHtml(data.publication.published_by_name)}
-    </p>
-
-    <p>
-      Motif :
-      ${escapeHtml(data.publication.reason)}
-    </p>
-
-    ${renderTable(data.results, [
-      "tableNumber",
-      "lastName",
-      "firstName",
-      "average",
-      "rank",
-      "decision",
-      "missingCount"
-    ])}
-
-    <button
-      type="button"
-      class="secondary"
-      data-action="load-history"
-    >
-      Retour à l'historique
-    </button>
+    <p class="help">Chargement de la publication...</p>
   `;
+
+  try {
+    const data = await api(
+      `/api/admin/results/history/${encodeURIComponent(publicationId)}`
+    );
+
+    selectedHistoryPublication = data;
+
+    const publication = data.publication || {};
+    const results = data.results || [];
+
+    const cards = [
+      ["Candidats", results.length],
+      ["Classés", results.filter(row =>
+        row.decision !== "NON CLASSÉ" &&
+        row.decision !== "NON CLASSE"
+      ).length],
+      ["Admis", results.filter(row =>
+        row.decision === "ADMIS"
+      ).length],
+      ["Ayant échoué", results.filter(row =>
+        row.decision === "ÉCHOUE" ||
+        row.decision === "ECHOUE"
+      ).length]
+    ];
+
+    const rows = results.map(row => {
+      const decision = String(row.decision || "").toUpperCase();
+
+      let decisionClass = "result-decision-neutral";
+
+      if (decision === "ADMIS") {
+        decisionClass = "result-decision-admitted";
+      } else if (decision === "ÉCHOUE" || decision === "ECHOUE") {
+        decisionClass = "result-decision-failed";
+      } else if (decision === "NON CLASSÉ" || decision === "NON CLASSE") {
+        decisionClass = "result-decision-unclassified";
+      }
+
+      return `
+        <article class="result-card">
+          <div class="result-card-header">
+            <div>
+              <strong>
+                ${escapeHtml(row.lastName || "")}
+                ${escapeHtml(row.firstName || "")}
+              </strong>
+              <span class="result-candidate-number">
+                N° ${escapeHtml(row.tableNumber ?? "—")}
+              </span>
+            </div>
+
+            <span class="result-decision ${decisionClass}">
+              ${escapeHtml(row.decision || "—")}
+            </span>
+          </div>
+
+          <div class="result-card-details">
+            <div>
+              <span>Moyenne</span>
+              <strong>${escapeHtml(formatValue("average", row.average))}</strong>
+            </div>
+            <div>
+              <span>Rang</span>
+              <strong>${escapeHtml(row.rank ?? "—")}</strong>
+            </div>
+            <div>
+              <span>Matières manquantes</span>
+              <strong>${escapeHtml(row.missingCount ?? 0)}</strong>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    target.innerHTML = `
+      <section class="publication-detail">
+
+        <div class="publication-detail-header">
+          <h4>
+            Publication n°
+            ${escapeHtml(publication.publication_number)}
+          </h4>
+
+          <span class="publication-history-label">
+            Archive officielle
+          </span>
+        </div>
+
+        <div class="publication-detail-info">
+          <p>
+            <strong>Session :</strong>
+            ${escapeHtml(publication.session_name || "—")}
+          </p>
+
+          <p>
+            <strong>Examen :</strong>
+            ${escapeHtml(publication.exam_name || "—")}
+          </p>
+
+          <p>
+            <strong>Classe :</strong>
+            ${escapeHtml(publication.class_name || "—")}
+          </p>
+
+          <p>
+            <strong>Publié par :</strong>
+            ${escapeHtml(publication.published_by_name || "—")}
+          </p>
+
+          <p>
+            <strong>Motif :</strong>
+            ${escapeHtml(publication.reason || "—")}
+          </p>
+        </div>
+
+        <h4>Synthèse de cette publication</h4>
+
+        <div class="results-summary-grid">
+          ${cards.map(([label, value]) => `
+            <div class="results-summary-card">
+              <span>${escapeHtml(label)}</span>
+              <strong>${escapeHtml(value)}</strong>
+            </div>
+          `).join("")}
+        </div>
+
+        <h4>Résultats archivés</h4>
+
+        <div class="results-individual-list">
+          ${rows || `
+            <p class="help">Aucun résultat dans cette publication.</p>
+          `}
+        </div>
+
+        <button
+          type="button"
+          class="secondary"
+          data-action="load-history"
+        >
+          Retour à l'historique
+        </button>
+
+      </section>
+    `;
+
+  } catch (error) {
+    console.error("Erreur de consultation de la publication :", error);
+
+    target.innerHTML = `
+      <p class="help">
+        Impossible de consulter cette publication :
+        ${escapeHtml(error.message || "Erreur inconnue.")}
+      </p>
+
+      <button
+        type="button"
+        class="secondary"
+        data-action="load-history"
+      >
+        Retour à l'historique
+      </button>
+    `;
+  }
 }
+
 
 async function loadTeacherView(viewId) {
   if (viewId === "teacherOverview") {

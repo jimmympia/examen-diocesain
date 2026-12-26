@@ -1428,14 +1428,15 @@ if (draw.status === "frozen") {
 }
   const isFrozen = draw.status === "frozen";
 
-  const message = isFrozen
-    ? `ATTENTION : ce tirage est déjà VALIDÉ.
+const message = isFrozen
+  ? `ATTENTION : ce tirage est déjà VALIDÉ.
+Voulez-vous vraiment le supprimer ?
+Cette opération est définitive.`
+  : `Voulez-vous vraiment supprimer le tirage brouillon n°${drawId} ?
 
-const message =
-  `Voulez-vous vraiment supprimer le tirage brouillon n°${drawId} ?\n\n` +
-  `Cette opération est définitive.`;
+Cette opération est définitive.`;
 
-  if (!confirm(message)) return;
+if (!confirm(message)) return;
 
   try {
     const result = await api(

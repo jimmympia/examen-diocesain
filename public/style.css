@@ -2480,3 +2480,59 @@ footer {
   color: var(--text-muted, #64748b);
 }
 
+
+/* Filtres de la rubrique Progression */
+
+.progress-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.progress-filters input,
+.progress-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.progress-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.progress-filter-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.progress-filter-result button {
+  padding: 8px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .progress-filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

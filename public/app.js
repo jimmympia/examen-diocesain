@@ -3022,23 +3022,50 @@ function updateClassOptions(examSelectId, classSelectId) {
 }
 
 
+
+        
 function renderPrintableResults(data) {
   const results = data.results || [];
   const assignments = data.assignments || [];
 
-  if (!results.length || !assignments.length) {
+  // Priorité aux matières enregistrées dans les résultats historiques.
+  const firstCandidateWithMarks = results.find(
+    candidate =>
+      Array.isArray(candidate.marks) &&
+      candidate.marks.length > 0
+  );
+
+  const historicalMarks = firstCandidateWithMarks
+    ? firstCandidateWithMarks.marks
+    : [];
+
+  const subjects = historicalMarks.length
+    ? historicalMarks.map(mark => ({
+        id: Number(mark.assignmentId),
+        name: mark.subjectName,
+        coefficient: mark.coefficient
+      }))
+    : assignments.map(assignment => ({
+        id: Number(assignment.id),
+        name: assignment.subject_name,
+        coefficient: assignment.coefficient
+      }));
+
+  if (!subjects.length) {
     return `
       <p class="help">
-        Aucun résultat détaillé disponible pour l'impression.
+        Aucune matière disponible pour établir le relevé collectif.
       </p>
     `;
   }
 
-  const subjects = assignments.map(assignment => ({
-    id: Number(assignment.id),
-    name: assignment.subject_name,
-    coefficient: assignment.coefficient
-  }));
+  if (!results.length) {
+    return `
+      <p class="help">
+        Aucun candidat disponible pour l'impression.
+      </p>
+    `;
+  }
 
   return `
     <section class="print-results-sheet">
@@ -3068,9 +3095,7 @@ function renderPrintableResults(data) {
               <th rowspan="2">Nom et prénom</th>
 
               ${subjects.map(subject => `
-                <th>
-                  ${escapeHtml(subject.name)}
-                </th>
+                <th>${escapeHtml(subject.name || "")}</th>
               `).join("")}
 
               <th rowspan="2">Moyenne</th>
@@ -3082,7 +3107,9 @@ function renderPrintableResults(data) {
               ${subjects.map(subject => `
                 <th>
                   /20<br>
-                  <small>Coef. ${escapeHtml(subject.coefficient)}</small>
+                  <small>
+                    Coef. ${escapeHtml(subject.coefficient ?? "—")}
+                  </small>
                 </th>
               `).join("")}
             </tr>
@@ -3111,7 +3138,9 @@ function renderPrintableResults(data) {
                     return `
                       <td>
                         ${
-                          mark && mark.score !== null &&
+                          mark &&
+                          mark.score !== null &&
+                          mark.score !== undefined &&
                           Number.isFinite(Number(mark.score))
                             ? escapeHtml(formatValue("average", mark.score))
                             : "—"
@@ -3122,19 +3151,16 @@ function renderPrintableResults(data) {
 
                   <td>
                     ${
-                      candidate.average === null
+                      candidate.average === null ||
+                      candidate.average === undefined
                         ? "—"
                         : escapeHtml(formatValue("average", candidate.average))
                     }
                   </td>
 
-                  <td>
-                    ${escapeHtml(candidate.rank ?? "—")}
-                  </td>
+                  <td>${escapeHtml(candidate.rank ?? "—")}</td>
 
-                  <td>
-                    ${escapeHtml(candidate.decision || "—")}
-                  </td>
+                  <td>${escapeHtml(candidate.decision || "—")}</td>
                 </tr>
               `;
             }).join("")}
@@ -3143,18 +3169,10 @@ function renderPrintableResults(data) {
       </div>
 
       <div class="print-results-summary">
-        <p>
-          Effectif : ${escapeHtml(data.summary?.totalCandidates ?? 0)}
-        </p>
-        <p>
-          Admis : ${escapeHtml(data.summary?.admitted ?? 0)}
-        </p>
-        <p>
-          Échoués : ${escapeHtml(data.summary?.failed ?? 0)}
-        </p>
-        <p>
-          Non classés : ${escapeHtml(data.summary?.notClassified ?? 0)}
-        </p>
+        <p>Effectif : ${escapeHtml(data.summary?.totalCandidates ?? 0)}</p>
+        <p>Admis : ${escapeHtml(data.summary?.admitted ?? 0)}</p>
+        <p>Échoués : ${escapeHtml(data.summary?.failed ?? 0)}</p>
+        <p>Non classés : ${escapeHtml(data.summary?.notClassified ?? 0)}</p>
       </div>
 
       <div class="print-results-signatures">
@@ -3165,6 +3183,7 @@ function renderPrintableResults(data) {
     </section>
   `;
 }
+        
 
 
 async function fetchResults(filters) {

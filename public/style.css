@@ -2399,3 +2399,84 @@ footer {
     padding: 7px 8px;
   }
 }
+
+
+/* Progression : fiches compactes par attribution */
+
+.progress-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 300px), 1fr)
+  );
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.progress-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.progress-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.progress-card-heading strong {
+  font-size: 14px;
+}
+
+.progress-card-heading p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.progress-card-percent {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--primary, #1b4166);
+}
+
+.progress-card-teacher {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.progress-card-bar {
+  height: 7px;
+  margin: 12px 0 8px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #e5eaf0;
+}
+
+.progress-card-bar div {
+  height: 100%;
+  border-radius: inherit;
+  background: #16a34a;
+}
+
+.progress-card-stats,
+.progress-card-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11px;
+}
+
+.progress-card-footer {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border, #d7dee8);
+  color: var(--text-muted, #64748b);
+}
+

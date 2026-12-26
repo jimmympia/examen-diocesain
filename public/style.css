@@ -862,327 +862,336 @@ body[data-theme="dark"] #statisticsFilterForm {
   }
 }
 
+
 /* =========================================================
-   13 TER — HARMONISATION GÉNÉRALE DE L'INTERFACE
-   Tableaux, formulaires, boutons, listes et affichage mobile
+   13 TER — REFONTE VISUELLE PROFESSIONNELLE
+   EXAMENS DIOCÉSAINS — COSATHO
    ========================================================= */
 
-/* Éviter les débordements dans toutes les rubriques */
-.workspace,
-.workspace-content,
-.workspace-content > *,
-.dashboard-view,
-.teacher-view,
-.panel,
-form {
-  min-width: 0;
-  max-width: 100%;
+:root {
+  --navy: #142d4e;
+  --navy-deep: #0c2038;
+  --navy-soft: #24496e;
+  --teal: #168c83;
+  --teal-dark: #10746d;
+  --page-bg: #f3f6fa;
+  --surface: #ffffff;
+  --surface-alt: #f7f9fc;
+  --text-main: #263548;
+  --text-muted: #718096;
+  --border-soft: #e2e8f0;
+  --success: #16845b;
+  --danger: #c44747;
+  --warning: #b7791f;
+  --radius-card: 14px;
+  --shadow-soft: 0 4px 18px rgba(25, 45, 70, .06);
 }
 
-.workspace-content {
-  overflow-wrap: anywhere;
-}
+/* FOND ET TYPOGRAPHIE */
 
-/* Titres et organisation des rubriques */
-.dashboard-view h2,
-.teacher-view h2 {
-  line-height: 1.35;
-}
-
-.dashboard-view h3,
-.teacher-view h3 {
-  scroll-margin-top: 15px;
-}
-
-.dashboard-view p,
-.teacher-view p {
-  line-height: 1.6;
-}
-
-/* Tableaux : présentation uniforme */
-table {
-  border-spacing: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-th {
-  padding: 12px 11px;
-  border-bottom: 2px solid var(--gold);
-  line-height: 1.4;
-  letter-spacing: .15px;
-}
-
-td {
-  padding: 11px;
+body {
+  background: var(--page-bg) !important;
+  color: var(--text-main);
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
   line-height: 1.5;
 }
 
-tbody tr {
-  transition: background-color .15s ease;
+main,
+.main-content,
+#app,
+.app-container {
+  color: var(--text-main);
 }
 
-tbody tr:nth-child(odd) {
-  background-color: var(--surface);
-}
+/* TITRES ET HIÉRARCHIE */
 
-tbody tr:nth-child(even) {
-  background-color: var(--surface-soft);
-}
-
-tbody tr:hover {
-  background-color: #d5e2ee;
-}
-
-table caption {
-  padding: 10px;
-  color: var(--text-muted);
+h1, h2, h3, h4 {
+  color: var(--navy);
   font-weight: 700;
-  text-align: left;
+  letter-spacing: -.025em;
+  line-height: 1.3;
 }
 
-/* Défilement horizontal des tableaux */
-.table-container,
-.table-wrap,
-.candidates-table-wrapper {
-  scrollbar-width: thin;
-  scrollbar-color: #9aabba #e5ebf1;
+h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
 }
 
-.table-container::-webkit-scrollbar,
-.table-wrap::-webkit-scrollbar,
-.candidates-table-wrapper::-webkit-scrollbar {
-  height: 9px;
+h2 {
+  font-size: 1.35rem;
 }
 
-.table-container::-webkit-scrollbar-thumb,
-.table-wrap::-webkit-scrollbar-thumb,
-.candidates-table-wrapper::-webkit-scrollbar-thumb {
-  border-radius: 10px;
-  background: #9aabba;
+h3 {
+  font-size: 1.08rem;
 }
 
-/* Actions placées dans les tableaux */
-td button,
-td .action-list button {
-  width: auto;
-  max-width: 100%;
-  min-height: 34px;
-  margin: 3px;
-  padding: 7px 10px;
-  font-size: 12px;
-  white-space: normal;
-}
+/* PANNEAUX ET CARTES */
 
-td .action-list {
-  margin: 3px 0;
-  gap: 5px;
-}
-
-/* Formulaires et filtres */
-form:not(#statisticsFilterForm) {
-  overflow-wrap: anywhere;
-}
-
-form button {
-  line-height: 1.45;
-}
-
-input:disabled,
-select:disabled,
-textarea:disabled {
-  opacity: .65;
-  cursor: not-allowed;
-}
-
-input[type="checkbox"],
-input[type="radio"] {
-  accent-color: var(--primary);
-  transform: scale(1.08);
-}
-
-select {
-  cursor: pointer;
-}
-
-/* Cartes et blocs */
+.panel,
 .card,
-.statistics-card,
+.dashboard-card,
 .stat-card,
-.result-card,
-.summary-item,
-.summary-card {
+section.panel {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);
 }
 
-.summary-grid > *,
-.action-list > * {
+.panel,
+.card {
+  padding: 20px;
+}
+
+.panel + .panel {
+  margin-top: 20px;
+}
+
+/* TABLEAUX : AFFICHAGE SANS RETOUR À LA LIGNE */
+
+.table-container,
+.table-wrap,
+.candidates-table-wrapper {
+  width: 100%;
   max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: #fff;
+  -webkit-overflow-scrolling: touch;
 }
 
-.empty-state,
-.loading-state {
-  line-height: 1.7;
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #fff;
+  color: #263548;
+  font-size: .88rem;
 }
 
-/* Messages de confirmation et d'erreur */
-.message {
-  line-height: 1.6;
-  overflow-wrap: anywhere;
+table th,
+table td {
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  hyphens: none !important;
+  vertical-align: middle;
+  padding: 13px 15px;
+  text-align: left;
+  border-bottom: 1px solid #edf1f5;
 }
 
-.message.error {
-  border-left-width: 4px;
+table th {
+  background: #edf2f8;
+  color: #193858;
+  font-weight: 700;
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .035em;
 }
 
-/* Éléments dépliables */
-details {
-  min-width: 0;
+table tbody tr:nth-child(even) {
+  background: #f8fafc;
 }
 
-details summary {
+table tbody tr:hover {
+  background: #edf6f5;
+}
+
+table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table td button,
+table td .btn,
+table td input,
+table td select {
+  white-space: nowrap !important;
+  width: auto;
+  max-width: none;
+}
+
+table td button {
+  min-height: 34px;
+  padding: 7px 11px;
+  font-size: .8rem;
+}
+
+/* FORMULAIRES */
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  border: 1px solid #d8e1eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #263548;
+  min-height: 42px;
+  padding: 10px 12px;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(22, 140, 131, .12);
+}
+
+/* BOUTONS */
+
+button,
+.btn {
+  border-radius: 9px;
+  font-weight: 600;
+  transition: background .2s, transform .15s, box-shadow .2s;
+}
+
+button:hover,
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+button:disabled,
+.btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* MESSAGES */
+
+.alert,
+.message,
+.success-message,
+.error-message,
+.warning-message {
+  border-radius: 10px;
+  padding: 12px 15px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
-details summary:focus-visible {
-  outline-offset: -3px;
+/* FILTRES ET ZONES DE RECHERCHE */
+
+.filters,
+.filter-group,
+.search-bar {
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-/* Mode sombre : tableaux et interactions */
-body[data-theme="dark"] tbody tr:nth-child(odd) {
-  background-color: #172838;
+label {
+  color: #42536a;
+  font-weight: 600;
+  font-size: .88rem;
 }
 
-body[data-theme="dark"] tbody tr:nth-child(even) {
-  background-color: #20364c;
-}
+/* TABLEAUX SUR TÉLÉPHONE */
 
-body[data-theme="dark"] tbody tr:hover {
-  background-color: #304c64;
-}
-
-body[data-theme="dark"] th {
-  border-bottom-color: #c6a45e;
-}
-
-body[data-theme="dark"] td {
-  color: #edf3f8;
-}
-
-body[data-theme="dark"] .table-container,
-body[data-theme="dark"] .table-wrap,
-body[data-theme="dark"] .candidates-table-wrapper {
-  scrollbar-color: #61788d #172431;
-}
-
-body[data-theme="dark"] button.secondary {
-  border-color: #465a6c;
-  color: #e4edf5;
-  background: #263b4e;
-}
-
-body[data-theme="dark"] button.secondary:hover:not(:disabled) {
-  border-color: var(--gold);
-  background: #354b5e;
-}
-
-body[data-theme="dark"] .empty-state,
-body[data-theme="dark"] .loading-state {
-  border-color: var(--border);
-  background: var(--surface-soft);
-  color: var(--text-muted);
-}
-
-/* Tablettes */
-@media (max-width: 900px) {
-  .workspace-content > .panel {
-    padding: 18px;
-  }
-
-  th,
-  td {
-    padding: 10px;
-  }
-
-  .action-list {
-    gap: 7px;
-  }
-}
-
-/* Téléphones */
-@media (max-width: 700px) {
-  .workspace-content > .panel {
-    padding: 15px 11px;
-  }
-
-  .dashboard-view h2,
-  .teacher-view h2 {
-    font-size: 20px;
-  }
-
-  .dashboard-view h3,
-  .teacher-view h3 {
-    margin-top: 22px;
-    font-size: 16px;
-  }
-
-  .table-container,
-  .table-wrap,
-  .candidates-table-wrapper {
-    margin: 12px 0 18px;
-    border-radius: 8px;
+@media (max-width: 768px) {
+  .panel,
+  .card {
+    padding: 14px;
+    border-radius: 12px;
   }
 
   .table-container table,
   .table-wrap table,
   .candidates-table-wrapper table {
-    min-width: 620px;
+    min-width: 680px;
   }
 
-  th {
-    padding: 10px 9px;
-    font-size: 12px;
-  }
-
-  td {
-    padding: 10px 9px;
-    font-size: 13px;
-  }
-
-  td button {
-    min-height: 36px;
-    font-size: 12px;
-  }
-
-  .action-list {
-    align-items: stretch;
-  }
-
-  .action-list button {
-    flex: 0 1 auto;
-  }
-
-  .message {
+  table th,
+  table td {
     padding: 11px 12px;
+    font-size: .82rem;
+  }
+
+  table th {
+    font-size: .72rem;
   }
 }
 
-/* Très petits écrans */
-@media (max-width: 380px) {
-  .workspace-content > .panel {
-    padding: 13px 9px;
-  }
-
+@media (max-width: 420px) {
   .table-container table,
   .table-wrap table,
   .candidates-table-wrapper table {
-    min-width: 600px;
+    min-width: 680px;
   }
 
-  .action-list button {
-    width: 100%;
+  .panel,
+  .card {
+    padding: 12px;
   }
 }
+
+/* MODE SOMBRE */
+
+body.dark-mode {
+  background: #101b2a !important;
+  color: #e4ebf3;
+}
+
+.dark-mode .panel,
+.dark-mode .card,
+.dark-mode .dashboard-card,
+.dark-mode .stat-card {
+  background: #19283b;
+  border-color: #2b3b50;
+  color: #e4ebf3;
+}
+
+.dark-mode h1,
+.dark-mode h2,
+.dark-mode h3,
+.dark-mode h4 {
+  color: #e5edf7;
+}
+
+.dark-mode .table-container,
+.dark-mode .table-wrap,
+.dark-mode .candidates-table-wrapper,
+.dark-mode table {
+  background: #19283b;
+  border-color: #34445a;
+}
+
+.dark-mode table {
+  color: #e4ebf3;
+}
+
+.dark-mode table th {
+  background: #263b53;
+  color: #e8f0fa;
+}
+
+.dark-mode table td {
+  border-color: #2b3b50;
+}
+
+.dark-mode table tbody tr:nth-child(even) {
+  background: #1d3045;
+}
+
+.dark-mode table tbody tr:hover {
+  background: #294454;
+}
+
+.dark-mode input:not([type="checkbox"]):not([type="radio"]),
+.dark-mode select,
+.dark-mode textarea {
+  background: #19283b;
+  color: #e4ebf3;
+  border-color: #3b4d63;
+}
+
+.dark-mode label {
+  color: #c5d1df;
+}
+
+
 
 
 /* 14. IMPRESSION DES RAPPORTS — À CONSERVER AVEC printReport() */

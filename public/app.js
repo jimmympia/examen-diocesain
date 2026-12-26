@@ -538,13 +538,16 @@ async function loadAdminView(viewId) {
     return;
   }
 
-  if (
-    viewId === "progressView" ||
-    viewId === "adminOverview"
-  ) {
-    await renderProgress(target);
-    return;
-  }
+if (
+  viewId === "progressView" ||
+  viewId === "adminOverview"
+) {
+  await renderProgress(
+    target,
+    viewId === "progressView"
+  );
+  return;
+}
 
   if (viewId === "correctionsView") {
     await renderAdminCorrections(target);
@@ -1911,7 +1914,7 @@ async function renderDeadlines(target) {
   `;
 }
 
-async function renderProgress(target) {
+async function renderProgress(target, showDetails = true) {
   const data = await api("/api/admin/progress");
 
   const assignments = findArray(
@@ -1936,14 +1939,15 @@ async function renderProgress(target) {
   );
 
   target.innerHTML = `
-    <h3>Synthèse</h3>
+  <h3>Synthèse</h3>
 
-    ${renderCards(summary)}
+  ${renderCards(summary)}
 
+  ${showDetails ? `
     <h3>Détail des attributions</h3>
-
     ${renderTable(assignments)}
-  `;
+  ` : ""}
+`;
 }
 
 

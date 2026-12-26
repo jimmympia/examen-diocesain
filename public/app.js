@@ -3021,6 +3021,7 @@ function updateClassOptions(examSelectId, classSelectId) {
   }
 }
 
+
 async function fetchResults(filters) {
   const output = $("resultOutput");
   if (!output) return;
@@ -3028,156 +3029,201 @@ async function fetchResults(filters) {
   output.innerHTML = `
     <p class="help">Chargement des résultats...</p>
   `;
+
   try {
-  const query = new URLSearchParams(filters);
+    const query = new URLSearchParams(filters);
 
-  const data = await api(
-    `/api/admin/results?${query}`
-  );
+    const data = await api(
+      `/api/admin/results?${query}`
+    );
 
-  currentResults = data;
-  currentResultFilters = filters;
+    currentResults = data;
+    currentResultFilters = filters;
 
-  const summary = data.summary || {};
-  const publication = data.publication;
+    const summary = data.summary || {};
+    const publication = data.publication;
+    const results = data.results || [];
 
-  output.innerHTML = `
-    <div id="resultsReport" class="print-report">
+    const resultCards = [
+      ["Candidats", summary.totalCandidates ?? 0],
+      ["Classés", summary.classified ?? 0],
+      ["Non classés", summary.notClassified ?? 0],
+      ["Admis", summary.admitted ?? 0],
+      ["Ayant échoué", summary.failed ?? 0],
+      ["Matières", summary.totalSubjects ?? 0],
+      ["Total coefficients", summary.totalCoefficient ?? 0]
+    ];
 
-      <header class="statistics-header">
-        <div class="statistics-institution">
+    const resultRows = results.map(row => {
+      const decision = String(row.decision || "").toUpperCase();
 
-          <img
-            src="/logo%20cosatho.png"
-            alt="Logo du Collège Saint Thomas de Manjo"
-            class="statistics-logo"
-          >
+      let decisionClass = "result-decision-neutral";
 
-          <div class="statistics-institution-name">
-            <h2>DIOCÈSE DE NKONGSAMBA</h2>
-            <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+      if (decision === "ADMIS") {
+        decisionClass = "result-decision-admitted";
+      } else if (decision === "ÉCHOUE" || decision === "ECHOUE") {
+        decisionClass = "result-decision-failed";
+      } else if (decision === "NON CLASSÉ" || decision === "NON CLASSE") {
+        decisionClass = "result-decision-unclassified";
+      }
+
+      return `
+        <article class="result-card">
+          <div class="result-card-header">
+            <div>
+              <strong>${escapeHtml(row.lastName || "")}
+                ${escapeHtml(row.firstName || "")}
+              </strong>
+              <span class="result-candidate-number">
+                N° ${escapeHtml(row.tableNumber ?? "—")}
+              </span>
+            </div>
+
+            <span class="result-decision ${decisionClass}">
+              ${escapeHtml(row.decision || "—")}
+            </span>
           </div>
 
+          <div class="result-card-details">
+            <div>
+              <span>Moyenne</span>
+              <strong>${escapeHtml(formatValue("average", row.average))}</strong>
+            </div>
+
+            <div>
+              <span>Rang</span>
+              <strong>${escapeHtml(row.rank ?? "—")}</strong>
+            </div>
+
+            <div>
+              <span>Sexe</span>
+              <strong>${escapeHtml(row.sex || "—")}</strong>
+            </div>
+
+            <div>
+              <span>Matières manquantes</span>
+              <strong>${escapeHtml(row.missingCount ?? 0)}</strong>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    output.innerHTML = `
+      <div id="resultsReport" class="print-report">
+
+        <header class="statistics-header">
+          <div class="statistics-institution">
+            <img
+              src="/logo%20cosatho.png"
+              alt="Logo du Collège Saint Thomas de Manjo"
+              class="statistics-logo"
+            >
+
+            <div class="statistics-institution-name">
+              <h2>DIOCÈSE DE NKONGSAMBA</h2>
+              <h3>COLLÈGE SAINT THOMAS DE MANJO</h3>
+            </div>
+          </div>
+          <hr>
+        </header>
+
+        <h3>Synthèse des résultats</h3>
+
+        <div class="results-summary-grid">
+          ${resultCards.map(([label, value]) => `
+            <div class="results-summary-card">
+              <span>${escapeHtml(label)}</span>
+              <strong>${escapeHtml(value)}</strong>
+            </div>
+          `).join("")}
         </div>
-        <hr>
-      </header>
 
-    <h3>Synthèse des résultats</h3>
+        <section class="results-publication-status">
+          <h3>État de la publication</h3>
 
-    ${renderCards([
-      {
-        label: "Candidats",
-        value: summary.totalCandidates
-      },
-      {
-        label: "Classés",
-        value: summary.classified
-      },
-      {
-        label: "Non classés",
-        value: summary.notClassified
-      },
-      {
-        label: "Admis",
-        value: summary.admitted
-      },
-      {
-        label: "Ayant échoué",
-        value: summary.failed
-      },
-      {
-        label: "Matières",
-        value: summary.totalSubjects
-      },
-      {
-        label: "Total coefficients",
-        value: summary.totalCoefficient
-      }
-    ])}
+          ${publication ? `
+            <p>
+              Publication n°
+              <strong>${escapeHtml(publication.publicationNumber)}</strong>
+            </p>
+            <p>
+              Date :
+              ${escapeHtml(formatDate(publication.publishedAt))}
+            </p>
+            <p>${escapeHtml(publication.reason || "")}</p>
+          ` : `
+            <p class="help">
+              Ces résultats ne sont pas encore publiés officiellement.
+            </p>
+          `}
+        </section>
 
-    ${publication ? `
-      <p class="help">
-        Publication n°
-        ${escapeHtml(publication.publicationNumber)}
-        — ${escapeHtml(formatDate(publication.publishedAt))}
-      </p>
+        <button
+          type="button"
+          class="secondary"
+          data-action="print-results"
+        >
+          Imprimer les résultats
+        </button>
 
-      <p>${escapeHtml(publication.reason || "")}</p>
-    ` : `
-      <p class="help">
-        Ces résultats ne sont pas encore publiés officiellement.
-      </p>
-    `}
-    <button
-  type="button"
-  class="secondary"
-  data-action="print-results"
->
-  Imprimer les résultats
-</button>
+        <h3>Résultats individuels</h3>
 
-    <h3>Résultats individuels</h3>
+        <div class="results-individual-list">
+          ${resultRows || `
+            <p class="help">Aucun résultat individuel disponible.</p>
+          `}
+        </div>
 
-    ${renderTable(data.results || [], [
-      "tableNumber",
-      "lastName",
-      "firstName",
-      "sex",
-      "average",
-      "rank",
-      "decision",
-      "missingCount"
-    ])}
+        <section class="results-publication-form">
+          <h3>Publication officielle</h3>
 
-    <h3>Publication officielle</h3>
+          <form id="publishForm">
+            <label for="publishReason">
+              Motif de publication ou republication
+            </label>
 
-    
-<form id="publishForm">
-  <label for="publishReason">
-    Motif de publication ou republication
-  </label>
+            <textarea
+              id="publishReason"
+              name="reason"
+              required
+              minlength="3"
+              maxlength="500"
+            ></textarea>
 
-  <textarea
-    id="publishReason"
-    name="reason"
-    required
-    minlength="3"
-    maxlength="500"
-  ></textarea>
+            <button type="submit">
+              ${publication
+                ? "Republier les résultats"
+                : "Publier les résultats"}
+            </button>
 
-  <button type="submit">
-    ${
-      publication
-        ? "Republier les résultats"
-        : "Publier les résultats"
-  }
-  </button>
+            <div
+              id="publishFormMessage"
+              class="message hidden"
+              role="status"
+              aria-live="polite"
+            ></div>
+          </form>
+        </section>
 
-  <div
-    id="publishFormMessage"
-    class="message hidden"
-    role="status"
-    aria-live="polite">
-  </div>
-</form>
+        <section class="results-history">
+          <h3>Historique des publications</h3>
 
+          <button
+            type="button"
+            class="secondary"
+            data-action="load-history"
+          >
+            Consulter l'historique
+          </button>
 
-    <h3>Historique des publications</h3>
+          <div id="publicationHistory"></div>
+        </section>
 
-    <button
-      type="button"
-      class="secondary"
-      data-action="load-history"
-    >
-      Consulter l'historique
-    </button>
+      </div>
+    `;
 
-        <div id="publicationHistory"></div>
-
-    </div>
-  `;
-
-    } catch (error) {
+  } catch (error) {
     console.error("Erreur de consultation des résultats :", error);
 
     output.innerHTML = `
@@ -3187,7 +3233,7 @@ async function fetchResults(filters) {
       </p>
     `;
   }
-  }
+}
   
 
 async function renderStatistics(target) {

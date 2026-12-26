@@ -1648,7 +1648,7 @@ body[data-print-report] #candidateListReport * {
   body[data-print-report] #resultsReport,
   body[data-print-report] #roomDrawReport,
   body[data-print-report] #candidateListReport {
-    position: absolute !important;
+    position: static !important;
     top: 0 !important;
     left: 0 !important;
     display: block !important;

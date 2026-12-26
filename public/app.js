@@ -4018,6 +4018,7 @@ if (id === "publishForm") {
 
 
 
+
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
@@ -4026,89 +4027,48 @@ function printReport(reportId) {
     return;
   }
 
-  const printWindow = window.open("", "_blank");
+  const view = report.closest(".dashboard-view, .teacher-view");
 
-  if (!printWindow) {
-    showMessage(
-      "Autorisez l'ouverture des fenêtres pour imprimer le rapport.",
-      "error"
-    );
+  if (!view) {
+    showMessage("La section contenant le rapport est introuvable.", "error");
     return;
   }
 
-  const printDocument = printWindow.document;
+  const hiddenAncestors = [];
+  let parent = report;
 
-  printWindow.document.title = "Rapport à imprimer";
+  while (parent && parent !== document.body) {
+    if (parent.classList.contains("hidden")) {
+      hiddenAncestors.push(parent);
+      parent.classList.remove("hidden");
+    }
 
-  // Copier les feuilles de style de l'application.
-  document.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
-    const newLink = printDocument.createElement("link");
-    newLink.rel = "stylesheet";
-    newLink.href = link.href;
-    printDocument.head.appendChild(newLink);
+    parent = parent.parentElement;
+  }
+
+  document.querySelectorAll(".print-active").forEach(element => {
+    element.classList.remove("print-active");
   });
 
-  // Copier les styles intégrés.
-  document.querySelectorAll("style").forEach(style => {
-    const newStyle = printDocument.createElement("style");
-    newStyle.textContent = style.textContent;
-    printDocument.head.appendChild(newStyle);
+  view.classList.add("print-active");
+  document.body.dataset.printReport = reportId;
+
+  const cleanup = () => {
+    document.body.removeAttribute("data-print-report");
+    view.classList.remove("print-active");
+
+    hiddenAncestors.forEach(element => {
+      element.classList.add("hidden");
+    });
+  };
+
+  window.addEventListener("afterprint", cleanup, { once: true });
+
+  requestAnimationFrame(() => {
+    window.print();
   });
-
-  // Ajouter les règles propres à l'impression.
-  const printStyle = printDocument.createElement("style");
-
-  printStyle.textContent = `
-    @page {
-      size: A4 portrait;
-      margin: 15mm;
-    }
-
-    html, body {
-      display: block !important;
-      visibility: visible !important;
-      width: 100% !important;
-      height: auto !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      overflow: visible !important;
-      color: #000 !important;
-      background: #fff !important;
-    }
-
-    #${reportId} {
-      display: block !important;
-      visibility: visible !important;
-      position: static !important;
-      width: 100% !important;
-      height: auto !important;
-      overflow: visible !important;
-      color: #000 !important;
-      background: #fff !important;
-    }
-
-    #${reportId} * {
-      visibility: visible !important;
-    }
-
-    button, .no-print {
-      display: none !important;
-    }
-  `;
-
-  printDocument.head.appendChild(printStyle);
-
-  // Insérer une copie réelle du rapport dans le nouvel onglet.
-  const reportCopy = report.cloneNode(true);
-
-  printDocument.body.appendChild(reportCopy);
-
-  // Laisser le temps aux styles de se charger.
-  setTimeout(() => {
-    printWindow.focus();
-    printWindow.print();
-  }, 1200);
 }
+
 
 
 

@@ -4520,9 +4520,6 @@ document.addEventListener("change", async event => {
 
     const validCount = importedCandidates.length;
 
-console.log("Candidats détectés :", importedCandidates);
-console.log("Nombre de candidats :", validCount);
-
     preview.innerHTML = `
       <p>
         <strong>${importedCandidates.length}</strong>

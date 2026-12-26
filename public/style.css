@@ -2536,3 +2536,120 @@ footer {
   }
 }
 
+
+/* Gestion des candidats : fiches et filtres */
+
+.candidate-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.candidate-filters input,
+.candidate-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.candidate-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.candidate-filter-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.candidate-filter-result button {
+  padding: 8px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.candidate-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 280px), 1fr)
+  );
+  gap: 10px;
+}
+
+.candidate-card {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 11px;
+  background: var(--surface, #fff);
+}
+
+.candidate-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.candidate-card-heading strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.candidate-card-heading p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.candidate-card-table {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text-muted, #64748b);
+}
+
+.candidate-card-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border, #d7dee8);
+  font-size: 12px;
+}
+
+.candidate-active {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.candidate-inactive {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .candidate-filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

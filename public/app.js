@@ -1931,6 +1931,7 @@ async function renderDeadlines(target) {
   `;
 }
 
+
 async function renderProgress(target, showDetails = true) {
   const data = await api("/api/admin/progress");
 
@@ -1944,42 +1945,106 @@ async function renderProgress(target, showDetails = true) {
   const summary = Object.entries(totals).map(
     ([key, value]) => ({
       label: fieldLabels[key] || ({
-  assignment: "Nombre d'attributions",
-  assignments: "Nombre d'attributions",
-  expected_marks: "Notes attendues",
-  entered_marks: "Notes saisies",
-  missing_marks: "Notes manquantes",
-  progress_percentage: "Pourcentage de progression"
-}[key] || key),
+        assignment: "Nombre d'attributions",
+        assignments: "Nombre d'attributions",
+        expected_marks: "Notes attendues",
+        entered_marks: "Notes saisies",
+        missing_marks: "Notes manquantes",
+        progress_percentage: "Pourcentage de progression"
+      }[key] || key),
       value
     })
   );
 
+  const getValue = (row, key) => {
+    const value = row[key];
+    return value === null || value === undefined || value === ""
+      ? "Non renseigné"
+      : value;
+  };
+
+  const getNumber = value => {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  };
+
   target.innerHTML = `
-  <h3>Synthèse</h3>
+    <h3>Synthèse</h3>
 
-  ${renderCards(summary)}
+    ${renderCards(summary)}
 
-  ${showDetails ? `
-    <h3>Détail des attributions</h3>
-    <div class="progress-table">
-  ${renderTable(assignments, [
-  "session_name",
-  "exam_name",
-  "class_name",
-  "subject_name",
-  "teacher_name",
-  "expected_marks",
-  "entered_marks",
-  "missing_marks",
-  "progress_percentage",
-  "deadline_status",
-  "effective_closing_at"
-])}
-</div>
-  ` : ""}
-`;
+    ${showDetails ? `
+      <h3>Détail des attributions</h3>
+
+      <div class="progress-list">
+        ${assignments.length ? assignments.map(row => {
+          const expected = getNumber(row.expected_marks);
+          const entered = getNumber(row.entered_marks);
+          const missing = getNumber(row.missing_marks);
+
+          const percentage = Math.max(
+            0,
+            Math.min(100, getNumber(row.progress_percentage))
+          );
+
+          return `
+            <article class="progress-card">
+              <div class="progress-card-heading">
+                <div>
+                  <strong>
+                    ${escapeHtml(getValue(row, "exam_name"))}
+                    — ${escapeHtml(getValue(row, "class_name"))}
+                  </strong>
+
+                  <p>
+                    ${escapeHtml(getValue(row, "subject_name"))}
+                  </p>
+                </div>
+
+                <span class="progress-card-percent">
+                  ${percentage} %
+                </span>
+              </div>
+
+              <div class="progress-card-teacher">
+                Enseignant :
+                ${escapeHtml(getValue(row, "teacher_name"))}
+              </div>
+
+              <div class="progress-card-bar">
+                <div style="width: ${percentage}%"></div>
+              </div>
+
+              <div class="progress-card-stats">
+                <span>
+                  ${entered} / ${expected} notes saisies
+                </span>
+
+                <span>
+                  ${missing} restantes
+                </span>
+              </div>
+
+              <div class="progress-card-footer">
+                <span>
+                  ${escapeHtml(getValue(row, "deadline_status"))}
+                </span>
+
+                <span>
+                  Clôture :
+                  ${escapeHtml(getValue(row, "effective_closing_at"))}
+                </span>
+              </div>
+            </article>
+          `;
+        }).join("") : `
+          <p class="help">Aucune attribution disponible.</p>
+        `}
+      </div>
+    ` : ""}
+  `;
 }
+
 
 
 async function renderAdminCorrections(target) {

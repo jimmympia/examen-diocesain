@@ -1404,41 +1404,58 @@ if (deletedRows.length !== 1) {
         assignments
       );
 
-      // Validation définitive et journalisation.
-      const updateResult = await db.prepare(`
-  UPDATE room_draws
-  SET
-    status = 'frozen',
-    frozen_by = ?,
-    frozen_at = CURRENT_TIMESTAMP
-  WHERE id = ?
-    AND status = 'draft'
-`).bind(userId, drawId).run();
+    
+      // Validation définitive et journalisation atomiques.
+      const batchResults = await db.batch([
+        db.prepare(`
+          UPDATE room_draws
+          SET
+            status = 'frozen',
+            frozen_by = ?,
+            frozen_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+            AND status = 'draft'
+        `).bind(userId, drawId),
 
-if (Number(updateResult.meta?.changes) !== 1) {
-  return jsonResponse({
-    error: "Ce tirage a déjà été validé ou son état a changé. Recharge la page."
-  }, 409);
-}
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            ?, ?, 'room_draw', ?, ?, ?
+          WHERE changes() = 1
+        `).bind(
+          userId,
+          "ROOM_DRAW_FROZEN",
+          drawId,
+          JSON.stringify({
+            sessionId: draw.session_id,
+            isGlobal: Number(draw.is_global) === 1,
+            candidateCount: candidates.length,
+            benchCount: new Set(
+              assignments.map(item =>
+                `${item.room_number}-${item.bench_number}`
+              )
+            ).size,
+            spacing
+          }),
+          ipAddress
+        )
+      ]);
 
-await createAuditStatement(
-  db,
-  userId,
-  "ROOM_DRAW_FROZEN",
-  drawId,
-  {
-    sessionId: draw.session_id,
-    isGlobal: Number(draw.is_global) === 1,
-    candidateCount: candidates.length,
-    benchCount: new Set(
-      assignments.map(item =>
-        `${item.room_number}-${item.bench_number}`
-      )
-    ).size,
-    spacing
-  },
-  ipAddress
-).run();
+      if (
+        Number(batchResults[0]?.meta?.changes) !== 1
+      ) {
+        return jsonResponse({
+          error: "Ce tirage a déjà été validé ou son état a changé. Recharge la page."
+        }, 409);
+      }
+
 
       const updatedDraw = await db.prepare(`
         SELECT

@@ -3074,3 +3074,55 @@ body.dark th {
   color: #e2cfaa !important;
 }
 
+
+/* CORRECTION CIBLÉE DE L'IMPRESSION DES RAPPORTS */
+
+@media print {
+  html,
+  body,
+  #dashboardPanel,
+  #adminDashboard,
+  .workspace-content {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body[data-print-report] .dashboard-view:not(.print-active) {
+    display: none !important;
+  }
+
+  body[data-print-report] .dashboard-view.print-active {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body[data-print-report] #statisticsReport,
+  body[data-print-report] #resultsReport,
+  body[data-print-report] #roomDrawReport,
+  body[data-print-report] #candidateListReport {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+
+  body[data-print-report] .dashboard-view.print-active * {
+    visibility: visible !important;
+  }
+}
+

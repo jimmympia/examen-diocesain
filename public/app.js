@@ -4019,6 +4019,7 @@ if (id === "publishForm") {
 
 
 
+
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
@@ -4034,31 +4035,102 @@ function printReport(reportId) {
     return;
   }
 
-  const hiddenAncestors = [];
-  let parent = report;
+  const savedElements = [];
+  let element = report;
 
-  while (parent && parent !== document.body) {
-    if (parent.classList.contains("hidden")) {
-      hiddenAncestors.push(parent);
-      parent.classList.remove("hidden");
-    }
+  // Sauvegarder les états de tous les parents du rapport.
+  while (element && element !== document.documentElement) {
+    savedElements.push({
+      element,
+      className: element.getAttribute("class"),
+      style: element.getAttribute("style")
+    });
 
-    parent = parent.parentElement;
+    element.classList.remove("hidden");
+
+    element.style.setProperty("display", "block", "important");
+    element.style.setProperty("visibility", "visible", "important");
+    element.style.setProperty("position", "static", "important");
+    element.style.setProperty("height", "auto", "important");
+    element.style.setProperty("max-height", "none", "important");
+    element.style.setProperty("overflow", "visible", "important");
+
+    element = element.parentElement;
   }
 
-  document.querySelectorAll(".print-active").forEach(element => {
-    element.classList.remove("print-active");
+  document.querySelectorAll(".print-active").forEach(item => {
+    item.classList.remove("print-active");
   });
 
   view.classList.add("print-active");
   document.body.dataset.printReport = reportId;
 
+  report.style.setProperty("display", "block", "important");
+  report.style.setProperty("visibility", "visible", "important");
+
+  report.querySelectorAll("*").forEach(item => {
+    item.style.setProperty("visibility", "visible", "important");
+  });
+
+  const printStyle = document.createElement("style");
+  printStyle.id = "temporary-print-override";
+
+  printStyle.textContent = `
+    @media print {
+      html, body {
+        display: block !important;
+        visibility: visible !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+
+      body * {
+        visibility: visible !important;
+      }
+
+      body[data-print-report] .dashboard-view:not(.print-active),
+      body[data-print-report] .teacher-view:not(.print-active) {
+        display: none !important;
+      }
+
+      body[data-print-report] #${reportId} {
+        display: block !important;
+        visibility: visible !important;
+        position: static !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        color: #000 !important;
+        background: #fff !important;
+      }
+
+      body[data-print-report] button,
+      body[data-print-report] .no-print {
+        display: none !important;
+      }
+    }
+  `;
+
+  document.head.appendChild(printStyle);
+
   const cleanup = () => {
     document.body.removeAttribute("data-print-report");
     view.classList.remove("print-active");
 
-    hiddenAncestors.forEach(element => {
-      element.classList.add("hidden");
+    printStyle.remove();
+
+    savedElements.forEach(saved => {
+      if (saved.className === null) {
+        saved.element.removeAttribute("class");
+      } else {
+        saved.element.setAttribute("class", saved.className);
+      }
+
+      if (saved.style === null) {
+        saved.element.removeAttribute("style");
+      } else {
+        saved.element.setAttribute("style", saved.style);
+      }
     });
   };
 

@@ -3026,10 +3026,22 @@ function updateClassOptions(examSelectId, classSelectId) {
         
 function renderPrintableResults(data) {
   const results = data.results || [];
-  const assignments = data.assignments || [];
+const assignments = data.assignments || [];
+
+// Exclure les non-classés et trier par ordre de mérite.
+const classifiedResults = results
+  .filter(candidate =>
+    candidate.rank !== null &&
+    candidate.rank !== undefined &&
+    candidate.decision !== "NON CLASSÉ" &&
+    candidate.decision !== "NON CLASSE"
+  )
+  .sort((a, b) =>
+    Number(a.rank) - Number(b.rank)
+  );
 
   // Priorité aux matières enregistrées dans les résultats historiques.
-  const firstCandidateWithMarks = results.find(
+  const firstCandidateWithMarks = const firstCandidateWithMarks = classifiedResults.find(
     candidate =>
       Array.isArray(candidate.marks) &&
       candidate.marks.length > 0
@@ -3059,7 +3071,13 @@ function renderPrintableResults(data) {
     `;
   }
 
-  if (!results.length) {
+  if (!classifiedResults.length) {
+  return `
+    <p class="help">
+      Aucun candidat classé disponible pour l'impression.
+    </p>
+  `;
+}
     return `
       <p class="help">
         Aucun candidat disponible pour l'impression.
@@ -3169,10 +3187,9 @@ function renderPrintableResults(data) {
       </div>
 
       <div class="print-results-summary">
-        <p>Effectif : ${escapeHtml(data.summary?.totalCandidates ?? 0)}</p>
-        <p>Admis : ${escapeHtml(data.summary?.admitted ?? 0)}</p>
-        <p>Échoués : ${escapeHtml(data.summary?.failed ?? 0)}</p>
-        <p>Non classés : ${escapeHtml(data.summary?.notClassified ?? 0)}</p>
+        <p>Candidats classés : ${classifiedResults.length}</p>
+<p>Admis : ${escapeHtml(data.summary?.admitted ?? 0)}</p>
+<p>Échoués : ${escapeHtml(data.summary?.failed ?? 0)}</p>
       </div>
 
       <div class="print-results-signatures">

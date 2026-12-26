@@ -1622,20 +1622,27 @@ body[data-theme="dark"] a {
     display: none !important;
   }
 
-  body[data-print-report] * {
-    visibility: hidden !important;
-  }
+  body[data-print-report="statisticsReport"] > *:not(#statisticsReport),
+body[data-print-report="resultsReport"] > *:not(#resultsReport),
+body[data-print-report="roomDrawReport"] > *:not(#roomDrawReport),
+body[data-print-report="candidateListReport"] > *:not(#candidateListReport) {
+  display: none !important;
+}
 
-  body[data-print-report] #statisticsReport,
-  body[data-print-report] #resultsReport,
-  body[data-print-report] #roomDrawReport,
-  body[data-print-report] #candidateListReport,
-  body[data-print-report] #statisticsReport *,
-  body[data-print-report] #resultsReport *,
-  body[data-print-report] #roomDrawReport *,
-  body[data-print-report] #candidateListReport * {
-    visibility: visible !important;
-  }
+body[data-print-report] #statisticsReport,
+body[data-print-report] #resultsReport,
+body[data-print-report] #roomDrawReport,
+body[data-print-report] #candidateListReport {
+  display: block !important;
+  visibility: visible !important;
+}
+
+body[data-print-report] #statisticsReport *,
+body[data-print-report] #resultsReport *,
+body[data-print-report] #roomDrawReport *,
+body[data-print-report] #candidateListReport * {
+  visibility: visible !important;
+}
 
   body[data-print-report] #statisticsReport,
   body[data-print-report] #resultsReport,

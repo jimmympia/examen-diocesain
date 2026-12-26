@@ -1892,6 +1892,67 @@ footer {
 }
 
 
+/* =========================================================
+   13 SEXIES — TABLEAUX PROFESSIONNELS
+   Affichage sur une seule ligne dans les cellules
+   ========================================================= */
+
+@media screen {
+  /* Conteneurs des tableaux */
+  #dashboardPanel .table-container,
+  #dashboardPanel .table-wrap,
+  #dashboardPanel .candidates-table-wrapper {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 10px;
+  }
+
+  /* Structure des tableaux */
+  #dashboardPanel table {
+    width: 100%;
+    min-width: max-content;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  /* Cellules : aucune coupure de ligne */
+  #dashboardPanel table th,
+  #dashboardPanel table td {
+    white-space: nowrap !important;
+    vertical-align: middle;
+    padding: 12px 15px;
+  }
+
+  /* En-têtes */
+  #dashboardPanel table th {
+    font-weight: 750;
+    letter-spacing: .02em;
+  }
+
+  /* Boutons dans les tableaux */
+  #dashboardPanel table button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Espacement et lisibilité */
+  #dashboardPanel table tbody tr {
+    transition: background-color .18s ease;
+  }
+
+  #dashboardPanel table tbody tr:hover {
+    background-color: rgba(22, 140, 131, .055);
+  }
+
+  /* Mode sombre */
+  .dark-mode #dashboardPanel table tbody tr:hover {
+    background-color: rgba(54, 181, 164, .09);
+  }
+}
+
 
 
 

@@ -4016,6 +4016,7 @@ if (id === "publishForm") {
 }
 }
 
+
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
@@ -4027,14 +4028,36 @@ function printReport(reportId) {
     return;
   }
 
-  // Retirer une éventuelle ancienne sélection.
+  // Retrouver la vue qui contient le rapport.
+  const reportView = report.closest(
+    ".dashboard-view, .teacher-view"
+  );
+
+  // Nettoyer une ancienne sélection.
   delete document.body.dataset.printReport;
+
+  document
+    .querySelectorAll(
+      ".dashboard-view.print-active, .teacher-view.print-active"
+    )
+    .forEach(view => {
+      view.classList.remove("print-active");
+    });
 
   // Sélectionner le rapport demandé.
   document.body.dataset.printReport = reportId;
 
+  // Afficher la vue contenant le rapport.
+  if (reportView) {
+    reportView.classList.add("print-active");
+  }
+
   const cleanup = () => {
     delete document.body.dataset.printReport;
+
+    if (reportView) {
+      reportView.classList.remove("print-active");
+    }
   };
 
   window.addEventListener(
@@ -4048,6 +4071,7 @@ function printReport(reportId) {
     window.print();
   });
 }
+
 
 
 

@@ -2652,4 +2652,108 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+/* Gestion des enseignants : fiches et filtres */
+
+.teacher-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.teacher-filters input,
+.teacher-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.teacher-filter-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.teacher-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 280px), 1fr)
+  );
+  gap: 12px;
+}
+
+.teacher-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border, #d7dee8);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.teacher-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.teacher-card-heading strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.teacher-card-heading p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  overflow-wrap: anywhere;
+}
+
+.teacher-card-info {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.teacher-active {
+  color: #15803d;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.teacher-inactive {
+  color: #b91c1c;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.teacher-card-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #d7dee8);
+}
+
+.teacher-card-actions button {
+  width: 100%;
+}
+
+@media (max-width: 480px) {
+  .teacher-card-heading {
+    flex-direction: column;
+  }
+}
 

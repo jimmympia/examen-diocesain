@@ -3382,3 +3382,141 @@ footer {
 }
 
 
+/* =====================================================
+   RELEVÉ COLLECTIF DES RÉSULTATS — IMPRESSION
+   ===================================================== */
+
+.results-print-table {
+  margin-top: 20px;
+}
+
+.print-results-sheet {
+  width: 100%;
+  color: #111;
+  background: #fff;
+  font-size: 11px;
+}
+
+.print-results-sheet > h3 {
+  text-align: center;
+  margin: 18px 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.print-results-information {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 18px;
+  margin-bottom: 14px;
+}
+
+.print-results-information p {
+  margin: 3px 0;
+}
+
+.print-results-table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.print-results-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 10px;
+}
+
+.print-results-table th,
+.print-results-table td {
+  border: 1px solid #333;
+  padding: 5px 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.print-results-table th {
+  background: #e8edf3;
+  font-weight: 700;
+}
+
+.print-results-table th small {
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.print-results-table .print-candidate-name {
+  text-align: left;
+  min-width: 130px;
+  font-weight: 600;
+}
+
+.print-results-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 18px;
+  margin-top: 14px;
+  padding: 10px;
+  border: 1px solid #333;
+  font-weight: 700;
+}
+
+.print-results-summary p {
+  margin: 0;
+}
+
+.print-results-signatures {
+  display: flex;
+  justify-content: space-between;
+  gap: 30px;
+  margin-top: 55px;
+  text-align: center;
+  font-weight: 700;
+}
+
+@media print {
+  .results-individual-list,
+  .results-summary-grid,
+  .results-publication-status,
+  .results-publication-form,
+  .results-history,
+  #resultsReport > button {
+    display: none !important;
+  }
+
+  .results-print-table {
+    display: block !important;
+    margin-top: 0;
+  }
+
+  .print-results-table-container {
+    overflow: visible !important;
+  }
+
+  .print-results-table {
+    width: 100%;
+    font-size: 8px;
+  }
+
+  .print-results-table th,
+  .print-results-table td {
+    padding: 3px 2px;
+  }
+
+  .print-results-sheet {
+    font-size: 9px;
+  }
+
+  .print-results-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-results-signatures {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+

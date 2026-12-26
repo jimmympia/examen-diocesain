@@ -858,6 +858,7 @@ async function renderTeachers(target) {
 
 
 
+
 async function renderAcademics(target) {
   await loadAcademicData();
 
@@ -877,51 +878,43 @@ async function renderAcademics(target) {
 
       <button type="submit">Créer la matière</button>
 
-<div
-  id="subjectFormMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
+      <div
+        id="subjectFormMessage"
+        class="message hidden"
+        role="status"
+        aria-live="polite">
+      </div>
     </form>
 
-    <h3>Matières</h3>
+    <h3>Matières enregistrées</h3>
 
-    ${renderTable(
-      currentSubjects,
-      ["name", "is_active"]
-    )}
+    <div class="academic-filters">
+      <input
+        type="search"
+        id="subjectSearch"
+        placeholder="Rechercher une matière..."
+        aria-label="Rechercher une matière"
+      >
 
-    
-${currentSubjects.map(row => `
-  <div class="action-list">
-    <span>${escapeHtml(row.name)}</span>
+      <select id="subjectStatusFilter">
+        <option value="all">Tous les statuts</option>
+        <option value="active">Matières actives</option>
+        <option value="inactive">Matières désactivées</option>
+      </select>
 
-    <button
-      type="button"
-      class="secondary"
-      data-action="subject-status"
-      data-id="${escapeHtml(row.id)}"
-      data-active="${
-        Number(row.is_active) === 1 ? "false" : "true"
-      }"
-    >
-      ${
-        Number(row.is_active) === 1
-          ? "Désactiver"
-          : "Activer"
-      }
-    </button>
+      <div class="academic-filter-result">
+        <span id="subjectCount"></span>
 
-    <div
-      id="subjectStatusMessage${escapeHtml(row.id)}"
-      class="message hidden"
-      role="status"
-      aria-live="polite">
+        <button
+          type="button"
+          class="secondary"
+          id="subjectReset">
+          Réinitialiser
+        </button>
+      </div>
     </div>
-  </div>
-`).join("")}
 
+    <div id="subjectList" class="subject-list"></div>
 
     <h3>Créer une attribution</h3>
 
@@ -991,26 +984,250 @@ ${currentSubjects.map(row => `
 
       <button type="submit">Créer l'attribution</button>
 
-<div
-  id="assignmentFormMessage"
-  class="message hidden"
-  role="status"
-  aria-live="polite">
-</div>
+      <div
+        id="assignmentFormMessage"
+        class="message hidden"
+        role="status"
+        aria-live="polite">
+      </div>
     </form>
 
     <h3>Attributions existantes</h3>
 
-    ${renderTable(currentAssignments, [
-      "session_name",
-      "exam_name",
-      "class_name",
-      "subject_name",
-      "teacher_name",
-      "coefficient"
-    ])}
+    <div class="academic-filters">
+      <input
+        type="search"
+        id="assignmentSearch"
+        placeholder="Rechercher une matière, classe ou enseignant..."
+        aria-label="Rechercher une attribution"
+      >
+
+      <select id="assignmentExamFilter">
+        <option value="all">Tous les examens</option>
+        ${uniqueValues(
+          currentAssignments,
+          "exam_name"
+        ).map(value => `
+          <option value="${escapeHtml(value)}">
+            ${escapeHtml(value)}
+          </option>
+        `).join("")}
+      </select>
+
+      <select id="assignmentClassFilter">
+        <option value="all">Toutes les classes</option>
+        ${uniqueValues(
+          currentAssignments,
+          "class_name"
+        ).map(value => `
+          <option value="${escapeHtml(value)}">
+            ${escapeHtml(value)}
+          </option>
+        `).join("")}
+      </select>
+
+      <div class="academic-filter-result">
+        <span id="assignmentCount"></span>
+
+        <button
+          type="button"
+          class="secondary"
+          id="assignmentReset">
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+
+    <div id="assignmentList" class="assignment-list"></div>
   `;
+
+  const subjectList = target.querySelector("#subjectList");
+  const subjectSearch = target.querySelector("#subjectSearch");
+  const subjectStatusFilter =
+    target.querySelector("#subjectStatusFilter");
+  const subjectCount = target.querySelector("#subjectCount");
+  const subjectReset = target.querySelector("#subjectReset");
+
+  const assignmentList =
+    target.querySelector("#assignmentList");
+  const assignmentSearch =
+    target.querySelector("#assignmentSearch");
+  const assignmentExamFilter =
+    target.querySelector("#assignmentExamFilter");
+  const assignmentClassFilter =
+    target.querySelector("#assignmentClassFilter");
+  const assignmentCount =
+    target.querySelector("#assignmentCount");
+  const assignmentReset =
+    target.querySelector("#assignmentReset");
+
+  function renderSubjects() {
+    const query = subjectSearch.value.trim().toLowerCase();
+    const status = subjectStatusFilter.value;
+
+    const filtered = currentSubjects.filter(row => {
+      const name = String(row.name || "").toLowerCase();
+      const active = Number(row.is_active) === 1;
+
+      return (
+        name.includes(query) &&
+        (
+          status === "all" ||
+          (status === "active" && active) ||
+          (status === "inactive" && !active)
+        )
+      );
+    });
+
+    subjectCount.textContent =
+      `${filtered.length} matière(s) affichée(s) sur ${currentSubjects.length}`;
+
+    if (!filtered.length) {
+      subjectList.innerHTML = `
+        <p class="help">
+          Aucune matière ne correspond à cette recherche.
+        </p>
+      `;
+      return;
+    }
+
+    subjectList.innerHTML = filtered.map(row => {
+      const active = Number(row.is_active) === 1;
+
+      return `
+        <article class="subject-card">
+
+          <div class="subject-card-heading">
+            <strong>${escapeHtml(row.name || "")}</strong>
+
+            <span class="${
+              active ? "subject-active" : "subject-inactive"
+            }">
+              ${active ? "Active" : "Désactivée"}
+            </span>
+          </div>
+
+          <div class="subject-card-actions">
+            <button
+              type="button"
+              class="secondary"
+              data-action="subject-status"
+              data-id="${escapeHtml(row.id)}"
+              data-active="${active ? "false" : "true"}"
+            >
+              ${active ? "Désactiver" : "Activer"}
+            </button>
+
+            <div
+              id="subjectStatusMessage${escapeHtml(row.id)}"
+              class="message hidden"
+              role="status"
+              aria-live="polite">
+            </div>
+          </div>
+
+        </article>
+      `;
+    }).join("");
+  }
+
+  function renderAssignments() {
+    const query = assignmentSearch.value.trim().toLowerCase();
+    const exam = assignmentExamFilter.value;
+    const className = assignmentClassFilter.value;
+
+    const filtered = currentAssignments.filter(row => {
+      const searchable = [
+        row.session_name,
+        row.exam_name,
+        row.class_name,
+        row.subject_name,
+        row.teacher_name,
+        row.coefficient
+      ].join(" ").toLowerCase();
+
+      return (
+        searchable.includes(query) &&
+        (exam === "all" || row.exam_name === exam) &&
+        (className === "all" || row.class_name === className)
+      );
+    });
+
+    assignmentCount.textContent =
+      `${filtered.length} attribution(s) affichée(s) sur ${currentAssignments.length}`;
+
+    if (!filtered.length) {
+      assignmentList.innerHTML = `
+        <p class="help">
+          Aucune attribution ne correspond à cette recherche.
+        </p>
+      `;
+      return;
+    }
+
+    assignmentList.innerHTML = filtered.map(row => `
+      <article class="assignment-card">
+
+        <div class="assignment-card-heading">
+          <strong>${escapeHtml(row.subject_name || "")}</strong>
+
+          <span class="assignment-coefficient">
+            Coefficient :
+            ${escapeHtml(row.coefficient ?? "")}
+          </span>
+        </div>
+
+        <div class="assignment-card-details">
+          <div>
+            <span class="assignment-detail-label">Session</span>
+            <strong>${escapeHtml(row.session_name || "")}</strong>
+          </div>
+
+          <div>
+            <span class="assignment-detail-label">Examen</span>
+            <strong>${escapeHtml(row.exam_name || "")}</strong>
+          </div>
+
+          <div>
+            <span class="assignment-detail-label">Classe</span>
+            <strong>${escapeHtml(row.class_name || "")}</strong>
+          </div>
+
+          <div>
+            <span class="assignment-detail-label">Responsable</span>
+            <strong>${escapeHtml(row.teacher_name || "")}</strong>
+          </div>
+        </div>
+
+      </article>
+    `).join("");
+  }
+
+  subjectSearch.addEventListener("input", renderSubjects);
+  subjectStatusFilter.addEventListener("change", renderSubjects);
+
+  subjectReset.addEventListener("click", () => {
+    subjectSearch.value = "";
+    subjectStatusFilter.value = "all";
+    renderSubjects();
+  });
+
+  assignmentSearch.addEventListener("input", renderAssignments);
+  assignmentExamFilter.addEventListener("change", renderAssignments);
+  assignmentClassFilter.addEventListener("change", renderAssignments);
+
+  assignmentReset.addEventListener("click", () => {
+    assignmentSearch.value = "";
+    assignmentExamFilter.value = "all";
+    assignmentClassFilter.value = "all";
+    renderAssignments();
+  });
+
+  renderSubjects();
+  renderAssignments();
 }
+
+      
 
 
 async function renderCandidates(target) {

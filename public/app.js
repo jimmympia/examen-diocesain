@@ -3590,7 +3590,7 @@ async function handleFormSubmit(event) {
     return;
   }
 }
-}
+
 
   if (id === "candidateForm") {
   event.preventDefault();

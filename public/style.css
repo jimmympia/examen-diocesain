@@ -1695,6 +1695,241 @@ footer {
 }
 
 
+/* =========================================================
+   13 QUINQUIES — TABLEAU DE BORD ET CARTES
+   ========================================================= */
+
+/* CONTENEURS DE SYNTHÈSE */
+
+#adminSummary,
+#teacherAssignmentsContent,
+#statisticsContent,
+#progressContent {
+  min-width: 0;
+  width: 100%;
+}
+
+#adminSummary,
+#statisticsContent {
+  display: block;
+}
+
+/* CARTES STATISTIQUES */
+
+#adminSummary .stat-card,
+#adminSummary .dashboard-card,
+#adminSummary .summary-card,
+#statisticsContent .stat-card,
+#statisticsContent .dashboard-card,
+#statisticsContent .summary-card {
+  background: #ffffff;
+  border: 1px solid #e6ecf2;
+  border-radius: 13px;
+  padding: 19px;
+  box-shadow: 0 3px 12px rgba(20, 45, 78, .045);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+#adminSummary .stat-card:hover,
+#adminSummary .dashboard-card:hover,
+#adminSummary .summary-card:hover,
+#statisticsContent .stat-card:hover,
+#statisticsContent .dashboard-card:hover,
+#statisticsContent .summary-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(20, 45, 78, .08);
+}
+
+/* CHIFFRES IMPORTANTS */
+
+#adminSummary .stat-value,
+#adminSummary .stat-number,
+#statisticsContent .stat-value,
+#statisticsContent .stat-number {
+  color: #142d4e;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* LIBELLÉS */
+
+#adminSummary .stat-label,
+#adminSummary .stat-title,
+#statisticsContent .stat-label,
+#statisticsContent .stat-title {
+  color: #718096;
+  font-size: .77rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* GRILLES STATISTIQUES */
+
+#adminSummary .stats-grid,
+#adminSummary .statistics-grid,
+#statisticsContent .stats-grid,
+#statisticsContent .statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 15px 0 22px;
+}
+
+#adminSummary .stats-grid > *,
+#adminSummary .statistics-grid > *,
+#statisticsContent .stats-grid > *,
+#statisticsContent .statistics-grid > * {
+  min-width: 0;
+}
+
+/* TITRES DES SECTIONS */
+
+#adminSummary h3,
+#statisticsContent h3,
+#progressContent h3 {
+  color: #193858;
+  font-size: 1rem;
+  font-weight: 750;
+  margin: 23px 0 12px;
+}
+
+/* BLOCS DE CONTENU */
+
+#adminSummary .summary-section,
+#statisticsContent .statistics-section {
+  background: #f8fafc;
+  border: 1px solid #e8edf3;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+/* INDICATEURS DE PROGRESSION */
+
+#progressContent progress {
+  width: 100%;
+  height: 9px;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  accent-color: #168c83;
+}
+
+#progressContent progress::-webkit-progress-bar {
+  background: #e8edf3;
+  border-radius: 20px;
+}
+
+#progressContent progress::-webkit-progress-value {
+  background: #168c83;
+  border-radius: 20px;
+}
+
+/* TABLEAUX DE STATISTIQUES */
+
+#adminSummary table,
+#statisticsContent table,
+#progressContent table {
+  margin-top: 12px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* ESPACEMENT DES FORMULAIRES ET FILTRES */
+
+#adminSummary form,
+#statisticsContent form,
+#progressContent form {
+  margin-bottom: 20px;
+}
+
+#adminSummary form > *,
+#statisticsContent form > *,
+#progressContent form > * {
+  margin-bottom: 9px;
+}
+
+/* CARTES EN MODE SOMBRE */
+
+.dark-mode #adminSummary .stat-card,
+.dark-mode #adminSummary .dashboard-card,
+.dark-mode #adminSummary .summary-card,
+.dark-mode #statisticsContent .stat-card,
+.dark-mode #statisticsContent .dashboard-card,
+.dark-mode #statisticsContent .summary-card {
+  background: #19283b;
+  border-color: #304158;
+}
+
+.dark-mode #adminSummary .stat-value,
+.dark-mode #adminSummary .stat-number,
+.dark-mode #statisticsContent .stat-value,
+.dark-mode #statisticsContent .stat-number {
+  color: #e5edf7;
+}
+
+.dark-mode #adminSummary .stat-label,
+.dark-mode #adminSummary .stat-title,
+.dark-mode #statisticsContent .stat-label,
+.dark-mode #statisticsContent .stat-title {
+  color: #aab9ca;
+}
+
+.dark-mode #adminSummary .summary-section,
+.dark-mode #statisticsContent .statistics-section {
+  background: #152338;
+  border-color: #304158;
+}
+
+.dark-mode #adminSummary h3,
+.dark-mode #statisticsContent h3,
+.dark-mode #progressContent h3 {
+  color: #dce8f5;
+}
+
+/* TABLETTE */
+
+@media (max-width: 900px) {
+  #adminSummary .stats-grid,
+  #adminSummary .statistics-grid,
+  #statisticsContent .stats-grid,
+  #statisticsContent .statistics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* TÉLÉPHONE */
+
+@media (max-width: 480px) {
+  #adminSummary .stats-grid,
+  #adminSummary .statistics-grid,
+  #statisticsContent .stats-grid,
+  #statisticsContent .statistics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  #adminSummary .stat-card,
+  #adminSummary .dashboard-card,
+  #adminSummary .summary-card,
+  #statisticsContent .stat-card,
+  #statisticsContent .dashboard-card,
+  #statisticsContent .summary-card {
+    padding: 12px;
+  }
+
+  #adminSummary .stat-value,
+  #adminSummary .stat-number,
+  #statisticsContent .stat-value,
+  #statisticsContent .stat-number {
+    font-size: 1.45rem;
+  }
+}
+
+
 /* 14. IMPRESSION DES RAPPORTS — À CONSERVER AVEC printReport() */
 
 

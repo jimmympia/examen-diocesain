@@ -1962,7 +1962,8 @@ async function renderProgress(target, showDetails = true) {
 
   ${showDetails ? `
     <h3>Détail des attributions</h3>
-    ${renderTable(assignments, [
+    <div class="progress-table">
+  ${renderTable(assignments, [
   "session_name",
   "exam_name",
   "class_name",
@@ -1975,6 +1976,7 @@ async function renderProgress(target, showDetails = true) {
   "deadline_status",
   "effective_closing_at"
 ])}
+</div>
   ` : ""}
 `;
 }

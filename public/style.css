@@ -862,6 +862,329 @@ body[data-theme="dark"] #statisticsFilterForm {
   }
 }
 
+/* =========================================================
+   13 TER — HARMONISATION GÉNÉRALE DE L'INTERFACE
+   Tableaux, formulaires, boutons, listes et affichage mobile
+   ========================================================= */
+
+/* Éviter les débordements dans toutes les rubriques */
+.workspace,
+.workspace-content,
+.workspace-content > *,
+.dashboard-view,
+.teacher-view,
+.panel,
+form {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workspace-content {
+  overflow-wrap: anywhere;
+}
+
+/* Titres et organisation des rubriques */
+.dashboard-view h2,
+.teacher-view h2 {
+  line-height: 1.35;
+}
+
+.dashboard-view h3,
+.teacher-view h3 {
+  scroll-margin-top: 15px;
+}
+
+.dashboard-view p,
+.teacher-view p {
+  line-height: 1.6;
+}
+
+/* Tableaux : présentation uniforme */
+table {
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+th {
+  padding: 12px 11px;
+  border-bottom: 2px solid var(--gold);
+  line-height: 1.4;
+  letter-spacing: .15px;
+}
+
+td {
+  padding: 11px;
+  line-height: 1.5;
+}
+
+tbody tr {
+  transition: background-color .15s ease;
+}
+
+tbody tr:nth-child(odd) {
+  background-color: var(--surface);
+}
+
+tbody tr:nth-child(even) {
+  background-color: var(--surface-soft);
+}
+
+tbody tr:hover {
+  background-color: #d5e2ee;
+}
+
+table caption {
+  padding: 10px;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-align: left;
+}
+
+/* Défilement horizontal des tableaux */
+.table-container,
+.table-wrap,
+.candidates-table-wrapper {
+  scrollbar-width: thin;
+  scrollbar-color: #9aabba #e5ebf1;
+}
+
+.table-container::-webkit-scrollbar,
+.table-wrap::-webkit-scrollbar,
+.candidates-table-wrapper::-webkit-scrollbar {
+  height: 9px;
+}
+
+.table-container::-webkit-scrollbar-thumb,
+.table-wrap::-webkit-scrollbar-thumb,
+.candidates-table-wrapper::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #9aabba;
+}
+
+/* Actions placées dans les tableaux */
+td button,
+td .action-list button {
+  width: auto;
+  max-width: 100%;
+  min-height: 34px;
+  margin: 3px;
+  padding: 7px 10px;
+  font-size: 12px;
+  white-space: normal;
+}
+
+td .action-list {
+  margin: 3px 0;
+  gap: 5px;
+}
+
+/* Formulaires et filtres */
+form:not(#statisticsFilterForm) {
+  overflow-wrap: anywhere;
+}
+
+form button {
+  line-height: 1.45;
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
+  transform: scale(1.08);
+}
+
+select {
+  cursor: pointer;
+}
+
+/* Cartes et blocs */
+.card,
+.statistics-card,
+.stat-card,
+.result-card,
+.summary-item,
+.summary-card {
+  box-shadow: var(--shadow-soft);
+}
+
+.summary-grid > *,
+.action-list > * {
+  max-width: 100%;
+}
+
+.empty-state,
+.loading-state {
+  line-height: 1.7;
+}
+
+/* Messages de confirmation et d'erreur */
+.message {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.message.error {
+  border-left-width: 4px;
+}
+
+/* Éléments dépliables */
+details {
+  min-width: 0;
+}
+
+details summary {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+details summary:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Mode sombre : tableaux et interactions */
+body[data-theme="dark"] tbody tr:nth-child(odd) {
+  background-color: #172838;
+}
+
+body[data-theme="dark"] tbody tr:nth-child(even) {
+  background-color: #20364c;
+}
+
+body[data-theme="dark"] tbody tr:hover {
+  background-color: #304c64;
+}
+
+body[data-theme="dark"] th {
+  border-bottom-color: #c6a45e;
+}
+
+body[data-theme="dark"] td {
+  color: #edf3f8;
+}
+
+body[data-theme="dark"] .table-container,
+body[data-theme="dark"] .table-wrap,
+body[data-theme="dark"] .candidates-table-wrapper {
+  scrollbar-color: #61788d #172431;
+}
+
+body[data-theme="dark"] button.secondary {
+  border-color: #465a6c;
+  color: #e4edf5;
+  background: #263b4e;
+}
+
+body[data-theme="dark"] button.secondary:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: #354b5e;
+}
+
+body[data-theme="dark"] .empty-state,
+body[data-theme="dark"] .loading-state {
+  border-color: var(--border);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+}
+
+/* Tablettes */
+@media (max-width: 900px) {
+  .workspace-content > .panel {
+    padding: 18px;
+  }
+
+  th,
+  td {
+    padding: 10px;
+  }
+
+  .action-list {
+    gap: 7px;
+  }
+}
+
+/* Téléphones */
+@media (max-width: 700px) {
+  .workspace-content > .panel {
+    padding: 15px 11px;
+  }
+
+  .dashboard-view h2,
+  .teacher-view h2 {
+    font-size: 20px;
+  }
+
+  .dashboard-view h3,
+  .teacher-view h3 {
+    margin-top: 22px;
+    font-size: 16px;
+  }
+
+  .table-container,
+  .table-wrap,
+  .candidates-table-wrapper {
+    margin: 12px 0 18px;
+    border-radius: 8px;
+  }
+
+  .table-container table,
+  .table-wrap table,
+  .candidates-table-wrapper table {
+    min-width: 620px;
+  }
+
+  th {
+    padding: 10px 9px;
+    font-size: 12px;
+  }
+
+  td {
+    padding: 10px 9px;
+    font-size: 13px;
+  }
+
+  td button {
+    min-height: 36px;
+    font-size: 12px;
+  }
+
+  .action-list {
+    align-items: stretch;
+  }
+
+  .action-list button {
+    flex: 0 1 auto;
+  }
+
+  .message {
+    padding: 11px 12px;
+  }
+}
+
+/* Très petits écrans */
+@media (max-width: 380px) {
+  .workspace-content > .panel {
+    padding: 13px 9px;
+  }
+
+  .table-container table,
+  .table-wrap table,
+  .candidates-table-wrapper table {
+    min-width: 600px;
+  }
+
+  .action-list button {
+    width: 100%;
+  }
+}
+
+
 /* 14. IMPRESSION DES RAPPORTS — À CONSERVER AVEC printReport() */
 
 

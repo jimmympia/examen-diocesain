@@ -3520,3 +3520,365 @@ footer {
   }
 }
 
+
+/* =========================================================
+   15 — HARMONISATION FINALE DES THÈMES
+   Mode clair et mode sombre
+   ========================================================= */
+
+/* MODE CLAIR */
+body[data-theme="light"] {
+  color-scheme: light;
+
+  --page-bg: #f1f5f9;
+  --background: #f1f5f9;
+  --surface: #ffffff;
+  --surface-alt: #f7f9fc;
+  --surface-soft: #f7f9fc;
+  --text: #263548;
+  --text-main: #263548;
+  --text-muted: #64748b;
+  --muted: #64748b;
+  --border: #dbe3ec;
+  --border-soft: #dbe3ec;
+  --navy: #142d4e;
+  --primary: #24496e;
+  --teal: #168c83;
+  background: var(--page-bg);
+  color: var(--text);
+}
+
+/* MODE SOMBRE */
+body[data-theme="dark"] {
+  color-scheme: dark;
+
+  --page-bg: #0e1724;
+  --background: #0e1724;
+  --surface: #172536;
+  --surface-alt: #1d3043;
+  --surface-soft: #1d3043;
+  --text: #e6edf5;
+  --text-main: #e6edf5;
+  --text-muted: #aab8c8;
+  --muted: #aab8c8;
+  --border: #34485d;
+  --border-soft: #34485d;
+  --navy: #e6edf5;
+  --primary: #9bc8e8;
+  --teal: #66c7bb;
+  background: var(--page-bg) !important;
+  color: var(--text) !important;
+}
+
+/* FONDS ET PANNEAUX */
+body[data-theme="dark"] .panel,
+body[data-theme="dark"] .auth-panel,
+body[data-theme="dark"] .workspace-content > .panel,
+body[data-theme="dark"] .dashboard-heading,
+body[data-theme="dark"] .card,
+body[data-theme="dark"] .statistics-card,
+body[data-theme="dark"] .stat-card,
+body[data-theme="dark"] .result-card,
+body[data-theme="dark"] .candidate-card,
+body[data-theme="dark"] .teacher-card,
+body[data-theme="dark"] .subject-card,
+body[data-theme="dark"] .assignment-card,
+body[data-theme="dark"] .session-card,
+body[data-theme="dark"] .deadline-card,
+body[data-theme="dark"] .progress-card,
+body[data-theme="dark"] .results-summary-card,
+body[data-theme="dark"] .results-publication-status,
+body[data-theme="dark"] .results-publication-form,
+body[data-theme="dark"] .results-history,
+body[data-theme="dark"] .publication-detail {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+/* EN-TÊTE */
+body[data-theme="dark"] .topbar {
+  background: #172536 !important;
+  color: var(--text) !important;
+  border-color: #52647a !important;
+}
+
+body[data-theme="dark"] .brand-copy strong,
+body[data-theme="dark"] .dashboard-heading h1,
+body[data-theme="dark"] .dashboard-heading-copy h1 {
+  color: #f0f5fa !important;
+}
+
+body[data-theme="dark"] .brand-copy small,
+body[data-theme="dark"] .dashboard-heading p,
+body[data-theme="dark"] .dashboard-heading-copy p {
+  color: #bdc9d7 !important;
+}
+
+/* MENU LATÉRAL */
+body[data-theme="light"] .workspace-sidebar {
+  background: #dce5ef !important;
+  border-color: #b8c7d7 !important;
+}
+
+body[data-theme="dark"] .workspace-sidebar {
+  background: #172536 !important;
+  border-color: #40546a !important;
+}
+
+body[data-theme="dark"] .sidebar-heading,
+body[data-theme="dark"] .sidebar-heading h2,
+body[data-theme="dark"] .sidebar-footer-mark {
+  color: #f0f5fa !important;
+}
+
+body[data-theme="dark"] .sidebar-heading p,
+body[data-theme="dark"] .sidebar-footer small,
+body[data-theme="dark"] .nav-section-label {
+  color: #bdc9d7 !important;
+}
+
+body[data-theme="dark"] .dashboard-navigation button:not(.active) {
+  background: #26394d !important;
+  border-color: #40546a !important;
+  color: #e2eaf3 !important;
+}
+
+body[data-theme="dark"] .dashboard-navigation button:not(.active) * {
+  color: #e2eaf3 !important;
+}
+
+body[data-theme="dark"] .dashboard-navigation button:not(.active):hover {
+  background: #344c63 !important;
+}
+
+body[data-theme="dark"] .dashboard-navigation button.active,
+body[data-theme="dark"] .dashboard-navigation button[aria-current="page"] {
+  background: #087d75 !important;
+  border-color: #31a99d !important;
+  color: #ffffff !important;
+}
+
+body[data-theme="dark"] .dashboard-navigation button.active *,
+body[data-theme="dark"] .dashboard-navigation button[aria-current="page"] * {
+  color: #ffffff !important;
+}
+
+/* TEXTES ET TITRES */
+body[data-theme="dark"] h1,
+body[data-theme="dark"] h2,
+body[data-theme="dark"] h3,
+body[data-theme="dark"] h4,
+body[data-theme="dark"] .panel h2,
+body[data-theme="dark"] .panel h3,
+body[data-theme="dark"] .view-heading h2,
+body[data-theme="dark"] .intro h1,
+body[data-theme="dark"] .summary-card strong,
+body[data-theme="dark"] .summary-item strong,
+body[data-theme="dark"] .results-summary-card strong {
+  color: #e6edf5 !important;
+}
+
+body[data-theme="dark"] p,
+body[data-theme="dark"] .help,
+body[data-theme="dark"] .view-heading p,
+body[data-theme="dark"] .intro p,
+body[data-theme="dark"] .summary-card span,
+body[data-theme="dark"] .summary-item span,
+body[data-theme="dark"] .candidate-card-heading p,
+body[data-theme="dark"] .teacher-card-info,
+body[data-theme="dark"] .assignment-detail-label,
+body[data-theme="dark"] .session-detail-label,
+body[data-theme="dark"] .deadline-detail-label {
+  color: var(--text-muted);
+}
+
+body[data-theme="dark"] label {
+  color: #dce6f0 !important;
+}
+
+/* FORMULAIRES */
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea,
+body[data-theme="dark"] #dashboardPanel input,
+body[data-theme="dark"] #dashboardPanel select,
+body[data-theme="dark"] #dashboardPanel textarea {
+  background: #101d2b !important;
+  color: #f0f5fa !important;
+  border-color: #465b72 !important;
+}
+
+body[data-theme="dark"] input::placeholder,
+body[data-theme="dark"] textarea::placeholder {
+  color: #9cabbc !important;
+}
+
+body[data-theme="dark"] select option {
+  background: #172536;
+  color: #f0f5fa;
+}
+
+/* TABLEAUX */
+body[data-theme="dark"] .table-container,
+body[data-theme="dark"] .table-wrap,
+body[data-theme="dark"] .candidates-table-wrapper,
+body[data-theme="dark"] table {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+body[data-theme="dark"] table th {
+  background: #29445e !important;
+  color: #ffffff !important;
+  border-color: #40566d !important;
+}
+
+body[data-theme="dark"] table td {
+  background: #1b2d40 !important;
+  color: #e6edf5 !important;
+  border-color: #34485d !important;
+}
+
+body[data-theme="dark"] table tbody tr:nth-child(even) td {
+  background: #22384d !important;
+}
+
+body[data-theme="dark"] table tbody tr:hover td {
+  background: #304b63 !important;
+}
+
+/* FILTRES ET BLOCS DE RECHERCHE */
+body[data-theme="dark"] .candidate-filters,
+body[data-theme="dark"] .teacher-filters,
+body[data-theme="dark"] .academic-filters,
+body[data-theme="dark"] .session-filters,
+body[data-theme="dark"] .deadline-filters,
+body[data-theme="dark"] .progress-filters,
+body[data-theme="dark"] #statisticsFilterForm,
+body[data-theme="dark"] #candidateImportForm,
+body[data-theme="dark"] #candidateImportPreview {
+  background: var(--surface-alt) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+/* STATISTIQUES */
+body[data-theme="dark"] #adminSummary .summary-card,
+body[data-theme="dark"] #statisticsContent .summary-card,
+body[data-theme="dark"] #statisticsReport .statistics-header,
+body[data-theme="dark"] .statistics-header {
+  background: #1d3043 !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+body[data-theme="dark"] #adminSummary .summary-card strong,
+body[data-theme="dark"] #statisticsContent .summary-card strong,
+body[data-theme="dark"] #statisticsReport .statistics-institution-name,
+body[data-theme="dark"] .statistics-header h2,
+body[data-theme="dark"] .statistics-header h3 {
+  color: #e6edf5 !important;
+}
+
+/* ÉTATS ET BADGES */
+body[data-theme="dark"] .candidate-active,
+body[data-theme="dark"] .teacher-active,
+body[data-theme="dark"] .subject-active,
+body[data-theme="dark"] .session-active,
+body[data-theme="dark"] .deadline-active {
+  color: #7de0ae !important;
+}
+
+body[data-theme="dark"] .candidate-inactive,
+body[data-theme="dark"] .teacher-inactive,
+body[data-theme="dark"] .subject-inactive,
+body[data-theme="dark"] .deadline-inactive {
+  color: #ff9999 !important;
+}
+
+body[data-theme="dark"] .session-inactive {
+  color: #bdc9d7 !important;
+}
+
+body[data-theme="dark"] .result-decision-admitted {
+  background: #174b37 !important;
+  color: #a5f0c5 !important;
+}
+
+body[data-theme="dark"] .result-decision-failed {
+  background: #542b30 !important;
+  color: #ffb5b5 !important;
+}
+
+body[data-theme="dark"] .result-decision-unclassified {
+  background: #59451e !important;
+  color: #ffe0a0 !important;
+}
+
+body[data-theme="dark"] .result-decision-neutral {
+  background: #34465a !important;
+  color: #e2eaf3 !important;
+}
+
+body[data-theme="dark"] .publication-history-label {
+  background: #303b65 !important;
+  color: #dce3ff !important;
+}
+
+/* MESSAGES */
+body[data-theme="dark"] .message,
+body[data-theme="dark"] .success-message {
+  background: #193b30 !important;
+  border-color: #34745a !important;
+  color: #b5f0ce !important;
+}
+
+body[data-theme="dark"] .message.error,
+body[data-theme="dark"] .error-message {
+  background: #47282c !important;
+  border-color: #85454d !important;
+  color: #ffc0c0 !important;
+}
+
+/* BOUTONS SECONDAIRES */
+body[data-theme="dark"] button.secondary,
+body[data-theme="dark"] .logout-button {
+  background: #2a3d52 !important;
+  border-color: #50647b !important;
+  color: #edf3f9 !important;
+}
+
+body[data-theme="dark"] button.secondary:hover,
+body[data-theme="dark"] .logout-button:hover {
+  background: #3a526b !important;
+  color: #ffffff !important;
+}
+
+/* EN-TÊTES DE SECTIONS ET PIED DE PAGE */
+body[data-theme="dark"] .view-heading,
+body[data-theme="dark"] .sidebar-footer,
+body[data-theme="dark"] .candidate-card-footer,
+body[data-theme="dark"] .teacher-card-actions,
+body[data-theme="dark"] .subject-card-actions,
+body[data-theme="dark"] .assignment-card-details,
+body[data-theme="dark"] .session-card-actions,
+body[data-theme="dark"] .result-card-details {
+  border-color: var(--border) !important;
+}
+
+body[data-theme="dark"] footer,
+body[data-theme="dark"] footer p,
+body[data-theme="dark"] footer small {
+  color: #aab8c8 !important;
+}
+
+/* CONSERVATION DU RAPPORT PAPIER */
+@media print {
+  body[data-theme="dark"] .print-results-sheet {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+

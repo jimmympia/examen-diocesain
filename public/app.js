@@ -4017,6 +4017,7 @@ if (id === "publishForm") {
 }
 
 
+
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
@@ -4028,12 +4029,27 @@ function printReport(reportId) {
     return;
   }
 
-  // Retrouver la vue qui contient le rapport.
-  const reportView = report.closest(
-    ".dashboard-view, .teacher-view"
+  const originalParent = report.parentNode;
+
+  if (!originalParent) {
+    showMessage(
+      "Impossible de préparer le rapport.",
+      "error"
+    );
+    return;
+  }
+
+  // Mémoriser la position initiale du rapport.
+  const placeholder = document.createComment(
+    "Emplacement original du rapport"
   );
 
-  // Nettoyer une ancienne sélection.
+  originalParent.insertBefore(
+    placeholder,
+    report
+  );
+
+  // Retirer les anciennes sélections.
   delete document.body.dataset.printReport;
 
   document
@@ -4044,19 +4060,23 @@ function printReport(reportId) {
       view.classList.remove("print-active");
     });
 
-  // Sélectionner le rapport demandé.
-  document.body.dataset.printReport = reportId;
+  // Placer le rapport directement dans body.
+  document.body.appendChild(report);
 
-  // Afficher la vue contenant le rapport.
-  if (reportView) {
-    reportView.classList.add("print-active");
-  }
+  // Activer les règles d'impression.
+  document.body.dataset.printReport = reportId;
 
   const cleanup = () => {
     delete document.body.dataset.printReport;
 
-    if (reportView) {
-      reportView.classList.remove("print-active");
+    // Remettre le rapport à sa position initiale.
+    if (placeholder.parentNode) {
+      placeholder.parentNode.insertBefore(
+        report,
+        placeholder
+      );
+
+      placeholder.remove();
     }
   };
 
@@ -4066,11 +4086,11 @@ function printReport(reportId) {
     { once: true }
   );
 
-  // Laisser le navigateur appliquer les règles CSS.
   requestAnimationFrame(() => {
     window.print();
   });
 }
+
 
 
 

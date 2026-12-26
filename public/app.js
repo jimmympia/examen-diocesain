@@ -4023,6 +4023,7 @@ if (id === "publishForm") {
   }
 }
 
+
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
@@ -4038,11 +4039,15 @@ function printReport(reportId) {
     return;
   }
 
+  // Mémoriser les éléments parents et leurs styles.
   const savedElements = [];
+  const ancestors = new Set();
+
   let element = report;
 
-  // Sauvegarder les états de tous les parents du rapport.
   while (element && element !== document.documentElement) {
+    ancestors.add(element);
+
     savedElements.push({
       element,
       className: element.getAttribute("class"),
@@ -4061,19 +4066,32 @@ function printReport(reportId) {
     element = element.parentElement;
   }
 
+  // Exclure tout ce qui ne fait pas partie du rapport
+  // ni de ses éléments parents.
+  const excludedElements = [];
+
+  document.body.querySelectorAll("*").forEach(item => {
+    if (!report.contains(item) && !ancestors.has(item)) {
+      excludedElements.push({
+        element: item,
+        hadAttribute: item.hasAttribute("data-print-excluded"),
+        oldValue: item.getAttribute("data-print-excluded")
+      });
+
+      item.setAttribute("data-print-excluded", "true");
+    }
+  });
+
   document.querySelectorAll(".print-active").forEach(item => {
     item.classList.remove("print-active");
   });
 
   view.classList.add("print-active");
+
+  const previousTarget = report.getAttribute("data-print-target");
+  report.setAttribute("data-print-target", "true");
+
   document.body.dataset.printReport = reportId;
-
-  report.style.setProperty("display", "block", "important");
-  report.style.setProperty("visibility", "visible", "important");
-
-  report.querySelectorAll("*").forEach(item => {
-    item.style.setProperty("visibility", "visible", "important");
-  });
 
   const printStyle = document.createElement("style");
   printStyle.id = "temporary-print-override";
@@ -4082,33 +4100,40 @@ function printReport(reportId) {
     @media print {
       html, body {
         display: block !important;
-        visibility: visible !important;
+        width: 100% !important;
         height: auto !important;
+        min-height: 0 !important;
         overflow: visible !important;
+        background: #fff !important;
+        color: #000 !important;
       }
 
-      body * {
-        visibility: visible !important;
-      }
-
-      body[data-print-report] .dashboard-view:not(.print-active),
-      body[data-print-report] .teacher-view:not(.print-active) {
+      body[data-print-report] [data-print-excluded] {
         display: none !important;
       }
 
-      body[data-print-report] #${reportId} {
-        display: block !important;
+      body[data-print-report] .print-active,
+      body[data-print-report] [data-print-target] {
         visibility: visible !important;
-        position: static !important;
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        color: #000 !important;
-        background: #fff !important;
       }
 
-      body[data-print-report] button,
-      body[data-print-report] .no-print {
+      body[data-print-report] [data-print-target] {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        color: #000 !important;
+        background: #fff !important;
+        box-sizing: border-box !important;
+      }
+
+      body[data-print-report] [data-print-target] button,
+      body[data-print-report] [data-print-target] .no-print {
         display: none !important;
       }
     }
@@ -4116,9 +4141,32 @@ function printReport(reportId) {
 
   document.head.appendChild(printStyle);
 
+  let cleaned = false;
+
   const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+
     document.body.removeAttribute("data-print-report");
+
     view.classList.remove("print-active");
+
+    if (previousTarget === null) {
+      report.removeAttribute("data-print-target");
+    } else {
+      report.setAttribute("data-print-target", previousTarget);
+    }
+
+    excludedElements.forEach(saved => {
+      if (saved.hadAttribute) {
+        saved.element.setAttribute(
+          "data-print-excluded",
+          saved.oldValue
+        );
+      } else {
+        saved.element.removeAttribute("data-print-excluded");
+      }
+    });
 
     printStyle.remove();
 
@@ -4135,6 +4183,8 @@ function printReport(reportId) {
         saved.element.setAttribute("style", saved.style);
       }
     });
+
+    window.removeEventListener("afterprint", cleanup);
   };
 
   window.addEventListener("afterprint", cleanup, { once: true });
@@ -4143,6 +4193,7 @@ function printReport(reportId) {
     window.print();
   });
 }
+
 
 
 

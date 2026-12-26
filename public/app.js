@@ -854,11 +854,6 @@ async function renderTeachers(target) {
   renderTeacherCards();
 }
 
-
-
-
-
-
 async function renderAcademics(target) {
   await loadAcademicData();
 
@@ -1004,10 +999,7 @@ async function renderAcademics(target) {
 
       <select id="assignmentExamFilter">
         <option value="all">Tous les examens</option>
-        ${uniqueValues(
-          currentAssignments,
-          "exam_name"
-        ).map(value => `
+        ${[...new Set(currentAssignments.map(row => row.exam_name).filter(Boolean))].map(value => `
           <option value="${escapeHtml(value)}">
             ${escapeHtml(value)}
           </option>
@@ -1016,10 +1008,7 @@ async function renderAcademics(target) {
 
       <select id="assignmentClassFilter">
         <option value="all">Toutes les classes</option>
-        ${uniqueValues(
-          currentAssignments,
-          "class_name"
-        ).map(value => `
+        ${[...new Set(currentAssignments.map(row => row.class_name).filter(Boolean))].map(value => `
           <option value="${escapeHtml(value)}">
             ${escapeHtml(value)}
           </option>

@@ -2131,65 +2131,97 @@ footer {
 
 
 /* =========================================================
-   13 NONIES — PALETTE SOBRE ET INSTITUTIONNELLE
+   13 NONIES — MENU GRIS BLEUTÉ À FORT CONTRASTE
    ========================================================= */
 
 @media screen {
+
+  /* Fond général du menu */
   .workspace-sidebar {
-    background: #e5eaf0 !important;
-    border: 1px solid #cbd5e0 !important;
-    box-shadow: none !important;
+    background: #b7c5d5 !important;
+    border: 1px solid #8498ad !important;
+    box-shadow: 0 3px 12px rgba(16, 43, 73, .12) !important;
+    opacity: 1 !important;
   }
 
+  /* Titre du menu */
   .sidebar-heading {
-    color: #24364b !important;
+    color: #10243b !important;
+    font-weight: 850 !important;
+    opacity: 1 !important;
   }
 
+  /* Toutes les rubriques non sélectionnées */
   .dashboard-navigation button:not(.active) {
-    color: #34465b !important;
-    background: #d9e0e8 !important;
-    border: 1px solid #cbd5e0 !important;
+    color: #142a42 !important;
+    background: #d0d9e3 !important;
+    border: 1px solid #91a2b5 !important;
+    border-radius: 9px !important;
+    font-weight: 750 !important;
     opacity: 1 !important;
     box-shadow: none !important;
-    font-weight: 650;
+    text-shadow: none !important;
   }
 
+  /* Textes et éléments internes des rubriques */
+  .dashboard-navigation button:not(.active) * {
+    color: #142a42 !important;
+    opacity: 1 !important;
+  }
+
+  /* Survol */
   .dashboard-navigation button:not(.active):hover {
-    color: #102b49 !important;
-    background: #cbd6e2 !important;
+    color: #071c32 !important;
+    background: #b4c4d5 !important;
+    border-color: #657e98 !important;
   }
 
+  /* Rubrique sélectionnée */
   .dashboard-navigation button.active {
     color: #ffffff !important;
-    background: #183653 !important;
-    border: 1px solid #183653 !important;
-    box-shadow: none !important;
+    background: #102b49 !important;
+    border: 1px solid #102b49 !important;
+    font-weight: 850 !important;
+    opacity: 1 !important;
+    box-shadow: 0 3px 8px rgba(10, 30, 52, .22) !important;
   }
 
+  .dashboard-navigation button.active * {
+    color: #ffffff !important;
+    opacity: 1 !important;
+  }
+
+  /* Mode sombre */
   .dark-mode .workspace-sidebar {
-    background: #19283b !important;
-    border-color: #34465c !important;
+    background: #26394f !important;
+    border-color: #52677f !important;
   }
 
   .dark-mode .sidebar-heading {
-    color: #dce5ef !important;
+    color: #ffffff !important;
   }
 
   .dark-mode .dashboard-navigation button:not(.active) {
-    color: #d1dbe7 !important;
-    background: #26374b !important;
-    border-color: #3b4d63 !important;
+    color: #f0f4fa !important;
+    background: #354c65 !important;
+    border-color: #60758d !important;
+  }
+
+  .dark-mode .dashboard-navigation button:not(.active) * {
+    color: #f0f4fa !important;
   }
 
   .dark-mode .dashboard-navigation button:not(.active):hover {
-    background: #30465e !important;
+    background: #435d78 !important;
   }
 
   .dark-mode .dashboard-navigation button.active {
     color: #ffffff !important;
-    background: #176b68 !important;
+    background: #087d75 !important;
+    border-color: #087d75 !important;
   }
 }
+
 
 
 

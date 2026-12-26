@@ -3169,11 +3169,15 @@ async function fetchResults(filters) {
 
         <h3>Résultats individuels</h3>
 
-        <div class="results-individual-list">
-          ${resultRows || `
-            <p class="help">Aucun résultat individuel disponible.</p>
-          `}
-        </div>
+<div class="results-individual-list no-print">
+  ${resultRows || `
+    <p class="help">Aucun résultat individuel disponible.</p>
+  `}
+</div>
+
+<div class="results-print-table">
+  ${renderPrintableResults(data)}
+</div>
 
         <section class="results-publication-form">
           <h3>Publication officielle</h3>

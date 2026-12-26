@@ -4018,60 +4018,56 @@ if (id === "publishForm") {
 
 
 
-
 function printReport(reportId) {
   const report = document.getElementById(reportId);
 
   if (!report) {
-    showMessage(
-      "Le rapport à imprimer est introuvable.",
-      "error"
-    );
+    showMessage("Le rapport à imprimer est introuvable.", "error");
     return;
   }
 
-  const view = report.closest(
-    ".dashboard-view, .teacher-view"
-  );
+  const view = report.closest(".dashboard-view, .teacher-view");
 
   if (!view) {
-    showMessage(
-      "La section contenant le rapport est introuvable.",
-      "error"
-    );
+    showMessage("La section contenant le rapport est introuvable.", "error");
     return;
   }
 
-  // Nettoyer une éventuelle ancienne impression.
-  document.body.removeAttribute("data-print-report");
+  // Mémoriser les conteneurs masqués.
+  const hiddenAncestors = [];
+  let parent = report.parentElement;
 
-  document
-    .querySelectorAll(".print-active")
-    .forEach(element => {
-      element.classList.remove("print-active");
-    });
+  while (parent && parent !== document.body) {
+    if (parent.classList.contains("hidden")) {
+      hiddenAncestors.push(parent);
+      parent.classList.remove("hidden");
+    }
+    parent = parent.parentElement;
+  }
 
-  // Conserver le rapport dans sa section d'origine.
+  document.querySelectorAll(".print-active").forEach(element => {
+    element.classList.remove("print-active");
+  });
+
   view.classList.add("print-active");
-
   document.body.dataset.printReport = reportId;
 
   const cleanup = () => {
     document.body.removeAttribute("data-print-report");
     view.classList.remove("print-active");
+
+    hiddenAncestors.forEach(element => {
+      element.classList.add("hidden");
+    });
   };
 
-  window.addEventListener(
-    "afterprint",
-    cleanup,
-    { once: true }
-  );
+  window.addEventListener("afterprint", cleanup, { once: true });
 
   requestAnimationFrame(() => {
     window.print();
   });
 }
-
+ 
 
 
 

@@ -2510,7 +2510,35 @@ async function renderDeadlines(target) {
       </div>
     </form>
   `;
+  // Garde les classes cohérentes avec l'examen sélectionné.
+  const deadlineExamSelect =
+    target.querySelector("#deadlineExam");
+  const deadlineClassSelect =
+    target.querySelector("#deadlineClass");
 
+  function syncDeadlineClasses() {
+    const selectedClass = deadlineClassSelect.value;
+
+    deadlineClassSelect.innerHTML =
+      optionsForClasses(deadlineExamSelect.value);
+
+    if (
+      selectedClass &&
+      [...deadlineClassSelect.options].some(
+        option => option.value === selectedClass
+      )
+    ) {
+      deadlineClassSelect.value = selectedClass;
+    }
+  }
+
+  syncDeadlineClasses();
+
+  deadlineExamSelect.addEventListener(
+    "change",
+    syncDeadlineClasses
+  );
+  
   const deadlineSearch =
     target.querySelector("#deadlineSearch");
 

@@ -4110,3 +4110,169 @@ button:focus-visible {
   }
 }
 
+/* =====================================================
+   MODE CLAIR — CONTRASTES RENFORCÉS
+   Palette sarcelle / corail / gris bleuté
+   Sans blanc pur — Mode sombre préservé
+   ===================================================== */
+
+body[data-theme="light"] {
+  --background: #F1F5F9;
+  --surface: #E2E8F0;
+  --surface-alt: #CBD5E1;
+
+  --text: #0F172A;
+  --text-muted: #475569;
+  --border: #94A3B8;
+
+  --primary: #0F766E;
+  --primary-dark: #115E59;
+  --secondary: #0F766E;
+  --accent: #F97316;
+
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+/* Fond principal */
+body[data-theme="light"] .dashboard,
+body[data-theme="light"] .teacher-dashboard,
+body[data-theme="light"] main {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+/* Cartes et panneaux */
+body[data-theme="light"] .dashboard-view,
+body[data-theme="light"] .teacher-view,
+body[data-theme="light"] .panel,
+body[data-theme="light"] .card,
+body[data-theme="light"] .stat-card,
+body[data-theme="light"] .result-card,
+body[data-theme="light"] .candidate-filters {
+  background: #E2E8F0 !important;
+  color: #0F172A !important;
+  border: 1px solid #94A3B8 !important;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+}
+
+/* Cartes secondaires et zones imbriquées */
+body[data-theme="light"] .card-body,
+body[data-theme="light"] .panel-content,
+body[data-theme="light"] .form-section,
+body[data-theme="light"] .stats-item {
+  background: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+/* Titres et textes */
+body[data-theme="light"] h1,
+body[data-theme="light"] h2,
+body[data-theme="light"] h3,
+body[data-theme="light"] h4,
+body[data-theme="light"] label,
+body[data-theme="light"] strong {
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] p,
+body[data-theme="light"] small,
+body[data-theme="light"] .help,
+body[data-theme="light"] .muted {
+  color: #475569 !important;
+}
+
+/* Champs de saisie */
+body[data-theme="light"] input,
+body[data-theme="light"] select,
+body[data-theme="light"] textarea {
+  background: #F8FAFC !important;
+  color: #0F172A !important;
+  border: 1px solid #64748B !important;
+  border-radius: 8px;
+}
+
+body[data-theme="light"] input::placeholder,
+body[data-theme="light"] textarea::placeholder {
+  color: #64748B !important;
+}
+
+/* Boutons */
+body[data-theme="light"] button,
+body[data-theme="light"] .btn,
+body[data-theme="light"] input[type="submit"] {
+  background: #0F766E !important;
+  color: #F1F5F9 !important;
+  border: 1px solid #115E59 !important;
+}
+
+body[data-theme="light"] button:hover,
+body[data-theme="light"] .btn:hover {
+  background: #115E59 !important;
+}
+
+/* Navigation */
+body[data-theme="light"] nav,
+body[data-theme="light"] .sidebar,
+body[data-theme="light"] .menu {
+  background: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] nav button.active,
+body[data-theme="light"] .menu button.active,
+body[data-theme="light"] .sidebar button.active {
+  background: #0F766E !important;
+  color: #F1F5F9 !important;
+}
+
+/* Tableaux */
+body[data-theme="light"] table {
+  background: #E2E8F0 !important;
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] th {
+  background: #0F766E !important;
+  color: #F1F5F9 !important;
+}
+
+body[data-theme="light"] td {
+  background: #E2E8F0 !important;
+  color: #0F172A !important;
+  border-color: #94A3B8 !important;
+}
+
+body[data-theme="light"] tr:nth-child(even) td {
+  background: #CBD5E1 !important;
+}
+
+/* Liens */
+body[data-theme="light"] a {
+  color: #0F766E !important;
+}
+
+/* Accents corail */
+body[data-theme="light"] .warning,
+body[data-theme="light"] .notice,
+body[data-theme="light"] .badge-warning {
+  border-color: #F97316 !important;
+}
+
+/* Focus */
+body[data-theme="light"] input:focus,
+body[data-theme="light"] select:focus,
+body[data-theme="light"] textarea:focus {
+  outline: 2px solid #F97316 !important;
+  outline-offset: 1px;
+}
+
+/* Impression */
+@media print {
+  body[data-theme="light"],
+  body[data-theme="light"] .dashboard-view,
+  body[data-theme="light"] .teacher-view {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+}

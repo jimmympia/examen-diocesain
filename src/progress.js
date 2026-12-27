@@ -209,7 +209,7 @@ export async function handleProgress(request, env, user) {
       ON m.assignment_id = a.id
       AND m.candidate_id = ca.id
 
-    WHERE 1 = 1
+    WHERE s.is_active = 1
   `;
 
   const bindings = [];

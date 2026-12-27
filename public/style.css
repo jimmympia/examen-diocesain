@@ -4436,3 +4436,84 @@ font-size: 14px;
 }
 
 
+/* =========================================================
+CANDIDATS — FILTRES, RECHERCHE ET COMPTEUR
+========================================================= */
+
+.candidate-filters {
+gap: 14px;
+padding: 16px;
+border-radius: 14px;
+box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+.candidate-filters input,
+.candidate-filters select {
+box-sizing: border-box;
+min-height: 44px;
+border-radius: 10px;
+font-size: 14px;
+transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.candidate-filters input:focus,
+.candidate-filters select:focus {
+outline: none;
+border-color: #0F766E;
+box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+}
+
+.candidate-filter-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 12px;
+}
+
+.candidate-filter-result {
+flex-wrap: wrap;
+padding-top: 10px;
+border-top: 1px solid var(--border, #CBD5E1);
+}
+
+#candidateResultCount {
+font-weight: 700;
+color: var(--text, #0F172A);
+}
+
+.candidate-filter-result button {
+min-height: 38px;
+padding: 8px 14px;
+border-radius: 9px;
+border-color: #0F766E;
+color: #0F766E;
+font-weight: 600;
+transition: background 0.2s ease, color 0.2s ease;
+}
+
+.candidate-filter-result button:hover {
+background: #0F766E;
+color: #F8FAFC;
+}
+
+body[data-theme="dark"] .candidate-filter-result button {
+color: #5EEAD4;
+border-color: #14B8A6;
+}
+
+body[data-theme="dark"] .candidate-filter-result button:hover {
+background: #0F766E;
+color: #F8FAFC;
+}
+
+@media (max-width: 480px) {
+.candidate-filter-grid {
+grid-template-columns: 1fr;
+}
+
+.candidate-filter-result {
+align-items: stretch;
+}
+
+.candidate-filter-result button {
+width: 100%;
+}
+}

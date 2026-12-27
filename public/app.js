@@ -5769,6 +5769,44 @@ async function handleClick(event) {
 
       return;
     }
+ 
+    // Activation ou désactivation d'un candidat
+    if (action === "candidate-status") {
+      const active = button.dataset.active === "true";
+
+      if (!confirm(
+        active
+          ? "Réactiver ce candidat ?"
+          : "Désactiver ce candidat ? Ses notes et son historique seront conservés."
+      )) {
+        return;
+      }
+
+      button.disabled = true;
+
+      try {
+        await api(
+          `/api/admin/candidates/${id}/status`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ active })
+          }
+        );
+
+        await renderCandidates($("candidatesContent"));
+
+      } catch (error) {
+        setLocalMessage(
+          `candidateStatusMessage${id}`,
+          error.message || "Impossible de modifier le statut du candidat.",
+          "error"
+        );
+
+        button.disabled = false;
+      }
+
+      return;
+    }
 
     // Activation ou désactivation d'une matière
     if (action === "subject-status") {

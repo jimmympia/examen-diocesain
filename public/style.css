@@ -3881,4 +3881,232 @@ body[data-theme="dark"] footer small {
     color: #000000 !important;
   }
 }
+/* =========================================================
+   PALETTE EXAMENS DIOCÉSAINS
+   Bleu pétrole / Sarcelle / Corail doux
+   ========================================================= */
+
+:root {
+  --primary: #0F766E;
+  --primary-dark: #115E59;
+  --secondary: #0F766E;
+  --accent: #F97316;
+
+  --background: #F8FAFC;
+  --surface: #FFFFFF;
+  --surface-alt: #F1F5F9;
+
+  --text: #0F172A;
+  --text-muted: #64748B;
+  --border: #CBD5E1;
+
+  --success: #15803D;
+  --warning: #F97316;
+  --danger: #DC2626;
+
+  --button-bg: #0F766E;
+  --button-text: #FFFFFF;
+
+  --input-bg: #FFFFFF;
+  --input-text: #0F172A;
+}
+
+/* MODE CLAIR */
+body[data-theme="light"] {
+  background: #F8FAFC !important;
+  color: #0F172A !important;
+
+  --primary: #0F766E;
+  --primary-dark: #115E59;
+  --secondary: #0F766E;
+  --accent: #F97316;
+
+  --background: #F8FAFC;
+  --surface: #FFFFFF;
+  --surface-alt: #F1F5F9;
+
+  --text: #0F172A;
+  --text-muted: #64748B;
+  --border: #CBD5E1;
+
+  --button-bg: #0F766E;
+  --button-text: #FFFFFF;
+}
+
+/* MODE SOMBRE */
+body[data-theme="dark"] {
+  background: #0B1220 !important;
+  color: #F1F5F9 !important;
+
+  --primary: #14B8A6;
+  --primary-dark: #0F766E;
+  --secondary: #14B8A6;
+  --accent: #FB923C;
+
+  --background: #0B1220;
+  --surface: #111C2D;
+  --surface-alt: #172538;
+
+  --text: #F1F5F9;
+  --text-muted: #B6C3D2;
+  --border: #34465B;
+
+  --button-bg: #0F766E;
+  --button-text: #FFFFFF;
+
+  --input-bg: #111C2D;
+  --input-text: #F1F5F9;
+}
+
+/* PANNEAUX ET CARTES */
+.dashboard-view,
+.teacher-view,
+.panel,
+.card,
+.stat-card,
+.result-card,
+.candidate-filters {
+  background-color: var(--surface, #FFFFFF);
+  color: var(--text, #0F172A);
+  border-color: var(--border, #CBD5E1);
+}
+
+body[data-theme="dark"] .dashboard-view,
+body[data-theme="dark"] .teacher-view,
+body[data-theme="dark"] .panel,
+body[data-theme="dark"] .card,
+body[data-theme="dark"] .stat-card,
+body[data-theme="dark"] .result-card,
+body[data-theme="dark"] .candidate-filters {
+  background-color: #111C2D;
+  color: #F1F5F9;
+  border-color: #34465B;
+}
+
+/* TITRES */
+h1, h2, h3, h4 {
+  color: var(--text, #0F172A);
+}
+
+body[data-theme="dark"] h1,
+body[data-theme="dark"] h2,
+body[data-theme="dark"] h3,
+body[data-theme="dark"] h4 {
+  color: #F1F5F9;
+}
+
+/* BOUTONS PRINCIPAUX */
+button,
+.btn,
+.button,
+input[type="submit"] {
+  background-color: #0F766E;
+  color: #FFFFFF;
+  border-color: #0F766E;
+}
+
+button:hover,
+.btn:hover,
+.button:hover,
+input[type="submit"]:hover {
+  background-color: #115E59;
+  border-color: #115E59;
+}
+
+/* ACCENT CORAIL */
+.badge-warning,
+.status-warning,
+.warning,
+.notice {
+  border-color: #F97316;
+}
+
+body[data-theme="dark"] .badge-warning,
+body[data-theme="dark"] .status-warning,
+body[data-theme="dark"] .warning,
+body[data-theme="dark"] .notice {
+  border-color: #FB923C;
+}
+
+/* CHAMPS DE SAISIE */
+input,
+select,
+textarea {
+  background-color: var(--input-bg, #FFFFFF);
+  color: var(--input-text, #0F172A);
+  border-color: var(--border, #CBD5E1);
+}
+
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea {
+  background-color: #111C2D;
+  color: #F1F5F9;
+  border-color: #34465B;
+}
+
+/* TABLEAUX */
+table {
+  color: var(--text, #0F172A);
+}
+
+th {
+  background-color: #0F766E;
+  color: #FFFFFF;
+}
+
+td {
+  border-color: var(--border, #CBD5E1);
+}
+
+body[data-theme="dark"] td {
+  color: #F1F5F9;
+  background-color: #111C2D;
+}
+
+body[data-theme="dark"] tr:nth-child(even) td {
+  background-color: #172538;
+}
+
+/* LIENS */
+a {
+  color: #0F766E;
+}
+
+body[data-theme="dark"] a {
+  color: #5EEAD4;
+}
+
+/* NAVIGATION */
+nav button.active,
+.menu button.active,
+.sidebar button.active {
+  background-color: #0F766E;
+  color: #FFFFFF;
+}
+
+/* FOCUS ACCESSIBLE */
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible {
+  outline: 2px solid #F97316;
+  outline-offset: 2px;
+}
+
+/* IMPRESSION : CONSERVATION DU PAPIER BLANC */
+@media print {
+  body,
+  .dashboard-view,
+  .teacher-view,
+  .panel,
+  .card {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  button {
+    display: none !important;
+  }
+}
 

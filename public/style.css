@@ -3,7 +3,6 @@
    Feuille de style unifiée et épurée
    Interface administrateur / enseignant / rapports
    ========================================================= */
-
 /* 1. VARIABLES, BASE ET ACCESSIBILITÉ */
 :root {
   color-scheme: light;
@@ -129,7 +128,6 @@ a { color: var(--primary); }
   background: var(--gold-light);
   transform: none;
 }
-
 /* 3. CONTENU, INTRODUCTION ET PANNEAUX */
 .container { width: min(1500px, calc(100% - 40px)); margin: 0 auto; }
 .intro { padding: 28px 0 20px; margin-bottom: 12px; }
@@ -240,7 +238,6 @@ button.secondary:hover:not(:disabled) { border-color: var(--gold); background: #
 .action-list { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 12px 0 18px; }
 .action-list button { width: auto; min-height: 38px; margin: 0; padding: 8px 12px; font-size: 12px; }
 .action-list strong, .action-list span { margin-right: 8px; }
-
 /* 6. MESSAGES ET ÉTATS */
 .message {
   padding: 13px 16px;
@@ -348,7 +345,6 @@ button.secondary:hover:not(:disabled) { border-color: var(--gold); background: #
 .view-heading h2 { margin: 5px 0 3px; color: var(--navy); font-size: 23px; }
 .view-heading p { margin: 5px 0 0; color: var(--text-muted); font-size: 13px; }
 #adminDashboard, #teacherDashboard, #dashboardPanel { min-width: 0; }
-
 /* 8. CARTES, STATISTIQUES ET BLOCS */
 .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin: 15px 0; }
 .summary-item, .summary-card, .card, .statistics-card, .stat-card, .result-card {
@@ -437,7 +433,6 @@ details.panel > p { padding-top: 12px; }
 .statistics-logo { width: 95px; height: 95px; flex-shrink: 0; object-fit: contain; }
 .statistics-institution-name h2, .statistics-institution-name h3 { margin: 5px 0; }
 .statistics-footer { padding-top: 10px; margin-top: 25px; border-top: 1px solid #777; font-size: 10px; font-style: italic; text-align: center; }
-
 /* 11. PIED DE PAGE */
 footer { padding: 25px 8px 32px; color: #7b858b; font-size: 11px; line-height: 1.7; text-align: center; }
 footer p { margin: 3px 0; }
@@ -778,7 +773,6 @@ td {
   flex: 0 1 auto;
   white-space: normal;
 }
-
 /* Mode sombre */
 body[data-theme="dark"] #statisticsReport {
   border-color: var(--border);
@@ -1695,7 +1689,6 @@ footer {
 }
 
 
-
 /* =========================================================
    13 QUINQUIES — DESIGN RÉEL DES STATISTIQUES
    Sélecteurs confirmés dans app.js
@@ -2128,7 +2121,6 @@ footer {
     }
   }
 }
-
 
 /* =========================================================
    13 NONIES — MENU GRIS BLEUTÉ À FORT CONTRASTE
@@ -3091,6 +3083,7 @@ footer {
   }
 }
 
+
 /* =====================================================
    RÉSULTATS — PRÉSENTATION INDIVIDUELLE
    ===================================================== */
@@ -3520,7 +3513,6 @@ footer {
   }
 }
 
-
 /* =========================================================
    15 — HARMONISATION FINALE DES THÈMES
    Mode clair et mode sombre
@@ -3880,7 +3872,7 @@ body[data-theme="dark"] footer small {
     background: #ffffff !important;
     color: #000000 !important;
   }
-}
+   }
 /* =========================================================
    PALETTE EXAMENS DIOCÉSAINS
    Bleu pétrole / Sarcelle / Corail doux
@@ -4108,7 +4100,7 @@ button:focus-visible {
   button {
     display: none !important;
   }
-}
+   }
 
 /* =====================================================
    MODE CLAIR — CONTRASTES RENFORCÉS
@@ -4276,35 +4268,51 @@ body[data-theme="light"] textarea:focus {
     color: #000000 !important;
   }
    
+}
+
+
 /* =========================================================
-   FILIGRANE COSATHO — FOND DIRECT DU BODY
+   FILIGRANE COSATHO — PLEINE LARGEUR, CENTRÉ, TOUS THÈMES
+   Superposition légère au-dessus des fonds opaques
    ========================================================= */
 
-body {
-  background-image: url("/logo%20cosatho.png") !important;
-  background-repeat: no-repeat !important;
-  background-position: center center !important;
-  background-size: 100vw auto !important;
-  background-attachment: fixed !important;
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+
+  background-image: url("/logo%20cosatho.png");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: 100vw auto;
+
+  opacity: 0.12;
 }
 
-/* MODE CLAIR */
-body[data-theme="light"] {
-  background-color: #F1F5F9 !important;
-  background-blend-mode: multiply;
+/* Mode clair : filigrane plus marqué sur les fonds pâles */
+body[data-theme="light"]::before {
+  opacity: 0.16;
+  mix-blend-mode: multiply;
+  filter: contrast(1.12) saturate(1.08);
 }
 
-/* MODE SOMBRE */
-body[data-theme="dark"] {
-  background-color: #0B1220 !important;
-  background-blend-mode: screen;
+/* Mode sombre : visibilité modérée sans éclaircir excessivement l'écran */
+body[data-theme="dark"]::before {
+  opacity: 0.10;
+  mix-blend-mode: screen;
+  filter: contrast(1.15) saturate(1.05);
 }
 
-/* Impression sans filigrane */
+/* Pas de filigrane sur les rapports imprimés */
 @media print {
-  body {
-    background-image: none !important;
+  body::before {
+    display: none !important;
+    content: none !important;
   }
 }
+
+
 
 

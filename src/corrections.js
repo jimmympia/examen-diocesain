@@ -624,7 +624,8 @@ export async function handleCorrections(request, env, user) {
         a.session_id,
         a.exam_id,
         a.class_id,
-        ac.is_active AS session_active
+        ac.is_active AS session_active,
+sub.is_active AS subject_active
       FROM mark_correction_requests cr
       INNER JOIN marks m
         ON m.id = cr.mark_id
@@ -632,6 +633,8 @@ export async function handleCorrections(request, env, user) {
         ON a.id = m.assignment_id
       INNER JOIN academic_sessions ac
         ON ac.id = a.session_id
+        INNER JOIN subjects sub
+  ON sub.id = a.subject_id
       WHERE cr.id = ?
     `).bind(requestId).first();
 

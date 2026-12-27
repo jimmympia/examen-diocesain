@@ -896,6 +896,137 @@ export async function handleCandidates(request, env, user) {
     }, 503);
   }
 
+
+  // =====================================================
+  // 4. ACTIVER OU DÉSACTIVER UN CANDIDAT
+  // =====================================================
+
+  const candidateStatusMatch = path.match(
+    /^\/api\/admin\/candidates\/(\d+)\/status$/
+  );
+
+  if (
+    candidateStatusMatch &&
+    request.method === "PATCH"
+  ) {
+    const candidateId = Number(candidateStatusMatch[1]);
+
+    if (!validId(candidateId)) {
+      return json({ error: "Identifiant de candidat invalide." }, 400);
+    }
+
+    const body = await readBody(request);
+
+    if (!body || typeof body.active !== "boolean") {
+      return json({
+        error: "Le nouveau statut du candidat est invalide."
+      }, 400);
+    }
+
+    const current = await db.prepare(`
+      SELECT id, session_id, class_id, table_number,
+             last_name, first_name, is_active
+      FROM candidates
+      WHERE id = ?
+    `).bind(candidateId).first();
+
+    if (!current) {
+      return json({ error: "Candidat introuvable." }, 404);
+    }
+
+    const previousActive = Number(current.is_active) === 1;
+    const nextActive = body.active;
+
+    if (previousActive === nextActive) {
+      return json({
+        success: true,
+        unchanged: true,
+        active: previousActive,
+        message: "Le statut du candidat est déjà à jour."
+      });
+    }
+
+    const details = {
+      candidateId,
+      sessionId: current.session_id,
+      classId: current.class_id,
+      tableNumber: current.table_number,
+      previousActive,
+      newActive: nextActive
+    };
+
+    try {
+      const results = await db.batch([
+        db.prepare(`
+          UPDATE candidates
+          SET is_active = ?
+          WHERE id = ?
+            AND is_active = ?
+            AND EXISTS (
+              SELECT 1
+              FROM users
+              WHERE id = ?
+                AND role = 'admin'
+                AND is_active = 1
+            )
+        `).bind(
+          nextActive ? 1 : 0,
+          candidateId,
+          previousActive ? 1 : 0,
+          userId
+        ),
+
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT ?, ?, 'candidate', id, ?, ?
+          FROM candidates
+          WHERE id = ?
+            AND is_active = ?
+        `).bind(
+          userId,
+          nextActive
+            ? "CANDIDATE_ACTIVATED"
+            : "CANDIDATE_DEACTIVATED",
+          JSON.stringify(details),
+          ipAddress,
+          candidateId,
+          nextActive ? 1 : 0
+        )
+      ]);
+
+      if (
+        !results ||
+        results.length !== 2 ||
+        Number(results[0]?.meta?.changes || 0) !== 1 ||
+        Number(results[1]?.meta?.changes || 0) !== 1
+      ) {
+        throw new Error("Modification du statut ou journalisation incomplète.");
+      }
+
+      return json({
+        success: true,
+        active: nextActive,
+        message: nextActive
+          ? "Candidat réactivé."
+          : "Candidat désactivé. Ses notes et son historique sont conservés."
+      });
+
+    } catch (error) {
+      console.error("Erreur de modification du statut candidat :", error);
+      return json({
+        error: "Impossible de modifier le statut du candidat."
+      }, 500);
+    }
+  }
+
+
   
   // =====================================================
   // 4. GÉNÉRER LES LISTES DE CANDIDATS

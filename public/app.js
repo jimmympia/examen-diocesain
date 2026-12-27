@@ -1378,11 +1378,32 @@ async function renderCandidates(target) {
               ${sex === "M" ? "Masculin" : sex === "F" ? "Féminin" : escapeHtml(sex || "Sexe non renseigné")}
             </span>
 
-            <span class="${active === "0" || active === "false" ? "candidate-inactive" : "candidate-active"}">
-              ${active === "0" || active === "false" ? "Inactif" : "Actif"}
-            </span>
-          </div>
-        </article>
+            
+<span class="${active === "0" || active === "false" ? "candidate-inactive" : "candidate-active"}">
+  ${active === "0" || active === "false" ? "Inactif" : "Actif"}
+</span>
+</div>
+
+<div class="candidate-card-actions">
+  <button
+    type="button"
+    class="secondary"
+    data-action="candidate-status"
+    data-id="${escapeHtml(getValue(row, "id"))}"
+    data-active="${active === "0" || active === "false" ? "true" : "false"}"
+  >
+    ${active === "0" || active === "false" ? "Réactiver" : "Désactiver"}
+  </button>
+
+  <div
+    id="candidateStatusMessage${escapeHtml(getValue(row, "id"))}"
+    class="message hidden"
+    role="status"
+    aria-live="polite">
+  </div>
+</div>
+</article>
+
       `;
     }).join("");
   };

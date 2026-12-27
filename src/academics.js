@@ -562,9 +562,10 @@ export async function handleAcademics(request, env, user) {
         a.class_id,
         c.name AS class_name,
         c.code AS class_code,
-        a.subject_id,
-        sub.name AS subject_name,
-        a.teacher_id,
+      a.subject_id,
+sub.name AS subject_name,
+sub.is_active AS subject_active,
+a.teacher_id,
         u.full_name AS teacher_name,
         u.username AS teacher_username,
         a.coefficient

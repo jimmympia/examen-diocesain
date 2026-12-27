@@ -4517,3 +4517,91 @@ align-items: stretch;
 width: 100%;
 }
 }
+
+/* =========================================================
+CANDIDATS — IMPORT EXCEL ET APERÇU
+========================================================= */
+
+#candidateImportForm {
+display: grid;
+gap: 12px;
+}
+
+#candidateImportFile {
+width: 100%;
+box-sizing: border-box;
+padding: 12px;
+border: 1px dashed #0F766E;
+border-radius: 12px;
+background: rgba(15, 118, 110, 0.06);
+color: var(--text, #0F172A);
+font-size: 13px;
+}
+
+#candidateImportPreview {
+padding: 14px;
+margin-top: 4px;
+border: 1px solid var(--border, #CBD5E1);
+border-radius: 12px;
+background: var(--surface-alt, #E2E8F0);
+color: var(--text, #0F172A);
+font-size: 13px;
+line-height: 1.6;
+}
+
+#candidateImportPreview:empty {
+display: none;
+}
+
+#candidateImportPreview p {
+margin: 5px 0;
+}
+
+#candidateImportPreview strong {
+color: #0F766E;
+font-size: 16px;
+}
+
+#candidateImportButton {
+width: 100%;
+min-height: 46px;
+border-radius: 10px;
+font-weight: 700;
+}
+
+#candidateImportButton:disabled {
+opacity: 0.5;
+cursor: not-allowed;
+filter: grayscale(0.3);
+}
+
+#candidateImportMessage {
+padding: 12px 14px;
+border-radius: 10px;
+line-height: 1.5;
+font-size: 13px;
+}
+
+body[data-theme="dark"] #candidateImportFile {
+background: rgba(20, 184, 166, 0.08);
+border-color: #14B8A6;
+}
+
+body[data-theme="dark"] #candidateImportPreview {
+background: var(--surface-alt, #1E293B);
+}
+
+body[data-theme="dark"] #candidateImportPreview strong {
+color: #5EEAD4;
+}
+
+@media (max-width: 480px) {
+#candidateImportFile {
+font-size: 12px;
+}
+
+#candidateImportPreview {
+padding: 12px;
+}
+}
+

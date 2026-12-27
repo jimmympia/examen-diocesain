@@ -1264,7 +1264,15 @@ async function renderAcademics(target) {
       <article class="assignment-card">
 
         <div class="assignment-card-heading">
-          <strong>${escapeHtml(row.subject_name || "")}</strong>
+          <strong>
+  ${escapeHtml(row.subject_name || "")}
+  ${Number(row.subject_active) !== 1
+    ? " — Matière inactive (attribution archivée)"
+    : ""}
+</strong>
+          ${Number(row.subject_active) === 1
+  ? ""
+  : '<span class="status-inactive">Matière inactive — attribution archivée</span>'}
 
           <span class="assignment-coefficient">
             Coefficient :
@@ -2485,11 +2493,11 @@ async function renderDeadlines(target) {
         required
       >
         ${selectOptions(
-          currentAssignments,
-          "id",
-          row =>
-            `${row.teacher_name} — ${row.class_name} — ${row.subject_name}`
-        )}
+  currentAssignments.filter(row => Number(row.subject_active) === 1),
+  "id",
+  row =>
+    `${row.teacher_name} — ${row.class_name} — ${row.subject_name}`
+)}
       </select>
 
       <label for="extensionDate">

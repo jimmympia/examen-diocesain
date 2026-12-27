@@ -618,13 +618,18 @@ async function getActiveCandidates(
       c.first_name,
       c.sex,
       sc.exam_id AS exam_id,
+      e.name AS exam_name,
+e.code AS exam_code,
       sc.code AS class_code,
       sc.name AS class_name
 
     FROM candidates c
 
     INNER JOIN school_classes sc
-      ON sc.id = c.class_id
+  ON sc.id = c.class_id
+
+INNER JOIN exams e
+  ON e.id = sc.exam_id
 
     WHERE c.session_id = ?
       AND c.is_active = 1

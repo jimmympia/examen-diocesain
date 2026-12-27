@@ -4276,3 +4276,42 @@ body[data-theme="light"] textarea:focus {
     color: #000000 !important;
   }
 }
+/* =====================================================
+   FILIGRANE COSATHO — VISIBILITÉ ET PLEINE LARGEUR
+   ===================================================== */
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+
+  background-image: url("/logo%20cosatho.png");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: 100% auto;
+
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Le contenu reste au-dessus du filigrane */
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Préserver la visibilité dans les deux thèmes */
+body[data-theme="light"]::before,
+body[data-theme="dark"]::before {
+  opacity: 0.16;
+}
+
+/* Ne pas masquer le filigrane avec le fond */
+body[data-theme="light"],
+body[data-theme="dark"] {
+  position: relative;
+}
+

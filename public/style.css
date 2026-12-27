@@ -4276,14 +4276,24 @@ body[data-theme="light"] textarea:focus {
     color: #000000 !important;
   }
 }
+
 /* =====================================================
-   FILIGRANE COSATHO — VISIBILITÉ ET PLEINE LARGEUR
+   FILIGRANE COSATHO — CENTRÉ, PLEINE LARGEUR, VISIBLE
    ===================================================== */
+
+body {
+  position: relative;
+  isolation: isolate;
+}
 
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
+
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+
   width: 100vw;
   height: 100vh;
 
@@ -4292,26 +4302,31 @@ body::before {
   background-position: center center;
   background-size: 100% auto;
 
-  opacity: 0.16;
+  opacity: 0.30;
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
 }
 
-/* Le contenu reste au-dessus du filigrane */
-body > * {
-  position: relative;
-  z-index: 1;
+/* MODE CLAIR : logo plus contrasté */
+body[data-theme="light"]::before {
+  opacity: 0.38;
+  filter: contrast(1.25) saturate(1.15);
 }
 
-/* Préserver la visibilité dans les deux thèmes */
-body[data-theme="light"]::before,
+/* MODE SOMBRE : conserver une bonne visibilité */
 body[data-theme="dark"]::before {
-  opacity: 0.16;
+  opacity: 0.28;
+  filter: contrast(1.35) saturate(1.2);
 }
 
-/* Ne pas masquer le filigrane avec le fond */
-body[data-theme="light"],
-body[data-theme="dark"] {
-  position: relative;
+/* Fond des pages transparent pour laisser apparaître le logo */
+body[data-theme="light"] .dashboard,
+body[data-theme="light"] .teacher-dashboard,
+body[data-theme="light"] main {
+  background-color: transparent;
 }
 
+/* Le filigrane ne gêne jamais les interactions */
+body::before {
+  pointer-events: none;
+}

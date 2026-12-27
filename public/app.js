@@ -1989,13 +1989,7 @@ async function deleteRoomDraw(drawId) {
     alert("Ce tirage est introuvable dans l'historique.");
     return;
   }
-if (draw.status === "frozen") {
-  alert(
-    "Ce tirage est validé définitivement. " +
-    "Sa suppression est interdite."
-  );
-  return;
-}
+
   const isFrozen = draw.status === "frozen";
 
 const message = isFrozen

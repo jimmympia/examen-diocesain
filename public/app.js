@@ -2789,8 +2789,15 @@ async function renderProgress(target, showDetails = true) {
 
           <div class="progress-card-footer">
             <span>
-              ${escapeHtml(getValue(row, "deadline_status"))}
-            </span>
+  ${escapeHtml(({
+    non_configurée: "Non configurée",
+    désactivée: "Désactivée",
+    dates_invalides: "Dates invalides",
+    à_venir: "À venir",
+    ouverte: "Ouverte",
+    fermée: "Fermée"
+  })[row.deadline_status] || "Non renseignée")}
+</span>
 
             <span>
               Clôture :

@@ -650,6 +650,15 @@ sub.is_active AS subject_active
       }, 409);
     }
 
+    if (
+  body.decision === "approved" &&
+  Number(correction.subject_active) !== 1
+) {
+  return json({
+    error: "Impossible d'approuver cette correction : la matière est inactive."
+  }, 409);
+}
+
     const oldScore = Number(correction.old_score);
     const newScore = Number(correction.proposed_score);
     const currentScore = Number(correction.current_score);

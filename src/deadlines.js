@@ -346,17 +346,20 @@ export async function handleDeadlines(request, env, user) {
 
     // Vérifier qu'une attribution existe.
     const assignment = await db.prepare(`
-      SELECT id
-      FROM assignments
-      WHERE session_id = ?
-        AND exam_id = ?
-        AND class_id = ?
-      LIMIT 1
-    `).bind(
-      sessionId,
-      examId,
-      classId
-    ).first();
+  SELECT a.id
+  FROM assignments a
+  INNER JOIN subjects sub
+    ON sub.id = a.subject_id
+   AND sub.is_active = 1
+  WHERE a.session_id = ?
+    AND a.exam_id = ?
+    AND a.class_id = ?
+  LIMIT 1
+`).bind(
+  sessionId,
+  examId,
+  classId
+).first();
 
     if (!assignment) {
       return json({
@@ -398,12 +401,15 @@ export async function handleDeadlines(request, env, user) {
           AND exam_id = ?
       )
       AND EXISTS (
-        SELECT 1
-        FROM assignments
-        WHERE session_id = ?
-          AND exam_id = ?
-          AND class_id = ?
-      )
+  SELECT 1
+  FROM assignments a
+  INNER JOIN subjects sub
+    ON sub.id = a.subject_id
+   AND sub.is_active = 1
+  WHERE a.session_id = ?
+    AND a.exam_id = ?
+    AND a.class_id = ?
+)
       AND EXISTS (
         SELECT 1
         FROM users
@@ -523,6 +529,9 @@ export async function handleDeadlines(request, env, user) {
         ON d.session_id = a.session_id
        AND d.exam_id = a.exam_id
        AND d.class_id = a.class_id
+       JOIN subjects sub
+  ON sub.id = a.subject_id
+ AND sub.is_active = 1
       WHERE a.id = ?
         AND s.is_active = 1
     `).bind(Number(assignmentId)).first();
@@ -576,6 +585,9 @@ export async function handleDeadlines(request, env, user) {
         ON d.session_id = a.session_id
        AND d.exam_id = a.exam_id
        AND d.class_id = a.class_id
+       JOIN subjects sub
+  ON sub.id = a.subject_id
+ AND sub.is_active = 1
       WHERE a.id = ?
         AND s.is_active = 1
         AND d.is_active = 1

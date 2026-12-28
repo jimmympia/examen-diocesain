@@ -2043,7 +2043,13 @@ if (!confirm(message)) return;
       throw new Error(result.error);
     }
 
-    alert(result?.message || "Tirage supprimé avec succès.");
+    if (result?.audit_warning) {
+  alert(
+    "Le tirage a été supprimé, mais l'enregistrement dans le journal d'audit a échoué. Vérifie les journaux du serveur."
+  );
+} else {
+  alert(result?.message || "Tirage supprimé avec succès.");
+}
 
     // Fermer le détail si le tirage supprimé était affiché.
     const detail = $("roomDrawDetail");

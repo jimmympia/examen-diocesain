@@ -5830,7 +5830,69 @@ async function handleClick(event) {
 
       return;
     }
- 
+
+// Modification des informations d'un candidat
+if (action === "candidate-edit") {
+  const candidate = currentCandidates.find(
+    row => String(getValue(row, "id")) === String(id)
+  );
+
+  if (!candidate) {
+    return;
+  }
+
+  const formContainer = $(`candidateEditForm${id}`);
+
+  if (!formContainer) {
+    return;
+  }
+
+  formContainer.classList.remove("hidden");
+
+  formContainer.innerHTML = `
+    <form data-action="candidate-edit-form" data-id="${escapeHtml(id)}">
+      <label>Nom</label>
+      <input
+        name="lastName"
+        value="${escapeHtml(getValue(candidate, "last_name"))}"
+        minlength="2"
+        maxlength="80"
+        required
+      >
+
+      <label>Prénom</label>
+      <input
+        name="firstName"
+        value="${escapeHtml(getValue(candidate, "first_name"))}"
+        minlength="2"
+        maxlength="100"
+        required
+      >
+
+      <label>Sexe</label>
+      <select name="sex" required>
+        <option value="M" ${getValue(candidate, "sex") === "M" ? "selected" : ""}>
+          Masculin
+        </option>
+        <option value="F" ${getValue(candidate, "sex") === "F" ? "selected" : ""}>
+          Féminin
+        </option>
+      </select>
+
+      <div class="action-list">
+        <button type="submit">Enregistrer</button>
+        <button type="button" class="secondary" data-action="candidate-edit-cancel" data-id="${escapeHtml(id)}">
+          Annuler
+        </button>
+      </div>
+
+      <div class="message hidden" role="status"></div>
+    </form>
+  `;
+
+  return;
+}
+    
     // Activation ou désactivation d'un candidat
     if (action === "candidate-status") {
       const active = button.dataset.active === "true";

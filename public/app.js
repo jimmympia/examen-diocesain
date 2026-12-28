@@ -5647,7 +5647,7 @@ function printReport(reportId) {
 
   const cleanup = () => {
     if (cleaned) return;
-    cleaned = true;
+    5 = true;
 
     document.body.removeAttribute("data-print-report");
 
@@ -5850,45 +5850,52 @@ async function handleClick(event) {
 
   return;
 }
-
-if (action === "teacher-edit-save") {
+// Activation ou désactivation d'un enseignant
+if (action === "teacher-status") {
+  if (action === "teacher-edit-save") {
   const teacherId = button.dataset.id;
   const form = button.closest(".teacher-edit-form");
 
-  if (!form) return;
+  if (!form) {
+    showMessage("Formulaire de modification introuvable.", "error");
+    return;
+  }
 
   const fullName = form.querySelector('[name="full_name"]').value.trim();
   const username = form.querySelector('[name="username"]').value.trim();
 
-  try {
-    button.disabled = true;
-    button.textContent = "Enregistrement...";
+  button.disabled = true;
+  button.textContent = "Enregistrement...";
 
-    const response = await apiFetch(
-      `/api/admin/teachers/${teacherId}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({
-          full_name: fullName,
-          username
-        })
-      }
+  try {
+    await api(`/api/admin/teachers/${teacherId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        full_name: fullName,
+        username
+      })
+    });
+
+    await renderTeachers($("teachersContent"));
+
+    showMessage(
+      "Profil enseignant modifié avec succès.",
+      "success"
     );
 
-    if (!response.ok) {
-      throw new Error(response.error || "Échec de la modification.");
-    }
-
-    showMessage("Profil enseignant modifié.");
-    await renderTeachers(target);
   } catch (error) {
-    showMessage(error.message || "Erreur lors de la modification.", true);
+    showMessage(
+      error.message || "Erreur lors de la modification.",
+      "error"
+    );
+
     button.disabled = false;
     button.textContent = "Enregistrer la modification";
   }
 
   return;
 }
+
     
     // Activation ou désactivation d'un enseignant
     if (action === "teacher-status") {

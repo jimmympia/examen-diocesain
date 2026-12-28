@@ -896,6 +896,212 @@ export async function handleCandidates(request, env, user) {
     }, 503);
   }
 
+  
+  // =====================================================
+  // 4. MODIFIER LES INFORMATIONS D'UN CANDIDAT
+  // =====================================================
+
+  const candidateEditMatch = path.match(
+    /^\/api\/admin\/candidates\/(\d+)$/
+  );
+
+  if (
+    candidateEditMatch &&
+    request.method === "PATCH"
+  ) {
+    const candidateId = Number(candidateEditMatch[1]);
+
+    if (!validId(candidateId)) {
+      return json({
+        error: "Identifiant de candidat invalide."
+      }, 400);
+    }
+
+    const body = await readBody(request);
+
+    if (
+      !body ||
+      typeof body.lastName !== "string" ||
+      typeof body.firstName !== "string" ||
+      !["M", "F"].includes(body.sex)
+    ) {
+      return json({
+        error: "Les informations du candidat sont invalides."
+      }, 400);
+    }
+
+    const lastName = normalizeName(body.lastName);
+    const firstName = normalizeName(body.firstName);
+
+    if (
+      lastName.length < 2 ||
+      lastName.length > 80 ||
+      firstName.length < 2 ||
+      firstName.length > 100
+    ) {
+      return json({
+        error: "Le nom ou le prénom ne respecte pas les limites autorisées."
+      }, 400);
+    }
+
+    const current = await db.prepare(`
+      SELECT
+        id,
+        session_id,
+        class_id,
+        table_number,
+        last_name,
+        first_name,
+        sex,
+        is_active
+      FROM candidates
+      WHERE id = ?
+    `).bind(candidateId).first();
+
+    if (!current) {
+      return json({
+        error: "Candidat introuvable."
+      }, 404);
+    }
+
+    const previous = {
+      lastName: current.last_name,
+      firstName: current.first_name,
+      sex: current.sex
+    };
+
+    const updated = {
+      lastName,
+      firstName,
+      sex: body.sex
+    };
+
+    if (
+      previous.lastName === updated.lastName &&
+      previous.firstName === updated.firstName &&
+      previous.sex === updated.sex
+    ) {
+      return json({
+        success: true,
+        unchanged: true,
+        message: "Les informations du candidat sont déjà à jour."
+      });
+    }
+
+    const duplicate = await db.prepare(`
+      SELECT id
+      FROM candidates
+      WHERE session_id = ?
+        AND id != ?
+        AND LOWER(TRIM(last_name)) = LOWER(TRIM(?))
+        AND LOWER(TRIM(first_name)) = LOWER(TRIM(?))
+      LIMIT 1
+    `).bind(
+      current.session_id,
+      candidateId,
+      lastName,
+      firstName
+    ).first();
+
+    if (duplicate) {
+      return json({
+        error: "Un autre candidat de cette session porte déjà ce nom et ce prénom."
+      }, 409);
+    }
+
+    const details = {
+      candidateId,
+      sessionId: current.session_id,
+      classId: current.class_id,
+      tableNumber: current.table_number,
+      before: previous,
+      after: updated
+    };
+
+    try {
+      const results = await db.batch([
+        db.prepare(`
+          UPDATE candidates
+          SET
+            last_name = ?,
+            first_name = ?,
+            sex = ?
+          WHERE id = ?
+            AND last_name = ?
+            AND first_name = ?
+            AND sex = ?
+            AND EXISTS (
+              SELECT 1
+              FROM users
+              WHERE id = ?
+                AND role = 'admin'
+                AND is_active = 1
+            )
+        `).bind(
+          lastName,
+          firstName,
+          body.sex,
+          candidateId,
+          current.last_name,
+          current.first_name,
+          current.sex,
+          userId
+        ),
+
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT ?, 'CANDIDATE_UPDATED', 'candidate', id, ?, ?
+          FROM candidates
+          WHERE id = ?
+            AND last_name = ?
+            AND first_name = ?
+            AND sex = ?
+        `).bind(
+          userId,
+          JSON.stringify(details),
+          ipAddress,
+          candidateId,
+          lastName,
+          firstName,
+          body.sex
+        )
+      ]);
+
+      if (
+        !results ||
+        results.length !== 2 ||
+        Number(results[0]?.meta?.changes || 0) !== 1 ||
+        Number(results[1]?.meta?.changes || 0) !== 1
+      ) {
+        throw new Error(
+          "Modification du candidat ou journalisation incomplète."
+        );
+      }
+
+      return json({
+        success: true,
+        message: "Les informations du candidat ont été modifiées."
+      });
+
+    } catch (error) {
+      console.error(
+        "Erreur de modification du candidat :",
+        error
+      );
+
+      return json({
+        error: "Impossible de modifier les informations du candidat."
+      }, 500);
+    }
+  }
+
 
   // =====================================================
   // 4. ACTIVER OU DÉSACTIVER UN CANDIDAT

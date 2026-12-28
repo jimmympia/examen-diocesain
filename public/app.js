@@ -216,6 +216,7 @@ function clearMessage() {
   element.className = "message hidden";
 }
 
+
 async function api(url, options = {}) {
   const headers = {
     ...(options.body ? {
@@ -235,15 +236,21 @@ async function api(url, options = {}) {
   try {
     data = await response.json();
   } catch {
-    const error = new Error("Réponse du serveur invalide.");
+    const error = new Error(
+      `Réponse invalide pour ${url} (HTTP ${response.status}).`
+    );
     error.status = response.status;
     error.data = null;
     throw error;
   }
 
   if (!response.ok) {
+    const message = data.error || `Erreur HTTP ${response.status}.`;
+
     const error = new Error(
-      data.error || `Erreur HTTP ${response.status}.`
+      response.status === 404
+        ? `${message} Adresse concernée : ${url}`
+        : message
     );
 
     error.status = response.status;
@@ -254,6 +261,8 @@ async function api(url, options = {}) {
 
   return data;
 }
+
+
 
 function formatDate(value) {
   if (!value) return "—";

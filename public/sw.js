@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "examens-diocesains-v4";
+const CACHE_NAME = "examens-diocesains-v5";
 const CACHE_PREFIX = "examens-diocesains-";
 
 const APP_FILES = [

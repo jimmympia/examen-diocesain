@@ -499,7 +499,7 @@ const assignmentMatch = path.match(
 
       await db.prepare(`
         INSERT INTO audit_logs (
-          userId,
+          user_id,
           action,
           entity_type,
           entity_id,

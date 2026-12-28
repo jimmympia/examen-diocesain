@@ -4683,7 +4683,7 @@ if (action === "candidate-edit") {
       <label>Prénom</label>
       <input
         name="firstName"
-        value="${(candidate.first_name)}"
+        value="${escapeHtml(candidate.first_name)}"
         minlength="2"
         maxlength="100"
         required
@@ -4691,10 +4691,10 @@ if (action === "candidate-edit") {
 
       <label>Sexe</label>
       <select name="sex" required>
-        <option value="M" ${(candidate sex) === "M" ? "selected" : ""}>
+        <option value="M" ${candidate.sex === "M" ? "selected" : ""}>
           Masculin
         </option>
-        <option value="F" ${(candidate sex) === "F" ? "selected" : ""}>
+        <option value="F" ${candidate.sex === "F" ? "selected" : ""}>
           Féminin
         </option>
       </select>

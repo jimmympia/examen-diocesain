@@ -2092,7 +2092,14 @@ async function generateRoomDraw() {
   )) {
     return;
   }
+  
+const button = document.querySelector(
+  '[data-action="generate-room-draw"]'
+);
 
+if (button) {
+  button.disabled = true;
+}
   const detail = $("roomDrawDetail");
 
   if (detail) {
@@ -2136,7 +2143,12 @@ async function generateRoomDraw() {
 
     throw error;
   }
+  finally {
+  if (button) {
+    button.disabled = false;
+  }
 }
+
 
 async function viewRoomDraw(drawId) {
   const target = $("roomDrawDetail");

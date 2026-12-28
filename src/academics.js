@@ -144,13 +144,18 @@ export async function handleAcademics(request, env, user) {
   );
 
   const isAssignmentsRoute =
-    path === "/api/admin/assignments";
+  path === "/api/admin/assignments";
+
+const assignmentMatch = path.match(
+  /^\/api\/admin\/assignments\/(\d+)$/
+);
 
   const isAcademicsModuleRoute =
-    isAcademicsRoute ||
-    isSubjectsRoute ||
-    Boolean(subjectMatch) ||
-    isAssignmentsRoute;
+  isAcademicsRoute ||
+  isSubjectsRoute ||
+  Boolean(subjectMatch) ||
+  isAssignmentsRoute ||
+  Boolean(assignmentMatch);
 
   // Les routes des autres modules ne sont pas traitées ici.
   if (!isAcademicsModuleRoute) {
@@ -162,13 +167,17 @@ export async function handleAcademics(request, env, user) {
   // =====================================================
 
   const allowedMethod =
-    isAcademicsRoute
-      ? method === "GET"
-      : isSubjectsRoute
-        ? ["GET", "POST"].includes(method)
-        : subjectMatch
+  isAcademicsRoute
+    ? method === "GET"
+    : isSubjectsRoute
+      ? ["GET", "POST"].includes(method)
+      : subjectMatch
+        ? method === "PATCH"
+        : assignmentMatch
           ? method === "PATCH"
-          : ["GET", "POST"].includes(method);
+          : isAssignmentsRoute
+            ? ["GET", "POST"].includes(method)
+            : false;
 
   if (!allowedMethod) {
     return response({
@@ -594,6 +603,277 @@ a.teacher_id,
     });
   }
 
+  // =====================================================
+  // 6. MODIFICATION D'UNE ATTRIBUTION
+  // PATCH /api/admin/assignments/:id
+  // =====================================================
+
+  if (
+    assignmentMatch &&
+    method === "PATCH"
+  ) {
+    const assignmentId = Number(assignmentMatch[1]);
+    const body = await readBody(request);
+
+    if (
+      !validId(assignmentId) ||
+      !body ||
+      !validId(body.sessionId) ||
+      !validId(body.examId) ||
+      !validId(body.classId) ||
+      !validId(body.subjectId) ||
+      !validId(body.teacherId)
+    ) {
+      return response({
+        error: "Données de modification invalides."
+      }, 400);
+    }
+
+    if (
+      typeof body.coefficient === "boolean" ||
+      body.coefficient === null ||
+      body.coefficient === undefined ||
+      !["number", "string"].includes(typeof body.coefficient) ||
+      String(body.coefficient).trim() === ""
+    ) {
+      return response({
+        error: "Coefficient invalide."
+      }, 400);
+    }
+
+    const sessionId = Number(body.sessionId);
+    const examId = Number(body.examId);
+    const classId = Number(body.classId);
+    const subjectId = Number(body.subjectId);
+    const teacherId = Number(body.teacherId);
+    const coefficient = Number(body.coefficient);
+
+    if (
+      !Number.isFinite(coefficient) ||
+      coefficient <= 0
+    ) {
+      return response({
+        error: "Le coefficient doit être supérieur à zéro."
+      }, 400);
+    }
+
+    try {
+      const assignment = await db.prepare(`
+        SELECT
+          id,
+          session_id,
+          exam_id,
+          class_id,
+          subject_id,
+          teacher_id,
+          coefficient
+        FROM assignments
+        WHERE id = ?
+      `).bind(assignmentId).first();
+
+      if (!assignment) {
+        return response({
+          error: "Attribution introuvable."
+        }, 404);
+      }
+
+      const [
+        session,
+        exam,
+        schoolClass,
+        subject,
+        teacher
+      ] = await Promise.all([
+        db.prepare(`
+          SELECT id
+          FROM academic_sessions
+          WHERE id = ?
+        `).bind(sessionId).first(),
+
+        db.prepare(`
+          SELECT id
+          FROM exams
+          WHERE id = ?
+        `).bind(examId).first(),
+
+        db.prepare(`
+          SELECT id
+          FROM school_classes
+          WHERE id = ?
+            AND exam_id = ?
+        `).bind(classId, examId).first(),
+
+        db.prepare(`
+          SELECT id
+          FROM subjects
+          WHERE id = ?
+            AND is_active = 1
+        `).bind(subjectId).first(),
+
+        db.prepare(`
+          SELECT id
+          FROM users
+          WHERE id = ?
+            AND role IN ('teacher', 'admin')
+            AND is_active = 1
+        `).bind(teacherId).first()
+      ]);
+
+      if (!session || !exam || !schoolClass || !subject || !teacher) {
+        return response({
+          error: "Session, examen, classe, matière ou enseignant invalide."
+        }, 400);
+      }
+
+      const structureChanged =
+        Number(assignment.session_id) !== sessionId ||
+        Number(assignment.exam_id) !== examId ||
+        Number(assignment.class_id) !== classId ||
+        Number(assignment.subject_id) !== subjectId;
+
+      const coefficientChanged =
+        Number(assignment.coefficient) !== coefficient;
+
+      if (structureChanged || coefficientChanged) {
+        const publication = await db.prepare(`
+          SELECT id
+          FROM result_publication_history
+          WHERE session_id = ?
+            AND exam_id = ?
+            AND class_id = ?
+            AND is_finalized = 1
+          LIMIT 1
+        `).bind(
+          assignment.session_id,
+          assignment.exam_id,
+          assignment.class_id
+        ).first();
+
+        if (structureChanged) {
+          const existingMarks = await db.prepare(`
+            SELECT id
+            FROM marks
+            WHERE assignment_id = ?
+            LIMIT 1
+          `).bind(assignmentId).first();
+
+          if (existingMarks || publication) {
+            return response({
+              error: "Modification refusée : cette attribution possède déjà des notes ou des résultats publiés. Seul l'enseignant peut être changé."
+            }, 409);
+          }
+        } else if (coefficientChanged && publication) {
+          return response({
+            error: "Modification du coefficient refusée : les résultats de cette classe ont déjà été publiés."
+          }, 409);
+        }
+      }
+
+      const previous = {
+        sessionId: Number(assignment.session_id),
+        examId: Number(assignment.exam_id),
+        classId: Number(assignment.class_id),
+        subjectId: Number(assignment.subject_id),
+        teacherId: Number(assignment.teacher_id),
+        coefficient: Number(assignment.coefficient)
+      };
+
+      const updated = {
+        sessionId,
+        examId,
+        classId,
+        subjectId,
+        teacherId,
+        coefficient
+      };
+
+      const results = await db.batch([
+        db.prepare(`
+          UPDATE assignments
+          SET
+            session_id = ?,
+            exam_id = ?,
+            class_id = ?,
+            subject_id = ?,
+            teacher_id = ?,
+            coefficient = ?
+          WHERE id = ?
+        `).bind(
+          sessionId,
+          examId,
+          classId,
+          subjectId,
+          teacherId,
+          coefficient,
+          assignmentId
+        ),
+
+        db.prepare(`
+          INSERT INTO audit_logs (
+            user_id,
+            action,
+            entity_type,
+            entity_id,
+            details,
+            ip_address
+          )
+          SELECT
+            ?,
+            'ASSIGNMENT_UPDATED',
+            'assignment',
+            ?,
+            ?,
+            ?
+          WHERE changes() = 1
+        `).bind(
+          userId,
+          assignmentId,
+          JSON.stringify({ previous, updated }),
+          ipAddress
+        )
+      ]);
+
+      const changed = Number(
+        results[0]?.meta?.changes || 0
+      );
+
+      const audited = Number(
+        results[1]?.meta?.changes || 0
+      );
+
+      if (changed !== 1 || audited !== 1) {
+        return response({
+          error: "La modification n'a pas pu être confirmée."
+        }, 409);
+      }
+
+      return response({
+        ok: true,
+        message: "Attribution modifiée avec succès."
+      });
+
+    } catch (error) {
+      const message = String(
+        error?.message || ""
+      ).toLowerCase();
+
+      if (
+        message.includes("unique") ||
+        message.includes("constraint")
+      ) {
+        return response({
+          error: "Cette modification créerait une attribution en double ou ne respecte pas une contrainte."
+        }, 409);
+      }
+
+      console.error("Assignment update error:", error);
+
+      return response({
+        error: "Erreur lors de la modification de l'attribution."
+      }, 500);
+    }
+  }
+  
   // =====================================================
   // 6. CRÉATION D'UNE ATTRIBUTION
   // POST /api/admin/assignments

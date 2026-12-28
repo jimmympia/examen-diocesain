@@ -1392,7 +1392,17 @@ async function renderCandidates(target) {
 </span>
 </div>
 
+
 <div class="candidate-card-actions">
+  <button
+    type="button"
+    class="secondary"
+    data-action="candidate-edit"
+    data-id="${escapeHtml(getValue(row, "id"))}"
+  >
+    Modifier
+  </button>
+
   <button
     type="button"
     class="secondary"
@@ -1409,7 +1419,13 @@ async function renderCandidates(target) {
     role="status"
     aria-live="polite">
   </div>
+
+  <div
+    id="candidateEditForm${escapeHtml(getValue(row, "id"))}"
+    class="hidden">
+  </div>
 </div>
+
 </article>
 
       `;

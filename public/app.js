@@ -5936,6 +5936,15 @@ if (action === "candidate-edit") {
       <div class="message hidden" role="status"></div>
     </form>
   `;
+  `;
+
+  const editForm = formContainer.querySelector("form");
+
+  editForm?.addEventListener("submit", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    handleFormSubmit(event);
+  });
 
   return;
 }

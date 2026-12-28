@@ -5799,6 +5799,97 @@ async function handleClick(event) {
       return;
     }
 
+    if (action === "teacher-edit") {
+  const teacher = currentTeachers.find(
+    row => String(row.id) === String(id)
+  );
+
+  if (!teacher) {
+    showMessage("Enseignant introuvable.", true);
+    return;
+  }
+
+  const card = button.closest(".teacher-card");
+
+  if (!card) return;
+
+  const existingForm = card.querySelector(".teacher-edit-form");
+
+  if (existingForm) {
+    existingForm.remove();
+    return;
+  }
+
+  card.insertAdjacentHTML("beforeend", `
+    <form class="teacher-edit-form">
+      <label>
+        Nom complet
+        <input
+          type="text"
+          name="full_name"
+          value="${escapeHtml(teacher.full_name || "")}"
+          required
+        >
+      </label>
+
+      <label>
+        Identifiant
+        <input
+          type="text"
+          name="username"
+          value="${escapeHtml(teacher.username || "")}"
+          required
+        >
+      </label>
+
+      <button type="button" data-action="teacher-edit-save" data-id="${escapeHtml(teacher.id)}">
+        Enregistrer la modification
+      </button>
+    </form>
+  `);
+
+  return;
+}
+
+if (action === "teacher-edit-save") {
+  const teacherId = button.dataset.id;
+  const form = button.closest(".teacher-edit-form");
+
+  if (!form) return;
+
+  const fullName = form.querySelector('[name="full_name"]').value.trim();
+  const username = form.querySelector('[name="username"]').value.trim();
+
+  try {
+    button.disabled = true;
+    button.textContent = "Enregistrement...";
+
+    const response = await apiFetch(
+      `/api/admin/teachers/${teacherId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          full_name: fullName,
+          username
+        })
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(response.error || "Échec de la modification.");
+    }
+
+    showMessage("Profil enseignant modifié.");
+    await renderTeachers(target);
+  } catch (error) {
+    showMessage(error.message || "Erreur lors de la modification.", true);
+    button.disabled = false;
+    button.textContent = "Enregistrer la modification";
+  }
+
+  return;
+}
+    
     // Activation ou désactivation d'un enseignant
     if (action === "teacher-status") {
       const active = button.dataset.active === "true";

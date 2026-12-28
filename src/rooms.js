@@ -1215,8 +1215,10 @@ if (deletedRows.length !== 1) {
           c.class_id,
 
           sc.exam_id,
-          sc.code AS class_code,
-          sc.name AS class_name
+e.name AS exam_name,
+e.code AS exam_code,
+sc.code AS class_code,
+sc.name AS class_name
 
         FROM room_assignments ra
 
@@ -1225,6 +1227,9 @@ if (deletedRows.length !== 1) {
 
         INNER JOIN school_classes sc
           ON sc.id = c.class_id
+
+          INNER JOIN exams e
+  ON e.id = sc.exam_id
 
         WHERE ra.draw_id = ?
 
@@ -1276,6 +1281,8 @@ if (deletedRows.length !== 1) {
             class_id: assignment.class_id,
             exam_id: assignment.exam_id,
             class_code: assignment.class_code,
+            exam_name: assignment.exam_name,
+exam_code: assignment.exam_code,
             class_name: assignment.class_name
           });
         }

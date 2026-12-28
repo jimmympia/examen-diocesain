@@ -4305,11 +4305,22 @@ body[data-theme="dark"]::before {
   filter: contrast(1.15) saturate(1.05);
 }
 
-/* Pas de filigrane sur les rapports imprimés */
+/* FILIGRANE COSATHO SUR LES RAPPORTS IMPRIMÉS */
 @media print {
   body::before {
-    display: none !important;
-    content: none !important;
+    display: block !important;
+    content: "" !important;
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 0 !important;
+    pointer-events: none !important;
+    background-image: url("/logo%20cosatho.png") !important;
+    background-repeat: no-repeat !important;
+    background-position: center center !important;
+    background-size: 75vw auto !important;
+    opacity: 0.12 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 

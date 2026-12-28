@@ -2337,6 +2337,8 @@ currentRoomDraw = data;
 }
 
 
+
+
 async function freezeRoomDraw(drawId) {
   if (!confirm(
     "Confirmer la VALIDATION DÉFINITIVE du tirage global ?\n\n" +
@@ -2345,6 +2347,14 @@ async function freezeRoomDraw(drawId) {
     "Après validation, le tirage sera verrouillé."
   )) {
     return;
+  }
+
+  const button = document.querySelector(
+    `[data-action="freeze-room-draw"][data-id="${Number(drawId)}"]`
+  );
+
+  if (button) {
+    button.disabled = true;
   }
 
   try {
@@ -2367,11 +2377,12 @@ async function freezeRoomDraw(drawId) {
       error.message || "Impossible de valider le tirage.",
       "error"
     );
+  } finally {
+    if (button) {
+      button.disabled = false;
+    }
   }
 }
-
-
-
 
 async function renderDeadlines(target) {
   await loadAcademicData();

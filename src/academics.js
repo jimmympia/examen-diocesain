@@ -157,7 +157,7 @@ const assignmentMatch = path.match(
   const isAcademicsModuleRoute =
   isAcademicsRoute ||
   isSubjectsRoute ||
-    Boolean(subjectEditMatch)
+    Boolean(subjectEditMatch) ||
   Boolean(subjectMatch) ||
   isAssignmentsRoute ||
   Boolean(assignmentMatch);

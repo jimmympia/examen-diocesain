@@ -1165,6 +1165,8 @@ async function renderAcademics(target) {
   const assignmentReset =
     target.querySelector("#assignmentReset");
 
+
+  
   function renderSubjects() {
     const query = subjectSearch.value.trim().toLowerCase();
     const status = subjectStatusFilter.value;
@@ -1212,6 +1214,14 @@ async function renderAcademics(target) {
           </div>
 
           <div class="subject-card-actions">
+          <button
+  type="button"
+  class="secondary"
+  data-action="subject-edit"
+  data-id="${escapeHtml(row.id)}"
+>
+  Modifier l’intitulé
+</button>
             <button
               type="button"
               class="secondary"
@@ -4705,6 +4715,44 @@ async function handleFormSubmit(event) {
 
       return;
     }
+
+    if (form.classList.contains("subject-edit-form")) {
+      const subjectId = form.closest(".subject-card")
+        ?.querySelector('[data-action="subject-edit"]')
+        ?.dataset.id;
+
+      const submitButton = form.querySelector('button[type="submit"]');
+      const message = form.querySelector(".message");
+
+      try {
+        submitButton.disabled = true;
+        submitButton.textContent = "Enregistrement...";
+
+        const name = form.querySelector('[name="name"]').value;
+
+        await api(`/api/admin/subjects/${subjectId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ name })
+        });
+
+        await renderAcademics($("academicsContent"));
+
+        showMessage(
+          "Intitulé de la matière modifié avec succès.",
+          "success"
+        );
+
+      } catch (error) {
+        message.textContent =
+          error.message || "Impossible de modifier la matière.";
+        message.className = "message error";
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Enregistrer la modification";
+      }
+
+      return;
+    }
     
     if (id === "setupForm") {
       event.preventDefault();
@@ -5774,6 +5822,47 @@ async function handleClick(event) {
     }
 
     clearMessage();
+
+        if (action === "subject-edit") {
+      const subject = currentSubjects.find(
+        item => Number(item.id) === Number(id)
+      );
+
+      if (!subject) {
+        showMessage("Matière introuvable.", "error");
+        return;
+      }
+
+      const card = button.closest(".subject-card");
+      if (!card) return;
+
+      const existingForm = card.querySelector(".subject-edit-form");
+
+      if (existingForm) {
+        existingForm.remove();
+        return;
+      }
+
+      const form = document.createElement("form");
+      form.className = "subject-edit-form";
+
+      form.innerHTML = `
+        <label>Nouvel intitulé</label>
+        <input
+          type="text"
+          name="name"
+          minlength="2"
+          maxlength="100"
+          required
+          value="${escapeHtml(subject.name || "")}"
+        >
+        <button type="submit">Enregistrer la modification</button>
+        <div class="message hidden" role="status"></div>
+      `;
+
+      card.appendChild(form);
+      return;
+    }
 
     if (action === "print-statistics") {
       printReport("statisticsReport");

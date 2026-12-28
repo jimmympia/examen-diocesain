@@ -907,6 +907,15 @@ async function renderTeachers(target) {
 
           <div class="teacher-card-actions">
 
+          <button
+  type="button"
+  class="secondary"
+  data-action="teacher-edit"
+  data-id="${escapeHtml(row.id)}"
+>
+  Modifier le profil
+</button>
+
             <button
               type="button"
               class="secondary"

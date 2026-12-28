@@ -895,15 +895,16 @@ export async function handleRooms(
         `).bind(drawId)
       ]);
 
-      const deletedRows =
-        deleteResults[1]?.results || [];
+            // Vérifier directement que le tirage n'existe plus.
+      const remainingDraw = await db.prepare(`
+        SELECT id
+        FROM room_draws
+        WHERE id = ?
+      `).bind(drawId).first();
 
-      if (
-        Number(deleteResults[1]?.meta?.changes) !== 1 ||
-        deletedRows.length !== 1
-      ) {
+      if (remainingDraw) {
         return jsonResponse({
-          error: "Aucun tirage correspondant n'a été supprimé."
+          error: "La suppression du tirage n'a pas abouti."
         }, 409);
       }
 

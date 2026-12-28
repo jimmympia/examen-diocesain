@@ -4640,6 +4640,8 @@ document.addEventListener("change", async event => {
     preview.textContent = error.message;
   }
 });
+
+
 async function handleFormSubmit(event) {
   event.preventDefault();
 
@@ -4651,7 +4653,40 @@ async function handleFormSubmit(event) {
 
   try {
     clearMessage();
+    if (form.dataset.action === "candidate-edit-form") {
+      const candidateId = form.dataset.id;
+      const submitButton = form.querySelector('button[type="submit"]');
+      const message = form.querySelector(".message");
 
+      try {
+        submitButton.disabled = true;
+        submitButton.textContent = "Enregistrement...";
+
+        const body = Object.fromEntries(new FormData(form).entries());
+
+        await api(`/api/admin/candidates/${candidateId}`, {
+          method: "PATCH",
+          body: JSON.stringify(body)
+        });
+
+        await renderCandidates($("candidatesContent"));
+
+        showMessage(
+          "Les informations du candidat ont été modifiées avec succès.",
+          "success"
+        );
+
+      } catch (error) {
+        message.textContent =
+          error.message || "Impossible de modifier ce candidat.";
+        message.className = "message error";
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Enregistrer";
+      }
+
+      return;
+    }
     
     if (id === "setupForm") {
       event.preventDefault();

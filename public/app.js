@@ -2148,6 +2148,7 @@ if (button) {
     button.disabled = false;
   }
 }
+}
 
 
 async function viewRoomDraw(drawId) {

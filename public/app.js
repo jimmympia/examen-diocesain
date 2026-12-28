@@ -5851,7 +5851,6 @@ async function handleClick(event) {
   return;
 }
 // Activation ou désactivation d'un enseignant
-if (action === "teacher-status") {
   if (action === "teacher-edit-save") {
   const teacherId = button.dataset.id;
   const form = button.closest(".teacher-edit-form");

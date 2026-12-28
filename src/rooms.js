@@ -1,4 +1,5 @@
 
+
 const ROOM_COUNT = 5;
 const BENCHES_PER_ROOM = 20;
 const SEATS_PER_BENCH = 2;

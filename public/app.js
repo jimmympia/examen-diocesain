@@ -1310,7 +1310,16 @@ async function renderAcademics(target) {
             <strong>${escapeHtml(row.teacher_name || "")}</strong>
           </div>
         </div>
-
+            <div class="assignment-card-actions">
+          <button
+            type="button"
+            class="secondary"
+            data-action="assignment-edit"
+            data-id="${escapeHtml(row.id)}"
+          >
+            Modifier l'attribution
+          </button>
+        </div>
       </article>
     `).join("");
   }
@@ -4942,7 +4951,44 @@ async function handleFormSubmit(event) {
     return;
   }
 }
+if (form.classList.contains("assignment-edit-form")) {
+  const assignmentId = form.dataset.id;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const message = form.querySelector(".message");
 
+  submitButton.disabled = true;
+  submitButton.textContent = "Enregistrement...";
+
+  try {
+    const body = formObject(form);
+
+    body.sessionId = Number(body.sessionId);
+    body.examId = Number(body.examId);
+    body.classId = Number(body.classId);
+    body.subjectId = Number(body.subjectId);
+    body.teacherId = Number(body.teacherId);
+    body.coefficient = Number(body.coefficient);
+
+    await api(`/api/admin/assignments/${assignmentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    });
+
+    await renderAcademics($("academicsContent"));
+    showMessage("Attribution modifiée avec succès.", "success");
+  } catch (error) {
+    if (message) {
+      message.textContent = error.message;
+      message.className = "message error";
+    }
+
+    submitButton.disabled = false;
+    submitButton.textContent = "Enregistrer la modification";
+  }
+
+  return;
+}
+    
     if (id === "assignmentForm") {
   event.preventDefault();
 
@@ -5697,9 +5743,6 @@ function printReport(reportId) {
 }
 
 
-
-
-
 async function handleClick(event) {
   const button = event.target.closest("[data-action]");
   if (!button) return;
@@ -5984,6 +6027,7 @@ async function handleClick(event) {
 
       return;
     }
+
 // Modification des informations d'un candidat
 if (action === "candidate-edit") {
   const candidate = currentCandidates.find(
@@ -6136,6 +6180,97 @@ if (action === "candidate-edit-save") {
       return;
     }
 
+// Modification d'une attribution
+if (action === "assignment-edit") {
+  const assignment = currentAssignments.find(
+    row => String(row.id) === String(id)
+  );
+
+  if (!assignment) {
+    showMessage("Attribution introuvable.", "error");
+    return;
+  }
+
+  const card = button.closest(".assignment-card");
+  if (!card) return;
+
+  const existingForm = card.querySelector(
+    ".assignment-edit-form"
+  );
+
+  if (existingForm) {
+    existingForm.remove();
+    return;
+  }
+
+  card.insertAdjacentHTML("beforeend", `
+    <form class="assignment-edit-form" data-id="${escapeHtml(assignment.id)}">
+      <label>Session</label>
+      <select name="sessionId" required>
+        ${optionsForSessions()}
+      </select>
+
+      <label>Examen</label>
+      <select name="examId" required>
+        ${optionsForExams()}
+      </select>
+
+      <label>Classe</label>
+      <select name="classId" required>
+        ${optionsForClasses(assignment.exam_id)}
+      </select>
+
+      <label>Matière</label>
+      <select name="subjectId" required>
+        ${optionsForSubjects()}
+      </select>
+
+      <label>Enseignant ou administrateur</label>
+      <select name="teacherId" required>
+        ${optionsForTeachers()}
+      </select>
+
+      <label>Coefficient</label>
+      <input
+        name="coefficient"
+        type="number"
+        min="0.01"
+        step="0.01"
+        value="${escapeHtml(assignment.coefficient)}"
+        required
+      >
+
+      <button type="submit">Enregistrer la modification</button>
+      <button type="button" class="secondary"
+        data-action="assignment-edit-cancel">
+        Annuler
+      </button>
+
+      <div class="message hidden" role="status"></div>
+    </form>
+  `);
+
+  const form = card.querySelector(".assignment-edit-form");
+form.elements.examId.addEventListener("change", () => {
+  const selectedExam = form.elements.examId.value;
+
+  form.elements.classId.innerHTML =
+    `<option value="">Choisir une classe</option>${optionsForClasses(selectedExam)}`;
+});
+  form.elements.sessionId.value = assignment.session_id;
+  form.elements.examId.value = assignment.exam_id;
+  form.elements.classId.value = assignment.class_id;
+  form.elements.subjectId.value = assignment.subject_id;
+  form.elements.teacherId.value = assignment.teacher_id;
+
+  return;
+}
+
+if (action === "assignment-edit-cancel") {
+  button.closest(".assignment-edit-form")?.remove();
+  return;
+}
+    
     // Activation ou désactivation d'une matière
     if (action === "subject-status") {
       const active = button.dataset.active === "true";

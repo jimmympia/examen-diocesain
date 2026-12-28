@@ -5647,7 +5647,7 @@ function printReport(reportId) {
 
   const cleanup = () => {
     if (cleaned) return;
-    5 = true;
+    cleaned = true;
 
     document.body.removeAttribute("data-print-report");
 

@@ -139,6 +139,10 @@ export async function handleAcademics(request, env, user) {
   const isSubjectsRoute =
     path === "/api/admin/subjects";
 
+  const subjectEditMatch = path.match(
+  /^\/api\/admin\/subjects\/(\d+)$/
+);
+
   const subjectMatch = path.match(
     /^\/api\/admin\/subjects\/(\d+)\/status$/
   );
@@ -153,6 +157,7 @@ const assignmentMatch = path.match(
   const isAcademicsModuleRoute =
   isAcademicsRoute ||
   isSubjectsRoute ||
+    Boolean(subjectEditMatch)
   Boolean(subjectMatch) ||
   isAssignmentsRoute ||
   Boolean(assignmentMatch);
@@ -171,6 +176,8 @@ const assignmentMatch = path.match(
     ? method === "GET"
     : isSubjectsRoute
       ? ["GET", "POST"].includes(method)
+    : subjectEditMatch
+  ? method === "PATCH"
       : subjectMatch
         ? method === "PATCH"
         : assignmentMatch
@@ -350,7 +357,7 @@ const assignmentMatch = path.match(
         // créée par la première instruction du batch.
         db.prepare(`
           INSERT INTO audit_logs (
-            user_id,
+            userId,
             action,
             entity_type,
             entity_id,
@@ -416,6 +423,116 @@ const assignmentMatch = path.match(
       }, 500);
     }
   }
+
+  // =====================================================
+  // MODIFICATION DE L'INTITULÉ D'UNE MATIÈRE
+  // PATCH /api/admin/subjects/:id
+  // =====================================================
+
+  if (
+    subjectEditMatch &&
+    method === "PATCH"
+  ) {
+    const subjectId = Number(subjectEditMatch[1]);
+
+    if (!validId(subjectId)) {
+      return response({
+        error: "Identifiant de matière invalide."
+      }, 400);
+    }
+
+    const body = await readBody(request);
+    const name = typeof body?.name === "string"
+      ? body.name.trim().replace(/\s+/g, " ")
+      : "";
+
+    if (!validName(name)) {
+      return response({
+        error: "Intitulé de matière invalide."
+      }, 400);
+    }
+
+    try {
+      const subject = await db.prepare(`
+        SELECT id, name
+        FROM subjects
+        WHERE id = ?
+      `).bind(subjectId).first();
+
+      if (!subject) {
+        return response({
+          error: "Matière introuvable."
+        }, 404);
+      }
+
+      const duplicate = await db.prepare(`
+        SELECT id
+        FROM subjects
+        WHERE name = ? COLLATE NOCASE
+          AND id <> ?
+      `).bind(name, subjectId).first();
+
+      if (duplicate) {
+        return response({
+          error: "Une matière portant déjà cet intitulé existe."
+        }, 409);
+      }
+
+      if (subject.name === name) {
+        return response({
+          success: true,
+          message: "Aucune modification nécessaire."
+        });
+      }
+
+      const result = await db.prepare(`
+        UPDATE subjects
+        SET name = ?
+        WHERE id = ?
+      `).bind(name, subjectId).run();
+
+      if (!result.meta?.changes) {
+        return response({
+          error: "La modification n'a pas été effectuée."
+        }, 500);
+      }
+
+      await db.prepare(`
+        INSERT INTO audit_logs (
+          userId,
+          action,
+          entity_type,
+          entity_id,
+          details,
+          ip_address
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).bind(
+        user.id,
+        "SUBJECT_UPDATED",
+        "subject",
+        subjectId,
+        JSON.stringify({
+          previousName: subject.name,
+          newName: name
+        }),
+        ipAddress
+      ).run();
+
+      return response({
+        success: true,
+        message: "Intitulé de la matière modifié avec succès."
+      });
+
+    } catch (error) {
+      console.error("Subject update error:", error);
+
+      return response({
+        error: "Erreur lors de la modification de la matière."
+      }, 500);
+    }
+  }
+  
 
   // =====================================================
   // 4. ACTIVATION OU DÉSACTIVATION D'UNE MATIÈRE

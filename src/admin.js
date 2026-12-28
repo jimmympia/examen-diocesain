@@ -189,6 +189,10 @@ export async function handleAdmin(request, env, user) {
     /^\/api\/admin\/teachers\/(\d+)\/status$/
   );
 
+  const teacherEditMatch = path.match(
+  /^\/api\/admin\/teachers\/(\d+)$/
+);
+
   const resetMatch = path.match(
     /^\/api\/admin\/teachers\/(\d+)\/reset-password$/
   );
@@ -196,6 +200,7 @@ export async function handleAdmin(request, env, user) {
   const isAdminRoute =
     isTeachersRoute ||
     Boolean(statusMatch) ||
+    Boolean(teacherEditMatch) ||
     Boolean(resetMatch);
 
   // Les autres routes sont traitées par leurs modules.
@@ -208,9 +213,11 @@ export async function handleAdmin(request, env, user) {
   // =====================================================
 
   const allowedMethod =
-    isTeachersRoute
-      ? ["GET", "POST"].includes(method)
-      : statusMatch
+  isTeachersRoute
+    ? ["GET", "POST"].includes(method)
+    : statusMatch
+      ? method === "PATCH"
+      : teacherEditMatch
         ? method === "PATCH"
         : method === "POST";
 
@@ -436,7 +443,81 @@ export async function handleAdmin(request, env, user) {
   // 3. ACTIVATION OU DÉSACTIVATION
   // PATCH /api/admin/teachers/:id/status
   // =====================================================
+if (teacherEditMatch && method === "PATCH") {
+  const teacherId = Number(teacherEditMatch[1]);
+  const body = await readBody(request);
 
+  const username = typeof body.username === "string"
+    ? body.username.trim()
+    : "";
+
+  const fullName = typeof body.full_name === "string"
+    ? body.full_name.trim().replace(/\s+/g, " ")
+    : "";
+
+  if (!validUsername(username)) {
+    return jsonResponse({
+      error: "Identifiant invalide (3 à 40 caractères)."
+    }, 400);
+  }
+
+  if (!validTeacherName(fullName)) {
+    return jsonResponse({
+      error: "Nom complet invalide."
+    }, 400);
+  }
+
+  const teacher = await db.prepare(`
+    SELECT id
+    FROM users
+    WHERE id = ? AND role = 'teacher'
+  `).bind(teacherId).first();
+
+  if (!teacher) {
+    return jsonResponse({
+      error: "Enseignant introuvable."
+    }, 404);
+  }
+
+  const duplicate = await db.prepare(`
+    SELECT id
+    FROM users
+    WHERE LOWER(username) = LOWER(?)
+      AND id != ?
+    LIMIT 1
+  `).bind(username, teacherId).first();
+
+  if (duplicate) {
+    return jsonResponse({
+      error: "Cet identifiant est déjà utilisé."
+    }, 409);
+  }
+
+  await db.prepare(`
+    UPDATE users
+    SET username = ?,
+        full_name = ?,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND role = 'teacher'
+  `).bind(username, fullName, teacherId).run();
+
+  await db.prepare(`
+    INSERT INTO audit_logs (
+      user_id, action, entity_type, entity_id, details
+    )
+    VALUES (?, 'teacher_updated', 'user', ?, ?)
+  `).bind(
+    user.id,
+    teacherId,
+    JSON.stringify({ username, full_name: fullName })
+  ).run();
+
+  return jsonResponse({
+    success: true,
+    message: "Profil enseignant modifié."
+  });
+}
+  
   if (
     statusMatch &&
     method === "PATCH"

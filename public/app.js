@@ -5927,7 +5927,13 @@ if (action === "candidate-edit") {
       </select>
 
       <div class="action-list">
-        <button type="submit">Enregistrer</button>
+        <button
+  type="button"
+  data-action="candidate-edit-save"
+  data-id="${escapeHtml(id)}"
+>
+  Enregistrer
+</button>
         <button type="button" class="secondary" data-action="candidate-edit-cancel" data-id="${escapeHtml(id)}">
           Annuler
         </button>
@@ -5936,18 +5942,55 @@ if (action === "candidate-edit") {
       <div class="message hidden" role="status"></div>
     </form>
   `;
-  
-
-  const editForm = formContainer.querySelector("form");
-
-  editForm?.addEventListener("submit", event => {
-    event.preventDefault();
-    event.stopPropagation();
-    handleFormSubmit(event);
-  });
 
   return;
 }
+
+// Enregistrement des modifications d'un candidat
+if (action === "candidate-edit-save") {
+  const formContainer = $(`candidateEditForm${id}`);
+  const editForm = formContainer?.querySelector("form");
+  const message = editForm?.querySelector(".message");
+
+  if (!editForm) {
+    showMessage("Formulaire de modification introuvable.", "error");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Enregistrement...";
+
+  try {
+    const body = Object.fromEntries(
+      new FormData(editForm).entries()
+    );
+
+    await api(`/api/admin/candidates/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    });
+
+    await renderCandidates($("candidatesContent"));
+
+    showMessage(
+      "Les informations du candidat ont été modifiées avec succès.",
+      "success"
+    );
+
+  } catch (error) {
+    if (message) {
+      message.textContent =
+        error.message || "Impossible de modifier ce candidat.";
+      message.className = "message error";
+    }
+
+    button.disabled = false;
+    button.textContent = "Enregistrer";
+  }
+
+  return;
+}
+
     
     // Activation ou désactivation d'un candidat
     if (action === "candidate-status") {

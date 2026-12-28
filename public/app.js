@@ -120,6 +120,8 @@ const fieldLabels = {
   proposed_score: "Note proposée",
   old_score: "Ancienne note",
   score: "Note",
+  mark_entered: "Note saisie",
+mark_locked: "Note verrouillée",
   percentage: "Pourcentage",
 
 assignment_id: "N° attribution",

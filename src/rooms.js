@@ -907,13 +907,6 @@ export async function handleRooms(
         }, 409);
       }
 
-
-if (deletedRows.length !== 1) {
-  return jsonResponse({
-    error: "Aucun tirage correspondant n'a été supprimé."
-  }, 409);
-}
-
       // Journalisation après confirmation de la suppression.
       let auditWarning = false;
 

@@ -4654,7 +4654,7 @@ async function handleFormSubmit(event) {
 // Modification des informations d'un candidat
 if (action === "candidate-edit") {
   const candidate = currentCandidates.find(
-    row => String(getValue(row, "id")) === String(id)
+    row => String(row.id) === String(id)
   );
 
   if (!candidate) {
@@ -4674,7 +4674,7 @@ if (action === "candidate-edit") {
       <label>Nom</label>
       <input
         name="lastName"
-        value="${escapeHtml(getValue(candidate, "last_name"))}"
+        value="${escapeHtml(candidate.last_name)}"
         minlength="2"
         maxlength="80"
         required
@@ -4683,7 +4683,7 @@ if (action === "candidate-edit") {
       <label>Prénom</label>
       <input
         name="firstName"
-        value="${escapeHtml(getValue(candidate, "first_name"))}"
+        value="${(candidate.first_name)}"
         minlength="2"
         maxlength="100"
         required
@@ -4691,10 +4691,10 @@ if (action === "candidate-edit") {
 
       <label>Sexe</label>
       <select name="sex" required>
-        <option value="M" ${getValue(candidate, "sex") === "M" ? "selected" : ""}>
+        <option value="M" ${(candidate sex) === "M" ? "selected" : ""}>
           Masculin
         </option>
-        <option value="F" ${getValue(candidate, "sex") === "F" ? "selected" : ""}>
+        <option value="F" ${(candidate sex) === "F" ? "selected" : ""}>
           Féminin
         </option>
       </select>

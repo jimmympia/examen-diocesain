@@ -4651,60 +4651,8 @@ async function handleFormSubmit(event) {
 
   try {
     clearMessage();
-// Modification des informations d'un candidat
 
-
-  const formContainer = $(`candidateEditForm${id}`);
-
-  if (!formContainer) {
-    return;
-  }
-
-  formContainer.classList.remove("hidden");
-
-  formContainer.innerHTML = `
-    <form data-action="candidate-edit-form" data-id="${escapeHtml(id)}">
-      <label>Nom</label>
-      <input
-        name="lastName"
-        value="${escapeHtml(candidate.last_name)}"
-        minlength="2"
-        maxlength="80"
-        required
-      >
-
-      <label>Prénom</label>
-      <input
-        name="firstName"
-        value="${escapeHtml(candidate.first_name)}"
-        minlength="2"
-        maxlength="100"
-        required
-      >
-
-      <label>Sexe</label>
-      <select name="sex" required>
-        <option value="M" ${candidate.sex === "M" ? "selected" : ""}>
-          Masculin
-        </option>
-        <option value="F" ${candidate.sex === "F" ? "selected" : ""}>
-          Féminin
-        </option>
-      </select>
-
-      <div class="action-list">
-        <button type="submit">Enregistrer</button>
-        <button type="button" class="secondary" data-action="candidate-edit-cancel" data-id="${escapeHtml(id)}">
-          Annuler
-        </button>
-      </div>
-
-      <div class="message hidden" role="status"></div>
-    </form>
-  `;
-
-  return;
-}
+    
     if (id === "setupForm") {
       event.preventDefault();
 

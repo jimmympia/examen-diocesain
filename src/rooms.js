@@ -872,15 +872,41 @@ export async function handleRooms(
   }, 404);
 }
 
-      // Suppression directe.
-      // Les affectations sont supprimées par ON DELETE CASCADE.
-      const deleteResult = await db.prepare(`
-  DELETE FROM room_draws
-  WHERE id = ?
-  RETURNING id
-`).bind(drawId).all();
 
-const deletedRows = deleteResult.results || [];
+      // Autorisation temporaire, suppression en cascade
+      // et nettoyage réalisés dans un batch D1 atomique.
+      const deleteResults = await db.batch([
+        db.prepare(`
+          INSERT INTO room_draw_delete_authorizations (
+            draw_id
+          )
+          VALUES (?)
+        `).bind(drawId),
+
+        db.prepare(`
+          DELETE FROM room_draws
+          WHERE id = ?
+          RETURNING id
+        `).bind(drawId),
+
+        db.prepare(`
+          DELETE FROM room_draw_delete_authorizations
+          WHERE draw_id = ?
+        `).bind(drawId)
+      ]);
+
+      const deletedRows =
+        deleteResults[1]?.results || [];
+
+      if (
+        Number(deleteResults[1]?.meta?.changes) !== 1 ||
+        deletedRows.length !== 1
+      ) {
+        return jsonResponse({
+          error: "Aucun tirage correspondant n'a été supprimé."
+        }, 409);
+      }
+
 
 if (deletedRows.length !== 1) {
   return jsonResponse({

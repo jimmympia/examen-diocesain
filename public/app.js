@@ -1842,7 +1842,7 @@ async function loadRoomDrawSessions() {
 }
 
 
-function renderRooms() {
+async function renderRooms() {
   const content = document.getElementById("roomsContent");
 
   if (!content) return;
@@ -1887,8 +1887,8 @@ function renderRooms() {
     <div id="roomDrawDetail"></div>
   `;
 
-  loadRoomDrawSessions();
-  loadRoomDrawHistory();
+  await loadRoomDrawSessions();
+ await loadRoomDrawHistory();
 }
 
 

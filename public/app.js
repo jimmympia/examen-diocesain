@@ -5203,11 +5203,27 @@ if (form.classList.contains("assignment-edit-form")) {
       const report = $("gescoRosterSyncReport");
       const sessionId = Number(form.elements.sessionId.value);
       const gescoSchoolYearId = String(form.elements.gescoSchoolYearId.value).trim();
-      if (!confirm("Confirmer la synchronisation du roster GESCO de l'année cible ? Les candidats existants et leurs notes ne seront pas modifiés.")) return;
-      if (button) { button.disabled = true; button.textContent = "Synchronisation en cours..."; }
+      if (button) { button.disabled = true; button.textContent = "Préparation de l'aperçu..."; }
       if (message) { message.textContent = ""; message.className = "message hidden"; }
       if (report) report.innerHTML = "";
       try {
+        const preview = await api("/api/admin/candidates/gesco-sync", {
+          method: "POST", body: JSON.stringify({ sessionId, gescoSchoolYearId, dryRun: true })
+        });
+        if (message) {
+          message.textContent = `Aperçu : ${preview.created} candidat(s) à créer, ${preview.alreadyLinked} déjà lié(s), ${preview.skipped} ignoré(s), sur ${preview.total} élève(s). Aucun changement n'a encore été enregistré.`;
+          message.className = "message info"; message.classList.remove("hidden");
+        }
+        if (report && Array.isArray(preview.conflicts) && preview.conflicts.length) {
+          report.innerHTML = "<h4>Éléments à vérifier avant import</h4>" + preview.conflicts.map(item =>
+            `<p>${escapeHtml(item.studentNumber || "Matricule inconnu")} — ${escapeHtml(item.className || "")} : ${escapeHtml(item.reason || "Conflit")}</p>`
+          ).join("");
+        }
+        if (!confirm(`Aperçu terminé : ${preview.created} candidat(s) seront créés. Confirmer l'import réel ?`)) {
+          if (message) { message.textContent += " Import annulé."; }
+          return;
+        }
+        if (button) button.textContent = "Synchronisation réelle en cours...";
         const result = await api("/api/admin/candidates/gesco-sync", {
           method: "POST", body: JSON.stringify({ sessionId, gescoSchoolYearId })
         });

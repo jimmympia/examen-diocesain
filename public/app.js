@@ -1392,6 +1392,30 @@ async function renderCandidates(target) {
     )
   ].sort((a, b) => a.localeCompare(b, "fr"));
 
+  const renderGescoRosterConflicts = items => {
+    if (!Array.isArray(items) || !items.length) return "";
+    return "<h4>Éléments à vérifier</h4>" + items.map(item => {
+      const canLink = item.type === "homonym_link" &&
+        item.localCandidateId && item.gescoStudentId && item.gescoSchoolYearId;
+      return `
+        <article class="candidate-card">
+          <p><strong>${escapeHtml(item.studentNumber || "Matricule inconnu")}</strong> — ${escapeHtml(item.className || "")}</p>
+          <p>${escapeHtml(item.reason || "Conflit")}</p>
+          ${canLink ? `
+            <p>Candidat local : ${escapeHtml(item.localLastName)} ${escapeHtml(item.localFirstName)} — table ${escapeHtml(item.localTableNumber || "—")}</p>
+            <button type="button" class="secondary"
+              data-action="gesco-roster-homonym-link"
+              data-id="${escapeHtml(item.localCandidateId)}"
+              data-student-id="${escapeHtml(item.gescoStudentId)}"
+              data-year-id="${escapeHtml(item.gescoSchoolYearId)}">
+              Vérifier et lier ce candidat
+            </button>
+          ` : ""}
+        </article>
+      `;
+    }).join("");
+  };
+
   const renderCandidateCards = rows => {
     if (!rows.length) {
       return `<p class="help">Aucun candidat ne correspond à la recherche.</p>`;
@@ -5214,11 +5238,7 @@ if (form.classList.contains("assignment-edit-form")) {
           message.textContent = `Aperçu : ${preview.created} candidat(s) à créer, ${preview.alreadyLinked} déjà lié(s), ${preview.skipped} ignoré(s), sur ${preview.total} élève(s). Aucun changement n'a encore été enregistré.`;
           message.className = "message info"; message.classList.remove("hidden");
         }
-        if (report && Array.isArray(preview.conflicts) && preview.conflicts.length) {
-          report.innerHTML = "<h4>Éléments à vérifier avant import</h4>" + preview.conflicts.map(item =>
-            `<p>${escapeHtml(item.studentNumber || "Matricule inconnu")} — ${escapeHtml(item.className || "")} : ${escapeHtml(item.reason || "Conflit")}</p>`
-          ).join("");
-        }
+        if (report) report.innerHTML = renderGescoRosterConflicts(preview.conflicts);
         if (!confirm(`Aperçu terminé : ${preview.created} candidat(s) seront créés. Confirmer l'import réel ?`)) {
           if (message) { message.textContent += " Import annulé."; }
           return;
@@ -5231,11 +5251,7 @@ if (form.classList.contains("assignment-edit-form")) {
           message.textContent = `Synchronisation terminée : ${result.created} créé(s), ${result.alreadyLinked} déjà lié(s), ${result.skipped} ignoré(s), sur ${result.total} élève(s).`;
           message.className = "message success"; message.classList.remove("hidden");
         }
-        if (report && Array.isArray(result.conflicts) && result.conflicts.length) {
-          report.innerHTML = "<h4>Éléments à vérifier</h4>" + result.conflicts.map(item =>
-            `<p>${escapeHtml(item.studentNumber || "Matricule inconnu")} — ${escapeHtml(item.className || "")} : ${escapeHtml(item.reason || "Conflit")}</p>`
-          ).join("");
-        }
+        if (report) report.innerHTML = renderGescoRosterConflicts(result.conflicts);
         await renderCandidates($("candidatesContent"));
       } catch (error) {
         if (message) { message.textContent = error.message || "Synchronisation GESCO impossible."; message.className = "message error"; message.classList.remove("hidden"); }
@@ -6343,6 +6359,39 @@ async function handleClick(event) {
 
       return;
     }
+
+// Rapprochement d'un homonyme détecté pendant la synchronisation GESCO.
+if (action === "gesco-roster-homonym-link") {
+  const studentId = button.dataset.studentId;
+  const schoolYearId = button.dataset.yearId;
+  const candidate = currentCandidates.find(row => String(row.id) === String(id));
+  if (!candidate || !studentId || !schoolYearId) {
+    showMessage("Candidat ou identité GESCO introuvable. Actualisez la liste.", "error");
+    return;
+  }
+  const confirmed = confirm(
+    `Confirmer la liaison de ${candidate.last_name} ${candidate.first_name} (table ${candidate.table_number}) avec l'élève GESCO ID ${studentId} ? Le serveur vérifiera le nom, le prénom, le sexe et la classe. Les notes et le numéro de table ne seront pas modifiés.`
+  );
+  if (!confirmed) return;
+  button.disabled = true;
+  button.textContent = "Vérification...";
+  try {
+    await api(`/api/admin/candidates/${id}/gesco-link`, {
+      method: "POST",
+      body: JSON.stringify({
+        gescoStudentId: studentId,
+        gescoSchoolYearId: schoolYearId
+      })
+    });
+    await renderCandidates($("candidatesContent"));
+    showMessage("Homonyme vérifié et lié à GESCO. Notes et numéro de table conservés.", "success");
+  } catch (error) {
+    showMessage(error.message || "La liaison manuelle a été refusée.", "error");
+    button.disabled = false;
+    button.textContent = "Vérifier et lier ce candidat";
+  }
+  return;
+}
 
 // Liaison manuelle et contrôlée avec l'identité GESCO
 if (action === "candidate-gesco-link") {

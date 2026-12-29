@@ -486,7 +486,7 @@ export async function handleCandidates(request, env, user) {
     if (!body || !validId(body.sessionId) || !validId(body.gescoSchoolYearId)) {
       return json({ error: "Session Examens ou année GESCO invalide." }, 400);
     }
-    const gescoUrl = typeof env.GESCO_API_URL === "string" ? env.GESCO_API_URL.trim().replace(/\\/+$/, "") : "";
+    const gescoUrl = typeof env.GESCO_API_URL === "string" ? env.GESCO_API_URL.trim().replace(/\/+$/, "") : "";
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
       return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);

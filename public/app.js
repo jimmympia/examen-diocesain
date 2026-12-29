@@ -1372,6 +1372,31 @@ async function renderAcademics(target) {
       
 
 
+const renderGescoRosterConflicts = items => {
+  if (!Array.isArray(items) || !items.length) return "";
+  return "<h4>Éléments à vérifier</h4>" + items.map(item => {
+    const canLink = item.type === "homonym_link" &&
+      item.localCandidateId && item.gescoStudentId && item.gescoSchoolYearId;
+    return `
+      <article class="candidate-card">
+        <p><strong>${escapeHtml(item.studentNumber || "Matricule inconnu")}</strong> — ${escapeHtml(item.className || "")}</p>
+        <p>${escapeHtml(item.reason || "Conflit")}</p>
+        ${canLink ? `
+          <p>Candidat local : ${escapeHtml(item.localLastName)} ${escapeHtml(item.localFirstName)} — table ${escapeHtml(item.localTableNumber || "—")}</p>
+          <button type="button" class="secondary"
+            data-action="gesco-roster-homonym-link"
+            data-id="${escapeHtml(item.localCandidateId)}"
+            data-student-id="${escapeHtml(item.gescoStudentId)}"
+            data-year-id="${escapeHtml(item.gescoSchoolYearId)}">
+            Vérifier et lier ce candidat
+          </button>
+        ` : ""}
+      </article>
+    `;
+  }).join("");
+};
+
+
 async function renderCandidates(target) {
   await loadAcademicData();
 
@@ -1391,30 +1416,6 @@ async function renderCandidates(target) {
         .filter(Boolean)
     )
   ].sort((a, b) => a.localeCompare(b, "fr"));
-
-  const renderGescoRosterConflicts = items => {
-    if (!Array.isArray(items) || !items.length) return "";
-    return "<h4>Éléments à vérifier</h4>" + items.map(item => {
-      const canLink = item.type === "homonym_link" &&
-        item.localCandidateId && item.gescoStudentId && item.gescoSchoolYearId;
-      return `
-        <article class="candidate-card">
-          <p><strong>${escapeHtml(item.studentNumber || "Matricule inconnu")}</strong> — ${escapeHtml(item.className || "")}</p>
-          <p>${escapeHtml(item.reason || "Conflit")}</p>
-          ${canLink ? `
-            <p>Candidat local : ${escapeHtml(item.localLastName)} ${escapeHtml(item.localFirstName)} — table ${escapeHtml(item.localTableNumber || "—")}</p>
-            <button type="button" class="secondary"
-              data-action="gesco-roster-homonym-link"
-              data-id="${escapeHtml(item.localCandidateId)}"
-              data-student-id="${escapeHtml(item.gescoStudentId)}"
-              data-year-id="${escapeHtml(item.gescoSchoolYearId)}">
-              Vérifier et lier ce candidat
-            </button>
-          ` : ""}
-        </article>
-      `;
-    }).join("");
-  };
 
   const renderCandidateCards = rows => {
     if (!rows.length) {

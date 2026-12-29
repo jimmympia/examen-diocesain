@@ -382,8 +382,8 @@ export async function handleCandidates(request, env, user) {
     }
 
     const linked = await db.prepare(
-      "SELECT id, session_id, class_id, table_number FROM candidates WHERE gesco_student_id = ? LIMIT 1"
-    ).bind(String(official.id)).first();
+      "SELECT id, session_id, class_id, table_number FROM candidates WHERE gesco_student_id = ? AND gesco_school_year_id = ? LIMIT 1"
+    ).bind(String(official.id), String(body.gescoSchoolYearId)).first();
     if (linked) {
       return json({
         error: "Cet élève GESCO est déjà lié à un candidat local.",
@@ -430,11 +430,11 @@ export async function handleCandidates(request, env, user) {
             WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND is_active = 1)
               AND EXISTS (SELECT 1 FROM academic_sessions WHERE id = ? AND is_active = 1)
               AND EXISTS (SELECT 1 FROM school_classes WHERE id = ? AND exam_id = ?)
-              AND NOT EXISTS (SELECT 1 FROM candidates WHERE gesco_student_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM candidates WHERE gesco_student_id = ? AND gesco_school_year_id = ?)
           `).bind(
             sessionId, classId, tableNumber, lastName, firstName, body.sex,
             String(official.id), body.gescoSchoolYearId,
-            userId, sessionId, classId, schoolClass.exam_id, String(official.id)
+            userId, sessionId, classId, schoolClass.exam_id, String(official.id), String(body.gescoSchoolYearId)
           ),
           db.prepare(`
             INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details, ip_address)
@@ -573,8 +573,8 @@ export async function handleCandidates(request, env, user) {
         const result = await db.prepare(`
           INSERT INTO candidates (session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id, gesco_school_year_id)
           SELECT ?, ?, ?, ?, ?, ?, ?, ?
-          WHERE NOT EXISTS (SELECT 1 FROM candidates WHERE gesco_student_id = ?)
-        `).bind(sessionId, classId, tableNumber, lastName, firstName, String(student.sex).toUpperCase(), externalId, String(targetYearId), externalId).run();
+          WHERE NOT EXISTS (SELECT 1 FROM candidates WHERE gesco_student_id = ? AND gesco_school_year_id = ?)
+        `).bind(sessionId, classId, tableNumber, lastName, firstName, String(student.sex).toUpperCase(), externalId, String(targetYearId), externalId, String(targetYearId)).run();
         if (Number(result.meta?.changes || 0) !== 1) { alreadyLinked++; continue; }
         created++;
         linkedIds.add(externalId);
@@ -1619,9 +1619,10 @@ export async function handleCandidates(request, env, user) {
       SELECT id, last_name, first_name, table_number
       FROM candidates
       WHERE gesco_student_id = ?
+        AND gesco_school_year_id = ?
         AND id <> ?
       LIMIT 1
-    `).bind(gescoStudentId, candidateId).first();
+    `).bind(gescoStudentId, gescoSchoolYearId, candidateId).first();
 
     if (linkedElsewhere) {
       return json({

@@ -518,7 +518,7 @@ export async function handleCandidates(request, env, user) {
     }
     const sessionId = Number(body.sessionId);
     const targetYearId = Number(body.gescoSchoolYearId);
-    const session = await db.prepare("SELECT id FROM academic_sessions WHERE id = ? AND is_active = 1").bind(sessionId).first();
+    const session = await db.prepare("SELECT id, name FROM academic_sessions WHERE id = ? AND is_active = 1").bind(sessionId).first();
     if (!session) return json({ error: "Session Examens inactive." }, 400);
 
     let response;
@@ -536,6 +536,15 @@ export async function handleCandidates(request, env, user) {
     try { roster = await response.json(); } catch { return json({ error: "Réponse GESCO invalide." }, 502); }
     if (!Array.isArray(roster?.students) || roster.students.length > 1000) {
       return json({ error: "Roster GESCO absent ou trop volumineux." }, 502);
+    }
+    const gescoYearLabel = typeof roster.schoolYear?.label === "string" ? roster.schoolYear.label.trim() : "";
+    if (!gescoYearLabel || gescoYearLabel !== String(session.name).trim()) {
+      return json({
+        error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.",
+        code: "SCHOOL_YEAR_SESSION_MISMATCH",
+        examensSession: session.name,
+        gescoSchoolYear: gescoYearLabel || null
+      }, 409);
     }
 
     const classesResult = await db.prepare("SELECT id, name FROM school_classes").all();

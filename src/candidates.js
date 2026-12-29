@@ -667,6 +667,17 @@ export async function handleCandidates(request, env, user) {
         created++;
         linkedIds.add(externalId);
         usedNumbers.add(tableNumber);
+        // Inclure aussi les candidats prévus dans le contrôle des homonymes :
+        // deux fiches GESCO distinctes ne doivent pas créer silencieusement
+        // deux candidats locaux portant la même identité.
+        existing.push({
+          id: null,
+          class_id: classId,
+          table_number: tableNumber,
+          last_name: lastName,
+          first_name: firstName,
+          sex: String(student.sex).toUpperCase()
+        });
         continue;
       }
       try {
@@ -679,6 +690,16 @@ export async function handleCandidates(request, env, user) {
         created++;
         linkedIds.add(externalId);
         usedNumbers.add(tableNumber);
+        // Garder en mémoire les insertions de cette synchronisation pour
+        // détecter les homonymes qui apparaissent plus loin dans le roster.
+        existing.push({
+          id: result.meta?.last_row_id ?? null,
+          class_id: classId,
+          table_number: tableNumber,
+          last_name: lastName,
+          first_name: firstName,
+          sex: String(student.sex).toUpperCase()
+        });
       } catch (error) {
         console.error("GESCO roster candidate insert failed:", error);
         skipped++;

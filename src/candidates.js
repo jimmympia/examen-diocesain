@@ -1552,7 +1552,7 @@ export async function handleCandidates(request, env, user) {
     let officialData;
     try {
       const verificationResponse = await fetch(
-        `${gescoUrl}/api/integrations/examens/students/search?q=${encodeURIComponent(gescoStudentId)}`,
+        `${gescoUrl}/api/integrations/examens/students/next-year?schoolYearId=${encodeURIComponent(gescoSchoolYearId)}`,
         {
           headers: {
             "Accept": "application/json",

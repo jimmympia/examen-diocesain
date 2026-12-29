@@ -105,6 +105,15 @@ function getClientIp(request) {
   return request.headers.get("CF-Connecting-IP") || "unavailable";
 }
 
+function normalizeClassName(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 function normalizeName(value) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -389,9 +398,9 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Session inactive ou classe invalide." }, 400);
     }
 
-    const officialClassName = normalizeName(String(official.className || ""));
+    const officialClassName = normalizeClassName(official.className);
     if (!officialClassName ||
-        officialClassName.toLowerCase() !== normalizeName(String(schoolClass.name || "")).toLowerCase()) {
+        officialClassName !== normalizeClassName(schoolClass.name)) {
       return json({
         error: "La classe choisie ne correspond pas à la classe officielle de l'élève dans GESCO."
       }, 409);
@@ -530,7 +539,7 @@ export async function handleCandidates(request, env, user) {
     }
 
     const classesResult = await db.prepare("SELECT id, name FROM school_classes").all();
-    const classByName = new Map((classesResult.results || []).map(row => [String(row.name).trim().toLowerCase(), row.id]));
+    const classByName = new Map((classesResult.results || []).map(row => [normalizeClassName(row.name), row.id]));
     const existingResult = await db.prepare("SELECT id, session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id FROM candidates WHERE session_id = ?").bind(sessionId).all();
     const existing = existingResult.results || [];
 
@@ -559,7 +568,7 @@ export async function handleCandidates(request, env, user) {
           typeof student.studentNumber !== "string") { skipped++; continue; }
       const externalId = String(student.id);
       if (linkedIds.has(externalId)) { alreadyLinked++; continue; }
-      const classId = classByName.get(String(student.className || "").trim().toLowerCase());
+      const classId = classByName.get(normalizeClassName(student.className));
       if (!classId) {
         skipped++;
         conflicts.push({ studentNumber: student.studentNumber, className: student.className, reason: "Classe GESCO absente des classes de la session locale." });

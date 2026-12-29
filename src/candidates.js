@@ -305,6 +305,182 @@ export async function handleCandidates(request, env, user) {
   }
 
   // =====================================================
+  // 1B. INSCRIRE UN ÉLÈVE GESCO APRÈS VÉRIFICATION SERVEUR
+  // =====================================================
+
+  if (
+    path === "/api/admin/candidates/from-gesco" &&
+    request.method === "POST"
+  ) {
+    const body = await readBody(request);
+    if (!body || !validId(body.gescoStudentId) ||
+        typeof body.gescoSchoolYearId !== "string" ||
+        !body.gescoSchoolYearId.trim() ||
+        body.gescoSchoolYearId.length > 128 ||
+        !validId(body.sessionId) || !validId(body.classId) ||
+        !["M", "F"].includes(body.sex)) {
+      return json({ error: "Élève GESCO, année, session, classe ou sexe invalide." }, 400);
+    }
+
+    const gescoUrl = typeof env.GESCO_API_URL === "string"
+      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
+      : "";
+    const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
+    if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
+      return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
+    }
+
+    // Rechercher côté serveur avec l'identifiant officiel. Les noms envoyés
+    // par le navigateur ne sont jamais utilisés pour créer le candidat.
+    let verification;
+    try {
+      const response = await fetch(
+        `${gescoUrl}/api/integrations/examens/students/search?q=${encodeURIComponent(String(body.gescoStudentId))}`,
+        {
+          headers: { "Accept": "application/json", "X-Examens-Integration-Key": sharedSecret },
+          signal: AbortSignal.timeout(7000)
+        }
+      );
+      if (!response.ok) {
+        return json({ error: "Impossible de vérifier l'élève auprès de GESCO." }, 502);
+      }
+      verification = await response.json();
+    } catch (error) {
+      console.error("GESCO candidate verification unavailable:", error);
+      return json({ error: "GESCO est momentanément inaccessible." }, 502);
+    }
+
+    const official = Array.isArray(verification?.students)
+      ? verification.students.find(student =>
+          String(student.id) === String(body.gescoStudentId) &&
+          String(student.schoolYearId) === body.gescoSchoolYearId
+        )
+      : null;
+    if (!official || typeof official.lastName !== "string" ||
+        typeof official.firstNames !== "string" ||
+        typeof official.studentNumber !== "string") {
+      return json({ error: "Élève ou année scolaire non vérifié dans GESCO. Relancez la recherche." }, 404);
+    }
+
+    const sessionId = Number(body.sessionId);
+    const classId = Number(body.classId);
+    const lastName = normalizeName(official.lastName);
+    const firstName = normalizeName(official.firstNames);
+    if (lastName.length < 2 || lastName.length > 80 ||
+        firstName.length < 2 || firstName.length > 100) {
+      return json({ error: "Les données officielles GESCO ne respectent pas les limites locales." }, 422);
+    }
+
+    const session = await db.prepare(
+      "SELECT id FROM academic_sessions WHERE id = ? AND is_active = 1"
+    ).bind(sessionId).first();
+    const schoolClass = await db.prepare(
+      "SELECT c.id, c.exam_id FROM school_classes c JOIN exams e ON e.id = c.exam_id WHERE c.id = ?"
+    ).bind(classId).first();
+    if (!session || !schoolClass) {
+      return json({ error: "Session inactive ou classe invalide." }, 400);
+    }
+
+    const linked = await db.prepare(
+      "SELECT id, session_id, class_id, table_number FROM candidates WHERE gesco_student_id = ? LIMIT 1"
+    ).bind(String(official.id)).first();
+    if (linked) {
+      return json({
+        error: "Cet élève GESCO est déjà lié à un candidat local.",
+        existingCandidate: {
+          id: linked.id, sessionId: linked.session_id,
+          classId: linked.class_id, tableNumber: linked.table_number
+        }
+      }, 409);
+    }
+
+    const existingResult = await db.prepare(
+      "SELECT id, class_id, table_number, last_name, first_name, sex FROM candidates WHERE session_id = ?"
+    ).bind(sessionId).all();
+    const existing = existingResult.results || [];
+    const duplicate = findDuplicate(existing, lastName, firstName, body.sex);
+    if (duplicate) {
+      return json({
+        error: "Un candidat local porte déjà les mêmes nom, prénom et sexe. Vérifiez sa fiche et utilisez la liaison GESCO existante.",
+        existingCandidate: {
+          id: duplicate.id, classId: duplicate.class_id,
+          tableNumber: duplicate.table_number
+        }
+      }, 409);
+    }
+
+    const availableNumbers = getAvailableNumbers(new Set(existing.map(row => row.table_number)));
+    for (let attempt = 0; attempt < 10 && availableNumbers.length; attempt++) {
+      const tableNumber = randomTableNumber(availableNumbers);
+      try {
+        const details = {
+          gescoStudentId: String(official.id),
+          gescoSchoolYearId: body.gescoSchoolYearId,
+          studentNumber: official.studentNumber,
+          sessionId, classId, examId: schoolClass.exam_id,
+          tableNumber, lastName, firstName, sex: body.sex
+        };
+        const results = await db.batch([
+          db.prepare(`
+            INSERT INTO candidates (
+              session_id, class_id, table_number, last_name, first_name, sex,
+              gesco_student_id, gesco_school_year_id
+            )
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?
+            WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND is_active = 1)
+              AND EXISTS (SELECT 1 FROM academic_sessions WHERE id = ? AND is_active = 1)
+              AND EXISTS (SELECT 1 FROM school_classes WHERE id = ? AND exam_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM candidates WHERE gesco_student_id = ?)
+          `).bind(
+            sessionId, classId, tableNumber, lastName, firstName, body.sex,
+            String(official.id), body.gescoSchoolYearId,
+            userId, sessionId, classId, schoolClass.exam_id, String(official.id)
+          ),
+          db.prepare(`
+            INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details, ip_address)
+            SELECT ?, 'CANDIDATE_CREATED_FROM_GESCO', 'candidate', id, ?, ?
+            FROM candidates WHERE session_id = ? AND table_number = ? AND gesco_student_id = ?
+          `).bind(userId, JSON.stringify(details), ipAddress, sessionId, tableNumber, String(official.id)),
+          db.prepare(`
+            INSERT INTO integration_sync_audit (
+              integration_name, action, entity_type, local_entity_id,
+              external_entity_id, school_year_id, status, details_json, performed_by
+            )
+            SELECT 'gesco', 'candidate_sync', 'candidate', id, ?, ?, 'success', ?, ?
+            FROM candidates WHERE session_id = ? AND table_number = ? AND gesco_student_id = ?
+          `).bind(
+            String(official.id), body.gescoSchoolYearId, JSON.stringify(details),
+            userId, sessionId, tableNumber, String(official.id)
+          )
+        ]);
+        if (!results || results.length !== 3 ||
+            results.some(result => Number(result?.meta?.changes || 0) !== 1)) {
+          throw new Error("Création ou journalisation incomplète.");
+        }
+        return json({
+          success: true,
+          message: "Élève GESCO inscrit et lié automatiquement.",
+          candidate: {
+            id: results[0].meta.last_row_id, tableNumber,
+            lastName, firstName, sex: body.sex, classId, sessionId,
+            gescoStudentId: String(official.id),
+            gescoSchoolYearId: body.gescoSchoolYearId
+          }
+        }, 201);
+      } catch (error) {
+        console.error("Erreur inscription depuis GESCO:", error);
+        if (isTableNumberConflict(error)) {
+          const index = availableNumbers.indexOf(tableNumber);
+          if (index >= 0) availableNumbers.splice(index, 1);
+          continue;
+        }
+        return json({ error: "L'inscription depuis GESCO a échoué. Vérifiez la liste des candidats avant de recommencer." }, 500);
+      }
+    }
+    return json({ error: "Aucun numéro de table disponible ou impossible de créer le candidat." }, 503);
+  }
+
+  // =====================================================
   // 1. CONSULTER LES CANDIDATS
   // =====================================================
 

@@ -5251,7 +5251,7 @@ if (form.classList.contains("assignment-edit-form")) {
         }
         if (button) button.textContent = "Synchronisation réelle en cours...";
         const result = await api("/api/admin/candidates/gesco-sync", {
-          method: "POST", body: JSON.stringify({ sessionId, gescoSchoolYearId })
+          method: "POST", body: JSON.stringify({ sessionId, gescoSchoolYearId, dryRun: false })
         });
         if (message) {
           message.textContent = `Synchronisation terminée : ${result.created} créé(s), ${result.alreadyLinked} déjà lié(s), ${result.skipped} ignoré(s), sur ${result.total} élève(s).`;

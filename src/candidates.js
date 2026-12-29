@@ -569,10 +569,15 @@ export async function handleCandidates(request, env, user) {
       }
     }
     if (!dryRun) {
+      const auditStatus = skipped > 0 ? "partial" : "success";
       await db.prepare(`
         INSERT INTO integration_sync_audit (integration_name, action, entity_type, local_entity_id, external_entity_id, school_year_id, status, details_json, performed_by)
-        VALUES ('gesco', 'candidate_sync', 'candidate_batch', ?, ?, ?, 'success', ?, ?)
-      `).bind(sessionId, String(targetYearId), String(targetYearId), JSON.stringify({ created, alreadyLinked, skipped, rosterCount: roster.students.length }), userId).run();
+        VALUES ('gesco', 'candidate_sync', 'candidate_batch', ?, ?, ?, ?, ?, ?)
+      `).bind(
+        sessionId, String(targetYearId), String(targetYearId), auditStatus,
+        JSON.stringify({ created, alreadyLinked, skipped, conflictCount: conflicts.length, rosterCount: roster.students.length }),
+        userId
+      ).run();
     }
     return json({ success: true, preview: dryRun, created, alreadyLinked, skipped, total: roster.students.length, conflicts });
   }

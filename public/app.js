@@ -1588,6 +1588,11 @@ async function renderCandidates(target) {
         <div id="gescoRosterSyncMessage" class="message hidden" role="status" aria-live="polite"></div>
         <div id="gescoRosterSyncReport"></div>
       </form>
+      <div class="actions-row">
+        <button type="button" class="secondary" data-action="gesco-sync-audit">Consulter l'historique des synchronisations</button>
+      </div>
+      <div id="gescoSyncAuditMessage" class="message hidden" role="status" aria-live="polite"></div>
+      <div id="gescoSyncAuditOutput"></div>
     </details>
 
     <details class="panel">
@@ -6066,6 +6071,52 @@ async function handleClick(event) {
     }
 
     clearMessage();
+
+    if (action === "gesco-sync-audit") {
+      const output = $("gescoSyncAuditOutput");
+      const message = $("gescoSyncAuditMessage");
+      button.disabled = true;
+      button.textContent = "Chargement de l'historique...";
+      if (message) {
+        message.textContent = "";
+        message.className = "message hidden";
+      }
+      if (output) output.innerHTML = "";
+      try {
+        const result = await api("/api/admin/candidates/gesco-sync-audit?limit=20");
+        const audits = Array.isArray(result.audits) ? result.audits : [];
+        if (!output) return;
+        if (!audits.length) {
+          output.innerHTML = '<p class="help">Aucune synchronisation GESCO enregistrée pour le moment.</p>';
+        } else {
+          output.innerHTML = audits.map(audit => {
+            const details = audit.details && typeof audit.details === "object" ? audit.details : {};
+            const date = audit.createdAt ? new Date(audit.createdAt).toLocaleString("fr-FR") : "Date inconnue";
+            const statusLabels = { success: "Réussie", partial: "Partielle", rejected: "Rejetée", failed: "Échec" };
+            const statusLabel = statusLabels[audit.status] || audit.status || "Inconnu";
+            return `
+              <article class="candidate-card">
+                <strong>Synchronisation du ${escapeHtml(date)}</strong>
+                <p>État : <strong>${escapeHtml(statusLabel)}</strong></p>
+                <p>Session Examens : ${escapeHtml(details.examensSessionLabel || details.examensSessionId || "Non précisée")}</p>
+                <p>Année GESCO : ${escapeHtml(details.gescoSchoolYearLabel || details.gescoSchoolYearId || audit.gescoSchoolYearId || "Non précisée")}</p>
+                <p>Élèves du roster : ${Number(details.rosterCount ?? 0)} · Créés : ${Number(details.created ?? 0)} · Déjà liés : ${Number(details.alreadyLinked ?? 0)} · Ignorés : ${Number(details.skipped ?? 0)} · Conflits : ${Number(details.conflictCount ?? 0)}</p>
+                <p>Opération effectuée par : ${escapeHtml(audit.performedBy || "Compte non renseigné")}</p>
+              </article>
+            `;
+          }).join("");
+        }
+      } catch (error) {
+        if (message) {
+          message.textContent = error.message || "Impossible de charger l'historique GESCO.";
+          message.className = "message error";
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = "Consulter l'historique des synchronisations";
+      }
+      return;
+    }
 
         if (action === "subject-edit") {
       const subject = currentSubjects.find(

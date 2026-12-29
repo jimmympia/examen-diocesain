@@ -519,6 +519,7 @@ export async function handleCandidates(request, env, user) {
     const existing = existingResult.results || [];
     const linkedIds = new Set(existing.map(row => String(row.gesco_student_id || "")).filter(Boolean));
     const usedNumbers = new Set(existing.map(row => row.table_number));
+    const dryRun = body.dryRun === true;
     let created = 0, alreadyLinked = 0, skipped = 0;
     const conflicts = [];
 
@@ -545,6 +546,12 @@ export async function handleCandidates(request, env, user) {
       }
       const tableNumber = randomTableNumber(getAvailableNumbers(usedNumbers));
       if (!tableNumber) { skipped++; conflicts.push({ studentNumber: student.studentNumber, reason: "Numéros de table épuisés." }); continue; }
+      if (dryRun) {
+        created++;
+        linkedIds.add(externalId);
+        usedNumbers.add(tableNumber);
+        continue;
+      }
       try {
         const result = await db.prepare(`
           INSERT INTO candidates (session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id, gesco_school_year_id)
@@ -561,11 +568,13 @@ export async function handleCandidates(request, env, user) {
         conflicts.push({ studentNumber: student.studentNumber, reason: "Erreur d'insertion locale." });
       }
     }
-    await db.prepare(`
-      INSERT INTO integration_sync_audit (integration_name, action, entity_type, local_entity_id, external_entity_id, school_year_id, status, details_json, performed_by)
-      VALUES ('gesco', 'candidate_sync', 'candidate_batch', ?, ?, ?, 'success', ?, ?)
-    `).bind(sessionId, String(targetYearId), String(targetYearId), JSON.stringify({ created, alreadyLinked, skipped, rosterCount: roster.students.length }), userId).run();
-    return json({ success: true, created, alreadyLinked, skipped, total: roster.students.length, conflicts });
+    if (!dryRun) {
+      await db.prepare(`
+        INSERT INTO integration_sync_audit (integration_name, action, entity_type, local_entity_id, external_entity_id, school_year_id, status, details_json, performed_by)
+        VALUES ('gesco', 'candidate_sync', 'candidate_batch', ?, ?, ?, 'success', ?, ?)
+      `).bind(sessionId, String(targetYearId), String(targetYearId), JSON.stringify({ created, alreadyLinked, skipped, rosterCount: roster.students.length }), userId).run();
+    }
+    return json({ success: true, preview: dryRun, created, alreadyLinked, skipped, total: roster.students.length, conflicts });
   }
 
   // =====================================================

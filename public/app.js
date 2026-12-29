@@ -1551,6 +1551,18 @@ async function renderCandidates(target) {
         <div id="gescoSearchMessage" class="message hidden" role="status" aria-live="polite"></div>
       </form>
       <div id="gescoSearchResults"></div>
+      <form id="gescoRosterSyncForm">
+        <label for="gescoRosterSession">Session Examens Diocésains</label>
+        <select id="gescoRosterSession" name="sessionId" required>
+          ${optionsForSessions()}
+        </select>
+        <label for="gescoRosterYear">Identifiant GESCO de l'année cible</label>
+        <input id="gescoRosterYear" name="gescoSchoolYearId" inputmode="numeric" pattern="[0-9]+" required placeholder="ID de l'année scolaire suivante">
+        <p class="help">Synchronise les élèves inscrits et réinscrits dans les dix classes concernées. Les candidats déjà liés sont conservés ; les homonymes et les classes non configurées seront signalés.</p>
+        <button type="submit" id="gescoRosterSyncButton">Synchroniser le roster de l'année suivante</button>
+        <div id="gescoRosterSyncMessage" class="message hidden" role="status" aria-live="polite"></div>
+        <div id="gescoRosterSyncReport"></div>
+      </form>
     </details>
 
     <details class="panel">
@@ -5181,6 +5193,38 @@ if (form.classList.contains("assignment-edit-form")) {
           button.disabled = false;
           button.textContent = "Inscrire dans Examens Diocésains";
         }
+      }
+      return;
+    }
+
+    if (id === "gescoRosterSyncForm") {
+      const button = $("gescoRosterSyncButton");
+      const message = $("gescoRosterSyncMessage");
+      const report = $("gescoRosterSyncReport");
+      const sessionId = Number(form.elements.sessionId.value);
+      const gescoSchoolYearId = String(form.elements.gescoSchoolYearId.value).trim();
+      if (!confirm("Confirmer la synchronisation du roster GESCO de l'année cible ? Les candidats existants et leurs notes ne seront pas modifiés.")) return;
+      if (button) { button.disabled = true; button.textContent = "Synchronisation en cours..."; }
+      if (message) { message.textContent = ""; message.className = "message hidden"; }
+      if (report) report.innerHTML = "";
+      try {
+        const result = await api("/api/admin/candidates/gesco-sync", {
+          method: "POST", body: JSON.stringify({ sessionId, gescoSchoolYearId })
+        });
+        if (message) {
+          message.textContent = `Synchronisation terminée : ${result.created} créé(s), ${result.alreadyLinked} déjà lié(s), ${result.skipped} ignoré(s), sur ${result.total} élève(s).`;
+          message.className = "message success"; message.classList.remove("hidden");
+        }
+        if (report && Array.isArray(result.conflicts) && result.conflicts.length) {
+          report.innerHTML = "<h4>Éléments à vérifier</h4>" + result.conflicts.map(item =>
+            `<p>${escapeHtml(item.studentNumber || "Matricule inconnu")} — ${escapeHtml(item.className || "")} : ${escapeHtml(item.reason || "Conflit")}</p>`
+          ).join("");
+        }
+        await renderCandidates($("candidatesContent"));
+      } catch (error) {
+        if (message) { message.textContent = error.message || "Synchronisation GESCO impossible."; message.className = "message error"; message.classList.remove("hidden"); }
+      } finally {
+        if (button) { button.disabled = false; button.textContent = "Synchroniser le roster de l'année suivante"; }
       }
       return;
     }

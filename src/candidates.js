@@ -362,6 +362,15 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Élève ou année scolaire non vérifié dans GESCO. Relancez la recherche." }, 404);
     }
 
+    // Le sexe doit être confirmé par la fiche officielle GESCO,
+    // jamais repris uniquement depuis les données du navigateur.
+    const officialSex = String(official.sex || "").trim().toUpperCase();
+    if (!["M", "F"].includes(officialSex) || body.sex !== officialSex) {
+      return json({
+        error: "Le sexe transmis ne correspond pas à la fiche officielle GESCO. Relancez la recherche."
+      }, 409);
+    }
+
     const sessionId = Number(body.sessionId);
     const classId = Number(body.classId);
     const lastName = normalizeName(official.lastName);
@@ -398,7 +407,7 @@ export async function handleCandidates(request, env, user) {
       "SELECT id, class_id, table_number, last_name, first_name, sex FROM candidates WHERE session_id = ?"
     ).bind(sessionId).all();
     const existing = existingResult.results || [];
-    const duplicate = findDuplicate(existing, lastName, firstName, body.sex);
+    const duplicate = findDuplicate(existing, lastName, firstName, officialSex);
     if (duplicate) {
       return json({
         error: "Un candidat local porte déjà les mêmes nom, prénom et sexe. Vérifiez sa fiche et utilisez la liaison GESCO existante.",
@@ -418,7 +427,7 @@ export async function handleCandidates(request, env, user) {
           gescoSchoolYearId: body.gescoSchoolYearId,
           studentNumber: official.studentNumber,
           sessionId, classId, examId: schoolClass.exam_id,
-          tableNumber, lastName, firstName, sex: body.sex
+          tableNumber, lastName, firstName, sex: officialSex
         };
         const results = await db.batch([
           db.prepare(`
@@ -432,7 +441,7 @@ export async function handleCandidates(request, env, user) {
               AND EXISTS (SELECT 1 FROM school_classes WHERE id = ? AND exam_id = ?)
               AND NOT EXISTS (SELECT 1 FROM candidates WHERE gesco_student_id = ? AND gesco_school_year_id = ?)
           `).bind(
-            sessionId, classId, tableNumber, lastName, firstName, body.sex,
+            sessionId, classId, tableNumber, lastName, firstName, officialSex,
             String(official.id), body.gescoSchoolYearId,
             userId, sessionId, classId, schoolClass.exam_id, String(official.id), String(body.gescoSchoolYearId)
           ),

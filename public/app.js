@@ -5139,6 +5139,52 @@ if (form.classList.contains("assignment-edit-form")) {
   }
 }
 
+    if (form.classList.contains("gescoEnrollForm")) {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      const message = form.querySelector('[role="status"]');
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Inscription en cours...";
+      }
+      if (message) {
+        message.textContent = "";
+        message.className = "message hidden";
+      }
+      try {
+        const values = formObject(form);
+        const result = await api("/api/admin/candidates/from-gesco", {
+          method: "POST",
+          body: JSON.stringify({
+            gescoStudentId: form.dataset.studentId,
+            gescoSchoolYearId: form.dataset.schoolYearId,
+            sessionId: Number(values.sessionId),
+            classId: Number(values.classId),
+            sex: values.sex
+          })
+        });
+        await renderCandidates($("candidatesContent"));
+        if (message) {
+          message.textContent = `${result.message} Nom : ${result.candidate.lastName} ${result.candidate.firstName}. Numéro de table : ${result.candidate.tableNumber}.`;
+          message.className = "message success";
+          message.classList.remove("hidden");
+        }
+        form.reset();
+      } catch (error) {
+        if (message) {
+          message.textContent = error.message || "Inscription GESCO impossible.";
+          message.className = "message error";
+          message.classList.remove("hidden");
+        }
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = "Inscrire dans Examens Diocésains";
+        }
+      }
+      return;
+    }
+
     if (id === "gescoSearchForm") {
       event.preventDefault();
 
@@ -5175,7 +5221,27 @@ if (form.classList.contains("assignment-edit-form")) {
               <p>Année scolaire : ${escapeHtml(student.schoolYear)}</p>
               <p>Identifiant GESCO : ${escapeHtml(student.id)}</p>
               <p>Identifiant année GESCO : ${escapeHtml(student.schoolYearId)}</p>
-              <p class="help">Pour relier cet élève, ouvre la fiche du candidat local et saisis ces deux identifiants dans « Lier à GESCO ».</p>
+              <form class="gescoEnrollForm" data-student-id="${escapeHtml(student.id)}"
+                data-school-year-id="${escapeHtml(student.schoolYearId)}">
+                <label>Session d'examen</label>
+                <select name="sessionId" required>
+                  <option value="">Choisir la session</option>
+                  ${optionsForSessions()}
+                </select>
+                <label>Classe locale</label>
+                <select name="classId" required>
+                  <option value="">Choisir la classe</option>
+                  ${optionsForClasses()}
+                </select>
+                <label>Sexe (à confirmer par l'administration)</label>
+                <select name="sex" required>
+                  <option value="">Choisir</option>
+                  <option value="M">Masculin</option>
+                  <option value="F">Féminin</option>
+                </select>
+                <button type="submit">Inscrire dans Examens Diocésains</button>
+                <div class="message hidden" role="status" aria-live="polite"></div>
+              </form>
             </article>
           `).join("");
         }

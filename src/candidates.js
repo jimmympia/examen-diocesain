@@ -563,7 +563,7 @@ export async function handleCandidates(request, env, user) {
     }
     await db.prepare(`
       INSERT INTO integration_sync_audit (integration_name, action, entity_type, local_entity_id, external_entity_id, school_year_id, status, details_json, performed_by)
-      VALUES ('gesco', 'next_year_roster_sync', 'candidate_batch', ?, ?, ?, 'success', ?, ?)
+      VALUES ('gesco', 'candidate_sync', 'candidate_batch', ?, ?, ?, 'success', ?, ?)
     `).bind(sessionId, String(targetYearId), String(targetYearId), JSON.stringify({ created, alreadyLinked, skipped, rosterCount: roster.students.length }), userId).run();
     return json({ success: true, created, alreadyLinked, skipped, total: roster.students.length, conflicts });
   }

@@ -517,7 +517,20 @@ export async function handleCandidates(request, env, user) {
     const classByName = new Map((classesResult.results || []).map(row => [String(row.name).trim().toLowerCase(), row.id]));
     const existingResult = await db.prepare("SELECT id, session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id FROM candidates WHERE session_id = ?").bind(sessionId).all();
     const existing = existingResult.results || [];
-    const linkedIds = new Set(existing.map(row => String(row.gesco_student_id || "")).filter(Boolean));
+
+    // Une identité GESCO est unique par année scolaire dans toute la base,
+    // même si le candidat local est rattaché à une autre session d'examen.
+    const linkedYearResult = await db.prepare(`
+      SELECT gesco_student_id
+      FROM candidates
+      WHERE gesco_school_year_id = ?
+        AND gesco_student_id IS NOT NULL
+        AND trim(gesco_student_id) <> ''
+    `).bind(String(targetYearId)).all();
+    const linkedIds = new Set(
+      (linkedYearResult.results || []).map(row => String(row.gesco_student_id))
+    );
+
     const usedNumbers = new Set(existing.map(row => row.table_number));
     const dryRun = body.dryRun === true;
     let created = 0, alreadyLinked = 0, skipped = 0;

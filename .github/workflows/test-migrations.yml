@@ -59,7 +59,7 @@ jobs:
           migration_dir = Path("migrations")
           files = sorted(migration_dir.glob("*.sql"))
 
-          expected = 27
+          expected = 28
           if len(files) != expected:
               raise SystemExit(
                   f"ERREUR : {expected} migrations attendues, "
@@ -121,6 +121,25 @@ jobs:
           if classes != 10:
               raise SystemExit(
                   f"ERREUR : 10 classes attendues, {classes} trouvées."
+              )
+
+          gesco_indexes = {
+              row[1]: row
+              for row in db.execute("PRAGMA index_list(candidates)").fetchall()
+          }
+          if "idx_candidates_gesco_student_id" in gesco_indexes:
+              raise SystemExit("ERREUR : l'ancien index GESCO global existe encore.")
+          if "idx_candidates_gesco_student_year" not in gesco_indexes:
+              raise SystemExit("ERREUR : l'index GESCO par année est absent.")
+          gesco_index_columns = [
+              row[2]
+              for row in db.execute(
+                  "PRAGMA index_info(idx_candidates_gesco_student_year)"
+              ).fetchall()
+          ]
+          if gesco_index_columns != ["gesco_student_id", "gesco_school_year_id"]:
+              raise SystemExit(
+                  f"ERREUR : colonnes inattendues pour l'index GESCO : {gesco_index_columns}"
               )
 
           print("Toutes les migrations ont été appliquées.")

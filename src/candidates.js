@@ -214,6 +214,97 @@ export async function handleCandidates(request, env, user) {
   }
 
   // =====================================================
+  // 1. RECHERCHER LES ÉLÈVES GESCO (PROXY SERVEUR)
+  // =====================================================
+
+  if (
+    path === "/api/admin/candidates/gesco-search" &&
+    request.method === "GET"
+  ) {
+    const query = (url.searchParams.get("q") || "").trim().slice(0, 100);
+
+    if (query.length < 2) {
+      return json({
+        error: "Saisissez au moins deux caractères pour lancer la recherche."
+      }, 400);
+    }
+
+    const gescoUrl = typeof env.GESCO_API_URL === "string"
+      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
+      : "";
+    const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
+
+    if (
+      !gescoUrl ||
+      typeof sharedSecret !== "string" ||
+      sharedSecret.length < 32
+    ) {
+      return json({
+        error: "La connexion sécurisée à GESCO n'est pas configurée."
+      }, 503);
+    }
+
+    let response;
+    try {
+      response = await fetch(
+        `${gescoUrl}/api/integrations/examens/students/search?q=${encodeURIComponent(query)}`,
+        {
+          method: "GET",
+          headers: {
+            "Accept": "application/json",
+            "X-Examens-Integration-Key": sharedSecret
+          },
+          signal: AbortSignal.timeout(7000)
+        }
+      );
+    } catch (error) {
+      console.error("GESCO student search unavailable:", error);
+      return json({
+        error: "GESCO est momentanément inaccessible."
+      }, 502);
+    }
+
+    if (!response.ok) {
+      console.error("GESCO student search returned HTTP", response.status);
+      return json({
+        error: response.status === 401 || response.status === 503
+          ? "La connexion sécurisée à GESCO est refusée ou non configurée."
+          : "La recherche GESCO a échoué."
+      }, response.status === 503 ? 503 : 502);
+    }
+
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      return json({ error: "Réponse GESCO invalide." }, 502);
+    }
+
+    const students = Array.isArray(data?.students)
+      ? data.students.slice(0, 15).filter(student =>
+          student &&
+          validId(student.id) &&
+          typeof student.studentNumber === "string" &&
+          typeof student.lastName === "string" &&
+          typeof student.firstNames === "string" &&
+          typeof student.schoolYearId === "string" &&
+          typeof student.schoolYear === "string" &&
+          typeof student.className === "string"
+        ).map(student => ({
+          id: String(student.id),
+          studentNumber: student.studentNumber,
+          lastName: student.lastName,
+          firstNames: student.firstNames,
+          schoolYearId: student.schoolYearId,
+          schoolYear: student.schoolYear,
+          className: student.className
+        }))
+      : [];
+
+    return json({ success: true, students });
+  }
+
+  // =====================================================
   // 1. CONSULTER LES CANDIDATS
   // =====================================================
 

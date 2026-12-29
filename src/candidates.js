@@ -318,7 +318,7 @@ export async function handleCandidates(request, env, user) {
         !body.gescoSchoolYearId.trim() ||
         body.gescoSchoolYearId.length > 128 ||
         !validId(body.sessionId) || !validId(body.classId)) {
-      return json({ error: "Élève GESCO, année, session, classe ou sexe invalide." }, 400);
+      return json({ error: "Élève GESCO, année, session ou classe invalide." }, 400);
     }
 
     const gescoUrl = typeof env.GESCO_API_URL === "string"

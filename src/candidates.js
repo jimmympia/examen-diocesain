@@ -1510,15 +1510,73 @@ export async function handleCandidates(request, env, user) {
     }
 
     const current = await db.prepare(`
-      SELECT id, session_id, class_id, table_number,
-             last_name, first_name, gesco_student_id,
-             gesco_school_year_id
-      FROM candidates
-      WHERE id = ?
+      SELECT c.id, c.session_id, c.class_id, c.table_number,
+             c.last_name, c.first_name, c.sex, c.gesco_student_id,
+             c.gesco_school_year_id, sc.name AS class_name
+      FROM candidates c
+      JOIN school_classes sc ON sc.id = c.class_id
+      WHERE c.id = ?
     `).bind(candidateId).first();
 
     if (!current) {
       return json({ error: "Candidat local introuvable." }, 404);
+    }
+
+    // Vérifier l'identité auprès de GESCO : les identifiants saisis
+    // manuellement ne suffisent jamais à autoriser une liaison.
+    const gescoUrl = typeof env.GESCO_API_URL === "string"
+      ? env.GESCO_API_URL.trim().replace(/\\/+$/, "")
+      : "";
+    const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
+    if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
+      return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
+    }
+
+    let officialData;
+    try {
+      const verificationResponse = await fetch(
+        `${gescoUrl}/api/integrations/examens/students/search?q=${encodeURIComponent(gescoStudentId)}`,
+        {
+          headers: {
+            "Accept": "application/json",
+            "X-Examens-Integration-Key": sharedSecret
+          },
+          signal: AbortSignal.timeout(7000)
+        }
+      );
+      if (!verificationResponse.ok) {
+        return json({ error: "Impossible de vérifier cet élève auprès de GESCO." }, 502);
+      }
+      officialData = await verificationResponse.json();
+    } catch (error) {
+      console.error("GESCO manual link verification unavailable:", error);
+      return json({ error: "GESCO est momentanément inaccessible." }, 502);
+    }
+
+    const official = Array.isArray(officialData?.students)
+      ? officialData.students.find(student =>
+          String(student?.id) === gescoStudentId &&
+          String(student?.schoolYearId) === gescoSchoolYearId
+        )
+      : null;
+
+    if (!official) {
+      return json({ error: "Identifiant élève ou année scolaire introuvable dans GESCO." }, 404);
+    }
+
+    const officialSex = String(official.sex || "").trim().toUpperCase();
+    const sameIdentity =
+      nameKey(current.last_name, current.first_name, current.sex) ===
+      nameKey(
+        normalizeName(String(official.lastName || "")),
+        normalizeName(String(official.firstNames || "")),
+        officialSex
+      );
+
+    if (!sameIdentity) {
+      return json({
+        error: "L'identité GESCO ne correspond pas exactement au nom, prénom et sexe du candidat local. Aucune liaison effectuée."
+      }, 409);
     }
 
     const linkedElsewhere = await db.prepare(`

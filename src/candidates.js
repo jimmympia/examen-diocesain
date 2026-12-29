@@ -233,6 +233,8 @@ export async function handleCandidates(request, env, user) {
         c.first_name,
         c.sex,
         c.is_active,
+        c.gesco_student_id,
+        c.gesco_school_year_id,
         sc.name AS class_name,
         s.name AS session_name
       FROM candidates c
@@ -1102,6 +1104,148 @@ export async function handleCandidates(request, env, user) {
     }
   }
 
+
+  // =====================================================
+  // 4. LIER UN CANDIDAT À SON IDENTITÉ GESCO
+  // =====================================================
+
+  const gescoLinkMatch = path.match(
+    /^\\/api\\/admin\\/candidates\\/(\\d+)\\/gesco-link$/
+  );
+
+  if (gescoLinkMatch && request.method === "POST") {
+    const candidateId = Number(gescoLinkMatch[1]);
+
+    if (!validId(candidateId)) {
+      return json({ error: "Identifiant de candidat invalide." }, 400);
+    }
+
+    const body = await readBody(request);
+    const gescoStudentId = typeof body?.gescoStudentId === "string"
+      ? body.gescoStudentId.trim()
+      : "";
+    const gescoSchoolYearId = typeof body?.gescoSchoolYearId === "string"
+      ? body.gescoSchoolYearId.trim()
+      : "";
+
+    if (
+      !body ||
+      gescoStudentId.length < 1 ||
+      gescoStudentId.length > 64 ||
+      gescoSchoolYearId.length < 1 ||
+      gescoSchoolYearId.length > 64
+    ) {
+      return json({
+        error: "Les identifiants GESCO de l'élève et de l'année scolaire sont obligatoires (1 à 64 caractères)."
+      }, 400);
+    }
+
+    const current = await db.prepare(`
+      SELECT id, session_id, class_id, table_number,
+             last_name, first_name, gesco_student_id,
+             gesco_school_year_id
+      FROM candidates
+      WHERE id = ?
+    `).bind(candidateId).first();
+
+    if (!current) {
+      return json({ error: "Candidat local introuvable." }, 404);
+    }
+
+    const linkedElsewhere = await db.prepare(`
+      SELECT id, last_name, first_name, table_number
+      FROM candidates
+      WHERE gesco_student_id = ?
+        AND id <> ?
+      LIMIT 1
+    `).bind(gescoStudentId, candidateId).first();
+
+    if (linkedElsewhere) {
+      return json({
+        error: "Cet identifiant GESCO est déjà lié à un autre candidat local.",
+        linkedCandidateId: linkedElsewhere.id
+      }, 409);
+    }
+
+    const details = {
+      candidateId,
+      sessionId: current.session_id,
+      classId: current.class_id,
+      tableNumber: current.table_number,
+      before: {
+        gescoStudentId: current.gesco_student_id || null,
+        gescoSchoolYearId: current.gesco_school_year_id || null
+      },
+      after: { gescoStudentId, gescoSchoolYearId }
+    };
+
+    try {
+      const results = await db.batch([
+        db.prepare(`
+          UPDATE candidates
+          SET gesco_student_id = ?,
+              gesco_school_year_id = ?
+          WHERE id = ?
+            AND EXISTS (
+              SELECT 1 FROM users
+              WHERE id = ?
+                AND role = 'admin'
+                AND is_active = 1
+            )
+        `).bind(gescoStudentId, gescoSchoolYearId, candidateId, userId),
+
+        db.prepare(`
+          INSERT INTO integration_sync_audit (
+            integration_name, action, entity_type,
+            local_entity_id, external_entity_id,
+            school_year_id, status, details_json, performed_by
+          )
+          SELECT 'gesco', 'candidate_link', 'candidate',
+                 id, ?, ?, 'success', ?, ?
+          FROM candidates
+          WHERE id = ?
+            AND gesco_student_id = ?
+            AND gesco_school_year_id = ?
+        `).bind(
+          gescoStudentId,
+          gescoSchoolYearId,
+          JSON.stringify(details),
+          userId,
+          candidateId,
+          gescoStudentId,
+          gescoSchoolYearId
+        )
+      ]);
+
+      if (
+        !results ||
+        results.length !== 2 ||
+        Number(results[0]?.meta?.changes || 0) !== 1 ||
+        Number(results[1]?.meta?.changes || 0) !== 1
+      ) {
+        throw new Error("Liaison ou journalisation incomplète.");
+      }
+
+      return json({
+        success: true,
+        message: "Candidat lié à GESCO. Ses notes et son numéro de table sont inchangés."
+      });
+
+    } catch (error) {
+      console.error("Erreur de liaison GESCO candidat :", error);
+      const message = String(error?.message || error).toLowerCase();
+
+      if (message.includes("unique") || message.includes("gesco_student_id")) {
+        return json({
+          error: "Cet identifiant GESCO est déjà associé à un autre candidat."
+        }, 409);
+      }
+
+      return json({
+        error: "Impossible d'enregistrer la liaison GESCO."
+      }, 500);
+    }
+  }
 
   // =====================================================
   // 4. ACTIVER OU DÉSACTIVER UN CANDIDAT

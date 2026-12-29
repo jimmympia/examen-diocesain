@@ -317,8 +317,7 @@ export async function handleCandidates(request, env, user) {
         typeof body.gescoSchoolYearId !== "string" ||
         !body.gescoSchoolYearId.trim() ||
         body.gescoSchoolYearId.length > 128 ||
-        !validId(body.sessionId) || !validId(body.classId) ||
-        !["M", "F"].includes(body.sex)) {
+        !validId(body.sessionId) || !validId(body.classId)) {
       return json({ error: "Élève GESCO, année, session, classe ou sexe invalide." }, 400);
     }
 
@@ -365,10 +364,10 @@ export async function handleCandidates(request, env, user) {
     // Le sexe doit être confirmé par la fiche officielle GESCO,
     // jamais repris uniquement depuis les données du navigateur.
     const officialSex = String(official.sex || "").trim().toUpperCase();
-    if (!["M", "F"].includes(officialSex) || body.sex !== officialSex) {
+    if (!["M", "F"].includes(officialSex)) {
       return json({
-        error: "Le sexe transmis ne correspond pas à la fiche officielle GESCO. Relancez la recherche."
-      }, 409);
+        error: "Le sexe de la fiche officielle GESCO est absent ou invalide. Vérifiez le dossier dans GESCO."
+      }, 422);
     }
 
     const sessionId = Number(body.sessionId);
@@ -384,10 +383,18 @@ export async function handleCandidates(request, env, user) {
       "SELECT id FROM academic_sessions WHERE id = ? AND is_active = 1"
     ).bind(sessionId).first();
     const schoolClass = await db.prepare(
-      "SELECT c.id, c.exam_id FROM school_classes c JOIN exams e ON e.id = c.exam_id WHERE c.id = ?"
+      "SELECT c.id, c.exam_id, c.name FROM school_classes c JOIN exams e ON e.id = c.exam_id WHERE c.id = ?"
     ).bind(classId).first();
     if (!session || !schoolClass) {
       return json({ error: "Session inactive ou classe invalide." }, 400);
+    }
+
+    const officialClassName = normalizeName(String(official.className || ""));
+    if (!officialClassName ||
+        officialClassName.toLowerCase() !== normalizeName(String(schoolClass.name || "")).toLowerCase()) {
+      return json({
+        error: "La classe choisie ne correspond pas à la classe officielle de l'élève dans GESCO."
+      }, 409);
     }
 
     const linked = await db.prepare(
@@ -471,7 +478,7 @@ export async function handleCandidates(request, env, user) {
           message: "Élève GESCO inscrit et lié automatiquement.",
           candidate: {
             id: results[0].meta.last_row_id, tableNumber,
-            lastName, firstName, sex: body.sex, classId, sessionId,
+            lastName, firstName, sex: officialSex, classId, sessionId,
             gescoStudentId: String(official.id),
             gescoSchoolYearId: body.gescoSchoolYearId
           }

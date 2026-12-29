@@ -480,6 +480,94 @@ export async function handleCandidates(request, env, user) {
     return json({ error: "Aucun numéro de table disponible ou impossible de créer le candidat." }, 503);
   }
 
+  // Synchronisation du roster GESCO de l'année cible : sans écraser les candidats existants.
+  if (path === "/api/admin/candidates/gesco-sync" && request.method === "POST") {
+    const body = await readBody(request);
+    if (!body || !validId(body.sessionId) || !validId(body.gescoSchoolYearId)) {
+      return json({ error: "Session Examens ou année GESCO invalide." }, 400);
+    }
+    const gescoUrl = typeof env.GESCO_API_URL === "string" ? env.GESCO_API_URL.trim().replace(/\\/+$/, "") : "";
+    const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
+    if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
+      return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
+    }
+    const sessionId = Number(body.sessionId);
+    const targetYearId = Number(body.gescoSchoolYearId);
+    const session = await db.prepare("SELECT id FROM academic_sessions WHERE id = ? AND is_active = 1").bind(sessionId).first();
+    if (!session) return json({ error: "Session Examens inactive." }, 400);
+
+    let response;
+    try {
+      response = await fetch(`${gescoUrl}/api/integrations/examens/students/next-year?schoolYearId=${targetYearId}`, {
+        headers: { Accept: "application/json", "X-Examens-Integration-Key": sharedSecret },
+        signal: AbortSignal.timeout(10000)
+      });
+    } catch (error) {
+      console.error("GESCO roster sync unavailable:", error);
+      return json({ error: "GESCO est momentanément inaccessible." }, 502);
+    }
+    if (!response.ok) return json({ error: "L'export du roster GESCO a échoué." }, 502);
+    let roster;
+    try { roster = await response.json(); } catch { return json({ error: "Réponse GESCO invalide." }, 502); }
+    if (!Array.isArray(roster?.students) || roster.students.length > 1000) {
+      return json({ error: "Roster GESCO absent ou trop volumineux." }, 502);
+    }
+
+    const classesResult = await db.prepare("SELECT id, name FROM school_classes").all();
+    const classByName = new Map((classesResult.results || []).map(row => [String(row.name).trim().toLowerCase(), row.id]));
+    const existingResult = await db.prepare("SELECT id, session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id FROM candidates WHERE session_id = ?").bind(sessionId).all();
+    const existing = existingResult.results || [];
+    const linkedIds = new Set(existing.map(row => String(row.gesco_student_id || "")).filter(Boolean));
+    const usedNumbers = new Set(existing.map(row => row.table_number));
+    let created = 0, alreadyLinked = 0, skipped = 0;
+    const conflicts = [];
+
+    for (const student of roster.students) {
+      if (!student || !validId(student.id) || String(student.schoolYearId) !== String(targetYearId) ||
+          !["M", "F"].includes(String(student.sex || "").toUpperCase()) ||
+          typeof student.lastName !== "string" || typeof student.firstNames !== "string" ||
+          typeof student.studentNumber !== "string") { skipped++; continue; }
+      const externalId = String(student.id);
+      if (linkedIds.has(externalId)) { alreadyLinked++; continue; }
+      const classId = classByName.get(String(student.className || "").trim().toLowerCase());
+      if (!classId) {
+        skipped++;
+        conflicts.push({ studentNumber: student.studentNumber, className: student.className, reason: "Classe GESCO absente des classes de la session locale." });
+        continue;
+      }
+      const lastName = normalizeName(student.lastName), firstName = normalizeName(student.firstNames);
+      if (lastName.length < 2 || lastName.length > 80 || firstName.length < 2 || firstName.length > 100) { skipped++; continue; }
+      const duplicate = findDuplicate(existing, lastName, firstName, student.sex);
+      if (duplicate) {
+        skipped++;
+        conflicts.push({ studentNumber: student.studentNumber, reason: "Candidat homonyme déjà présent : liaison manuelle nécessaire." });
+        continue;
+      }
+      const tableNumber = randomTableNumber(getAvailableNumbers(usedNumbers));
+      if (!tableNumber) { skipped++; conflicts.push({ studentNumber: student.studentNumber, reason: "Numéros de table épuisés." }); continue; }
+      try {
+        const result = await db.prepare(`
+          INSERT INTO candidates (session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id, gesco_school_year_id)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?
+          WHERE NOT EXISTS (SELECT 1 FROM candidates WHERE gesco_student_id = ?)
+        `).bind(sessionId, classId, tableNumber, lastName, firstName, String(student.sex).toUpperCase(), externalId, String(targetYearId), externalId).run();
+        if (Number(result.meta?.changes || 0) !== 1) { alreadyLinked++; continue; }
+        created++;
+        linkedIds.add(externalId);
+        usedNumbers.add(tableNumber);
+      } catch (error) {
+        console.error("GESCO roster candidate insert failed:", error);
+        skipped++;
+        conflicts.push({ studentNumber: student.studentNumber, reason: "Erreur d'insertion locale." });
+      }
+    }
+    await db.prepare(`
+      INSERT INTO integration_sync_audit (integration_name, action, entity_type, local_entity_id, external_entity_id, school_year_id, status, details_json, performed_by)
+      VALUES ('gesco', 'next_year_roster_sync', 'candidate_batch', ?, ?, ?, 'success', ?, ?)
+    `).bind(sessionId, String(targetYearId), String(targetYearId), JSON.stringify({ created, alreadyLinked, skipped, rosterCount: roster.students.length }), userId).run();
+    return json({ success: true, created, alreadyLinked, skipped, total: roster.students.length, conflicts });
+  }
+
   // =====================================================
   // 1. CONSULTER LES CANDIDATS
   // =====================================================

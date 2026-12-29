@@ -1538,6 +1538,23 @@ async function renderCandidates(target) {
 
     <details class="panel">
       <summary>
+        <strong>Rechercher un élève dans GESCO</strong>
+      </summary>
+      <p class="help">
+        Recherche par matricule, nom, prénom ou classe. Les résultats viennent directement de GESCO ; la clé de connexion reste sur le serveur.
+      </p>
+      <form id="gescoSearchForm">
+        <label for="gescoSearchQuery">Recherche GESCO</label>
+        <input id="gescoSearchQuery" name="q" minlength="2" maxlength="100" required
+          placeholder="Matricule, nom, prénom ou classe">
+        <button type="submit" id="gescoSearchButton">Rechercher dans GESCO</button>
+        <div id="gescoSearchMessage" class="message hidden" role="status" aria-live="polite"></div>
+      </form>
+      <div id="gescoSearchResults"></div>
+    </details>
+
+    <details class="panel">
+      <summary>
         <strong>Inscrire un candidat individuellement</strong>
       </summary>
 
@@ -5121,6 +5138,61 @@ if (form.classList.contains("assignment-edit-form")) {
     return;
   }
 }
+
+    if (id === "gescoSearchForm") {
+      event.preventDefault();
+
+      const button = $("gescoSearchButton");
+      const message = $("gescoSearchMessage");
+      const output = $("gescoSearchResults");
+      const query = $("gescoSearchQuery")?.value.trim() || "";
+
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Recherche...";
+      }
+      if (message) {
+        message.textContent = "";
+        message.className = "message hidden";
+      }
+      if (output) output.innerHTML = "";
+
+      try {
+        const result = await api(
+          `/api/admin/candidates/gesco-search?q=${encodeURIComponent(query)}`
+        );
+        const students = Array.isArray(result.students) ? result.students : [];
+
+        if (!output) return;
+        if (!students.length) {
+          output.innerHTML = '<p class="help">Aucun élève trouvé dans GESCO.</p>';
+        } else {
+          output.innerHTML = students.map(student => `
+            <article class="candidate-card">
+              <strong>${escapeHtml(student.lastName)} ${escapeHtml(student.firstNames)}</strong>
+              <p>Matricule : ${escapeHtml(student.studentNumber)}</p>
+              <p>Classe : ${escapeHtml(student.className)}</p>
+              <p>Année scolaire : ${escapeHtml(student.schoolYear)}</p>
+              <p>Identifiant GESCO : ${escapeHtml(student.id)}</p>
+              <p>Identifiant année GESCO : ${escapeHtml(student.schoolYearId)}</p>
+              <p class="help">Pour relier cet élève, ouvre la fiche du candidat local et saisis ces deux identifiants dans « Lier à GESCO ».</p>
+            </article>
+          `).join("");
+        }
+      } catch (error) {
+        if (message) {
+          message.textContent = error.message || "Recherche GESCO impossible.";
+          message.className = "message error";
+          message.classList.remove("hidden");
+        }
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = "Rechercher dans GESCO";
+        }
+      }
+      return;
+    }
 
     if (id === "candidateImportForm") {
   event.preventDefault();

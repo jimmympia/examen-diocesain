@@ -1539,6 +1539,19 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Candidat local introuvable." }, 404);
     }
 
+    // Ne jamais remplacer silencieusement une liaison GESCO déjà établie.
+    // Une correction d'identité doit suivre une procédure administrative distincte.
+    const existingGescoId = String(current.gesco_student_id || "").trim();
+    const existingGescoYearId = String(current.gesco_school_year_id || "").trim();
+    if (
+      (existingGescoId && existingGescoId !== gescoStudentId) ||
+      (existingGescoYearId && existingGescoYearId !== gescoSchoolYearId)
+    ) {
+      return json({
+        error: "Ce candidat possède déjà une liaison GESCO différente. Aucune modification effectuée."
+      }, 409);
+    }
+
     // Vérifier l'identité auprès de GESCO : les identifiants saisis
     // manuellement ne suffisent jamais à autoriser une liaison.
     const gescoUrl = typeof env.GESCO_API_URL === "string"

@@ -541,7 +541,24 @@ export async function handleCandidates(request, env, user) {
       const duplicate = findDuplicate(existing, lastName, firstName, student.sex);
       if (duplicate) {
         skipped++;
-        conflicts.push({ studentNumber: student.studentNumber, reason: "Candidat homonyme déjà présent : liaison manuelle nécessaire." });
+        const sameClass = Number(duplicate.class_id) === Number(classId);
+        conflicts.push({
+          type: sameClass ? "homonym_link" : "class_mismatch",
+          studentNumber: student.studentNumber,
+          gescoStudentId: externalId,
+          gescoSchoolYearId: String(targetYearId),
+          gescoLastName: lastName,
+          gescoFirstName: firstName,
+          gescoSex: String(student.sex).toUpperCase(),
+          className: student.className,
+          localCandidateId: duplicate.id,
+          localTableNumber: duplicate.table_number,
+          localLastName: duplicate.last_name,
+          localFirstName: duplicate.first_name,
+          reason: sameClass
+            ? "Candidat homonyme déjà présent : vérifiez l'identité puis confirmez la liaison."
+            : "Un candidat de même identité existe dans une autre classe : vérification administrative nécessaire."
+        });
         continue;
       }
       const tableNumber = randomTableNumber(getAvailableNumbers(usedNumbers));
@@ -1525,7 +1542,7 @@ export async function handleCandidates(request, env, user) {
     // Vérifier l'identité auprès de GESCO : les identifiants saisis
     // manuellement ne suffisent jamais à autoriser une liaison.
     const gescoUrl = typeof env.GESCO_API_URL === "string"
-      ? env.GESCO_API_URL.trim().replace(/\\/+$/, "")
+      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
       : "";
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
@@ -1576,6 +1593,12 @@ export async function handleCandidates(request, env, user) {
     if (!sameIdentity) {
       return json({
         error: "L'identité GESCO ne correspond pas exactement au nom, prénom et sexe du candidat local. Aucune liaison effectuée."
+      }, 409);
+    }
+
+    if (String(current.class_name).trim().toLowerCase() !== String(official.className || "").trim().toLowerCase()) {
+      return json({
+        error: "La classe du candidat local ne correspond pas à celle de GESCO. Aucune liaison effectuée."
       }, 409);
     }
 

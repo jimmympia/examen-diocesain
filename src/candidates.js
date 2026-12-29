@@ -335,7 +335,7 @@ export async function handleCandidates(request, env, user) {
     let verification;
     try {
       const response = await fetch(
-        `${gescoUrl}/api/integrations/examens/students/search?q=${encodeURIComponent(String(body.gescoStudentId))}`,
+        `${gescoUrl}/api/integrations/examens/students/next-year?schoolYearId=${encodeURIComponent(body.gescoSchoolYearId)}`,
         {
           headers: { "Accept": "application/json", "X-Examens-Integration-Key": sharedSecret },
           signal: AbortSignal.timeout(7000)

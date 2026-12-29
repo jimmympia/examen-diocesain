@@ -1433,6 +1433,24 @@ async function renderCandidates(target) {
 
 
 <div class="candidate-card-actions">
+  <p class="help">
+    Liaison GESCO :
+    ${getValue(row, "gesco_student_id")
+      ? "connecté (ID " + escapeHtml(getValue(row, "gesco_student_id")) + ")"
+      : "non effectuée"}
+  </p>
+  <button
+    type="button"
+    class="secondary"
+    data-action="candidate-gesco-link"
+    data-id="${escapeHtml(getValue(row, "id"))}"
+  >
+    ${getValue(row, "gesco_student_id") ? "Modifier la liaison GESCO" : "Lier à GESCO"}
+  </button>
+  <div
+    id="candidateGescoForm${escapeHtml(getValue(row, "id"))}"
+    class="hidden">
+  </div>
   <button
     type="button"
     class="secondary"
@@ -6127,6 +6145,73 @@ async function handleClick(event) {
 
       return;
     }
+
+// Liaison manuelle et contrôlée avec l'identité GESCO
+if (action === "candidate-gesco-link") {
+  const candidate = currentCandidates.find(row => String(row.id) === String(id));
+  const formContainer = $(`candidateGescoForm${id}`);
+
+  if (!candidate || !formContainer) return;
+
+  formContainer.classList.remove("hidden");
+  formContainer.innerHTML = `
+    <form>
+      <label>Identifiant élève GESCO</label>
+      <input name="gescoStudentId" maxlength="64"
+        value="${escapeHtml(candidate.gesco_student_id || "")}" required>
+      <label>Identifiant année scolaire GESCO</label>
+      <input name="gescoSchoolYearId" maxlength="64"
+        value="${escapeHtml(candidate.gesco_school_year_id || "")}" required>
+      <div class="action-list">
+        <button type="button" data-action="candidate-gesco-link-save" data-id="${escapeHtml(id)}">
+          Enregistrer la liaison
+        </button>
+        <button type="button" class="secondary" data-action="candidate-gesco-link-cancel" data-id="${escapeHtml(id)}">
+          Annuler
+        </button>
+      </div>
+      <div class="message hidden" role="status" aria-live="polite"></div>
+    </form>
+  `;
+  return;
+}
+
+if (action === "candidate-gesco-link-cancel") {
+  const formContainer = $(`candidateGescoForm${id}`);
+  if (formContainer) {
+    formContainer.innerHTML = "";
+    formContainer.classList.add("hidden");
+  }
+  return;
+}
+
+if (action === "candidate-gesco-link-save") {
+  const formContainer = $(`candidateGescoForm${id}`);
+  const form = formContainer?.querySelector("form");
+  const message = form?.querySelector(".message");
+  if (!form) return;
+
+  const body = Object.fromEntries(new FormData(form).entries());
+  button.disabled = true;
+  button.textContent = "Enregistrement...";
+
+  try {
+    await api(`/api/admin/candidates/${id}/gesco-link`, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+    await renderCandidates($("candidatesContent"));
+    showMessage("Liaison GESCO enregistrée. Notes et numéro de table conservés.", "success");
+  } catch (error) {
+    if (message) {
+      message.textContent = error.message || "Impossible d'enregistrer la liaison GESCO.";
+      message.className = "message error";
+    }
+    button.disabled = false;
+    button.textContent = "Enregistrer la liaison";
+  }
+  return;
+}
 
 // Modification des informations d'un candidat
 if (action === "candidate-edit") {

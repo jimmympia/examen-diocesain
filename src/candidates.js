@@ -222,6 +222,57 @@ export async function handleCandidates(request, env, user) {
     }, 403);
   }
 
+  // Historique des synchronisations GESCO : consultation réservée à l'administration.
+  if (path === "/api/admin/candidates/gesco-sync-audit" && request.method === "GET") {
+    const requestedLimit = Number(url.searchParams.get("limit") || 20);
+    const limit = Number.isInteger(requestedLimit)
+      ? Math.min(Math.max(requestedLimit, 1), 100)
+      : 20;
+
+    const result = await db.prepare(`
+      SELECT
+        a.id,
+        a.action,
+        a.entity_type,
+        a.local_entity_id,
+        a.external_entity_id,
+        a.school_year_id,
+        a.status,
+        a.details_json,
+        a.created_at,
+        u.full_name AS performed_by_name
+      FROM integration_sync_audit a
+      LEFT JOIN users u ON u.id = a.performed_by
+      WHERE a.integration_name = 'gesco'
+        AND a.action = 'candidate_sync'
+      ORDER BY a.id DESC
+      LIMIT ?
+    `).bind(limit).all();
+
+    const audits = (result.results || []).map(row => {
+      let details = {};
+      try {
+        details = JSON.parse(row.details_json || "{}");
+        if (!details || typeof details !== "object" || Array.isArray(details)) details = {};
+      } catch {
+        details = {};
+      }
+      return {
+        id: row.id,
+        action: row.action,
+        entityType: row.entity_type,
+        examensSessionId: row.local_entity_id,
+        gescoSchoolYearId: row.school_year_id || row.external_entity_id,
+        status: row.status,
+        createdAt: row.created_at,
+        performedBy: row.performed_by_name || "Compte supprimé",
+        details
+      };
+    });
+
+    return json({ success: true, total: audits.length, audits });
+  }
+
   // =====================================================
   // 1. RECHERCHER LES ÉLÈVES GESCO (PROXY SERVEUR)
   // =====================================================

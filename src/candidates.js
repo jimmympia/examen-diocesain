@@ -1110,7 +1110,7 @@ export async function handleCandidates(request, env, user) {
   // =====================================================
 
   const gescoLinkMatch = path.match(
-    /^\\/api\\/admin\\/candidates\\/(\\d+)\\/gesco-link$/
+    /^\/api\/admin\/candidates\/(\d+)\/gesco-link$/
   );
 
   if (gescoLinkMatch && request.method === "POST") {

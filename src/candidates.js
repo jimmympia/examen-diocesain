@@ -617,7 +617,9 @@ export async function handleCandidates(request, env, user) {
     );
 
     const usedNumbers = new Set(existing.map(row => row.table_number));
-    const dryRun = body.dryRun === true;
+    // Sécurité : une requête sans choix explicite reste une prévisualisation.
+    // Seul dryRun:false autorise l'écriture réelle dans la base.
+    const dryRun = body.dryRun !== false;
     let created = 0, alreadyLinked = 0, skipped = 0;
     const conflicts = [];
 

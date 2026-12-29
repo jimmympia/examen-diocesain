@@ -639,7 +639,15 @@ export async function handleCandidates(request, env, user) {
         VALUES ('gesco', 'candidate_sync', 'candidate_batch', ?, ?, ?, ?, ?, ?)
       `).bind(
         sessionId, String(targetYearId), String(targetYearId), auditStatus,
-        JSON.stringify({ created, alreadyLinked, skipped, conflictCount: conflicts.length, rosterCount: roster.students.length }),
+        JSON.stringify({
+          examensSessionId: sessionId,
+          examensSessionLabel: String(session.name).trim(),
+          gescoSchoolYearId: String(targetYearId),
+          gescoSchoolYearLabel: gescoYearLabel,
+          created, alreadyLinked, skipped,
+          conflictCount: conflicts.length,
+          rosterCount: roster.students.length
+        }),
         userId
       ).run();
     }

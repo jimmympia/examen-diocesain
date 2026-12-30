@@ -998,7 +998,7 @@ async function handleApi(request, env) {
       }, 403);
     }
 
-    if (path.startsWith("/api/admin/gesco/sequence-marks")) {
+    if (path.startsWith("/api/admin/gesco/")) {
       return handleGescoMarks(request, env, adminUser);
     }
 

@@ -467,7 +467,8 @@ async function buildExamensResultsExportPlan(env, body) {
     const studentSubjects = [];
     for (const assignment of assignments) {
       const mark = marksByAssignment.get(String(assignment.id));
-      const score = typeof mark?.score === "number" ? mark.score : Number(mark?.score);
+      const score = mark?.score === null || mark?.score === undefined || mark?.score === ""
+        ? NaN : Number(mark.score);
       let reason = candidateIssue;
       if (!reason && (!mark || !Number.isFinite(score) || score < 0 || score > 20)) {
         reason = "La publication contient une note absente ou invalide pour cette matière.";

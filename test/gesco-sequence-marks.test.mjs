@@ -7,6 +7,7 @@ const index = await readFile(new URL("../src/index.js", import.meta.url), "utf8"
 const candidates = await readFile(new URL("../src/candidates.js", import.meta.url), "utf8");
 const identityMigration = await readFile(new URL("../migrations/0027_gesco_identity_per_school_year.sql", import.meta.url), "utf8");
 const auditMigration = await readFile(new URL("../migrations/0026_gesco_identity_link.sql", import.meta.url), "utf8");
+const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
 
 test("les routes de transfert sont réservées à l'espace administrateur authentifié", () => {
   assert.match(index, /handleGescoMarks/);
@@ -71,4 +72,17 @@ test("l'import crée les deux journaux dans la même opération et utilise l'act
   assert.match(route, /INSERT INTO audit_logs/);
   assert.match(route, /MARKS_IMPORTED_FROM_GESCO/);
   assert.match(auditMigration, /'marks_import'/);
+});
+
+test("l'interface charge les classes GESCO et sépare aperçu et confirmation", () => {
+  assert.match(route, /api\/admin\/gesco\/classes/);
+  assert.match(route, /classesRoute/);
+  assert.match(route, /request\.method !== "GET"/);
+  assert.match(app, /gescoSequenceTransferForm/);
+  assert.match(app, /gescoSequenceLoadClasses/);
+  assert.match(app, /gescoSequencePreviewButton/);
+  assert.match(app, /gescoSequenceImportButton/);
+  assert.match(app, /api\("\/api\/admin\/gesco\/sequence-marks\/preview"/);
+  assert.match(app, /api\("\/api\/admin\/gesco\/sequence-marks\/import"/);
+  assert.match(app, /previewToken/);
 });

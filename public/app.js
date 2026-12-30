@@ -1835,9 +1835,7 @@ async function renderCandidates(target) {
     if (transferMessage) transferMessage.className = "message hidden";
   };
   target.querySelector("#gescoSequenceTransferForm")?.querySelectorAll("select, input").forEach(field => {
-    field.addEventListener("change", () => {
-      if (field.id !== "gescoSequenceGescoClass") clearTransferPreview();
-    });
+    field.addEventListener("change", clearTransferPreview);
   });
   gescoYear?.addEventListener("input", () => {
     if (gescoClass) gescoClass.innerHTML = '<option value="">Charger d'abord les classes GESCO</option>';

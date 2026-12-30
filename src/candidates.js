@@ -11,6 +11,19 @@ function json(data, status = 200) {
 
 const MAX_JSON_BODY_SIZE = 128 * 1024;
 
+export function normalizeGescoApiUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const endpoint = new URL(value.trim());
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
+    if (!(endpoint.protocol === "https:" || (endpoint.protocol === "http:" && loopback)) ||
+        endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return "";
+    return endpoint.toString().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
 function validId(value) {
   if (
     (typeof value !== "number" && typeof value !== "string") ||
@@ -324,9 +337,7 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
-    const gescoUrl = typeof env.GESCO_API_URL === "string"
-      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
-      : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
 
     if (
@@ -349,6 +360,7 @@ export async function handleCandidates(request, env, user) {
             "Accept": "application/json",
             "X-Examens-Integration-Key": sharedSecret
           },
+          redirect: "manual",
           signal: AbortSignal.timeout(7000)
         }
       );
@@ -397,9 +409,7 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Élève GESCO, année, session ou classe invalide." }, 400);
     }
 
-    const gescoUrl = typeof env.GESCO_API_URL === "string"
-      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
-      : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
       return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
@@ -413,6 +423,7 @@ export async function handleCandidates(request, env, user) {
         `${gescoUrl}/api/integrations/examens/students/next-year?schoolYearId=${encodeURIComponent(body.gescoSchoolYearId)}`,
         {
           headers: { "Accept": "application/json", "X-Examens-Integration-Key": sharedSecret },
+          redirect: "manual",
           signal: AbortSignal.timeout(7000)
         }
       );
@@ -584,7 +595,7 @@ export async function handleCandidates(request, env, user) {
     if (!body || !validId(body.sessionId) || !validId(body.gescoSchoolYearId)) {
       return json({ error: "Session Examens ou année GESCO invalide." }, 400);
     }
-    const gescoUrl = typeof env.GESCO_API_URL === "string" ? env.GESCO_API_URL.trim().replace(/\/+$/, "") : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
       return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
@@ -598,6 +609,7 @@ export async function handleCandidates(request, env, user) {
     try {
       response = await fetch(`${gescoUrl}/api/integrations/examens/students/next-year?schoolYearId=${targetYearId}`, {
         headers: { Accept: "application/json", "X-Examens-Integration-Key": sharedSecret },
+        redirect: "manual",
         signal: AbortSignal.timeout(10000)
       });
     } catch (error) {
@@ -1705,9 +1717,7 @@ export async function handleCandidates(request, env, user) {
 
     // Vérifier l'identité auprès de GESCO : les identifiants saisis
     // manuellement ne suffisent jamais à autoriser une liaison.
-    const gescoUrl = typeof env.GESCO_API_URL === "string"
-      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
-      : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
       return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
@@ -1722,6 +1732,7 @@ export async function handleCandidates(request, env, user) {
             "Accept": "application/json",
             "X-Examens-Integration-Key": sharedSecret
           },
+          redirect: "manual",
           signal: AbortSignal.timeout(7000)
         }
       );

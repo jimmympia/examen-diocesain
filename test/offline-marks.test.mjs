@@ -7,7 +7,7 @@ import { webcrypto } from "node:crypto";
 function createIndexedDb() {
   const rows = new Map();
   const db = {
-    objectStoreNames: { contains: name => name === "pending-marks" },
+    objectStoreNames: { contains: () => false },
     createObjectStore: () => ({ createIndex() {} }),
     transaction: () => {
       const complete = tx => queueMicrotask(() => tx.oncomplete?.());

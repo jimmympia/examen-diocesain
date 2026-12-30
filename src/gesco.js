@@ -280,7 +280,7 @@ async function buildPlan(request, env, admin, selection) {
   const selectionSummary = {
     sessionId: selection.sessionId, examId: selection.examId, classId: selection.classId,
     gescoSchoolYearId: selection.gescoSchoolYearId, gescoClassGroupId: selection.gescoClassGroupId,
-    sequenceNumber: selection.sequenceNumber
+    examDate: selection.examDate, sequenceNumber: selection.sequenceNumber
   };
   const plan = {
     selection: selectionSummary,
@@ -411,6 +411,7 @@ export async function handleGescoMarks(request, env, admin) {
     sequenceNumber: plan.sequence.number,
     gescoSchoolYearId: selection.gescoSchoolYearId,
     gescoClassGroupId: selection.gescoClassGroupId,
+    examDate: selection.examDate,
     sessionId: selection.sessionId,
     examId: selection.examId,
     classId: selection.classId,

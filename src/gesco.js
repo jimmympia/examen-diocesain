@@ -401,6 +401,12 @@ async function buildExamensResultsExportPlan(env, body) {
   if (!targetClass || typeof targetClass.name !== "string") {
     return { error: "La classe cible n'existe pas parmi les classes diocésaines autorisées de GESCO.", status: 404 };
   }
+  if (!matchesGescoSchoolYear(session.name, classData, selection.gescoSchoolYearId)) {
+    return { error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.", status: 409 };
+  }
+  if (normalizeName(targetClass.name) !== normalizeName(schoolClass.name)) {
+    return { error: "La classe GESCO choisie ne correspond pas à la classe locale sélectionnée.", status: 409 };
+  }
 
   const [snapshotsResult, assignmentsResult] = await Promise.all([
     env.DB.prepare(`SELECT candidate_id, table_number, last_name, first_name,

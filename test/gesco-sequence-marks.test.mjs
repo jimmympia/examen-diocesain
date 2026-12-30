@@ -58,6 +58,7 @@ test("l'aperçu bloque les notes déjà présentes et exige un jeton de prévisu
 
 test("l'import insère des notes verrouillées sans mise à jour ni suppression", () => {
   assert.match(route, /INSERT INTO marks/);
+  assert.match(route, /FROM json_each\(\?\)/);
   assert.match(route, /VALUES \(\?, \?, \?, \?, 1\)/);
   assert.match(route, /await db\.batch\(statements\)/);
   assert.doesNotMatch(route, /UPDATE marks|DELETE FROM marks|INSERT OR REPLACE INTO marks/);

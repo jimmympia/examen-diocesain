@@ -57,6 +57,7 @@
         userId: Number(userId),
         assignmentId: Number(mark.assignmentId),
         candidateId: Number(mark.candidateId),
+        tableNumber: String(mark.tableNumber || ""),
         score: Number(mark.score),
         createdAt: new Date().toISOString(),
         status: "pending",

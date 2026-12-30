@@ -185,6 +185,19 @@ export function buildGescoClassLookup(classes) {
   return { classByName, ambiguousNames };
 }
 
+export function resolveGescoClassId(classes, className) {
+  const normalizedName = normalizeClassName(className);
+  if (!normalizedName) return { status: "missing", classId: null };
+  const { classByName, ambiguousNames } = buildGescoClassLookup(classes);
+  if (ambiguousNames.has(normalizedName)) {
+    return { status: "ambiguous", classId: null };
+  }
+  const classId = classByName.get(normalizedName);
+  return classId
+    ? { status: "matched", classId }
+    : { status: "missing", classId: null };
+}
+
 function normalizeName(value) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -509,16 +522,17 @@ export async function handleCandidates(request, env, user) {
     const localClassesResult = await db.prepare(
       "SELECT id, name FROM school_classes"
     ).all();
-    const { classByName, ambiguousNames } = buildGescoClassLookup(
-      localClassesResult.results || []
+    const classResolution = resolveGescoClassId(
+      localClassesResult.results || [],
+      official.className
     );
-    if (ambiguousNames.has(officialClassName)) {
+    if (classResolution.status === "ambiguous") {
       return json({
         error: "Plusieurs classes locales portent ce nom : correspondance ambiguë, intervention administrative nécessaire."
       }, 409);
     }
-    const mappedClassId = classByName.get(officialClassName);
-    if (!mappedClassId || Number(mappedClassId) !== classId ||
+    if (classResolution.status !== "matched" ||
+        Number(classResolution.classId) !== classId ||
         officialClassName !== normalizeClassName(schoolClass.name)) {
       return json({
         error: "La classe choisie ne correspond pas à l'unique classe locale correspondant à la classe officielle de l'élève dans GESCO."

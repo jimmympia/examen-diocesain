@@ -10,6 +10,7 @@ import { handleProgress } from "./progress.js";
 import { handleSessions } from "./sessions.js";
 import { handleStatistics } from "./statistics.js";
 import { handleRooms } from "./rooms.js";
+import { handleGescoMarks } from "./gesco.js";
 
 const SESSION_COOKIE = "exam_session";
 const SESSION_DURATION = 60 * 60 * 12;
@@ -995,6 +996,10 @@ async function handleApi(request, env) {
         error: "Vous devez changer votre mot de passe.",
         mustChangePassword: true
       }, 403);
+    }
+
+    if (path.startsWith("/api/admin/gesco/")) {
+      return handleGescoMarks(request, env, adminUser);
     }
 
     // Statistiques : route exacte.

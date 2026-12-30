@@ -321,8 +321,24 @@ async function syncPendingTeacherMarks() {
   await refreshPendingMarks();
 }
 
-window.addEventListener("online", () => {
-  syncPendingTeacherMarks().catch(error => console.warn("Reprise de synchronisation impossible :", error));
+window.addEventListener("online", async () => {
+  if (offlineMode && currentUser?.id) {
+    try {
+      const data = await api("/api/me");
+      const user = data.user || data;
+      if (Number(user.id) !== Number(currentUser.id)) {
+        showMessage("La session serveur ne correspond pas au compte ouvert hors connexion. Déconnecte-toi puis authentifie-toi.", "error");
+        return;
+      }
+      offlineMode = false;
+      displayUser(user);
+      showDashboardForRole();
+    } catch (error) {
+      console.warn("Le serveur n'est pas encore joignable :", error);
+    }
+  } else {
+    syncPendingTeacherMarks().catch(error => console.warn("Reprise de synchronisation impossible :", error));
+  }
 });
 
 
@@ -4654,6 +4670,10 @@ async function unlockOfflineWorkspace(form) {
     const status = $("connectionStatus");
     if (status) status.textContent = "Hors connexion — données locales du " + new Date(payload.savedAt || payload.updatedAt).toLocaleString("fr-FR");
     showDashboardForRole();
+    if (payload.user.role === "admin") {
+      $("adminDashboard")?.classList.add("hidden");
+      $("teacherDashboard")?.classList.remove("hidden");
+    }
     setView("teacherMarksView", "teacher");
     if ($("offlineUnlockContainer")) $("offlineUnlockContainer").innerHTML = "";
   } catch (error) {

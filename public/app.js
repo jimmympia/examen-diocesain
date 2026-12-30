@@ -1608,6 +1608,7 @@ async function renderCandidates(target) {
         </select>
         <label for="gescoSequenceLocalClass">Classe locale Examens</label>
         <select id="gescoSequenceLocalClass" name="classId" required>
+          <option value="">Choisir une classe</option>
           ${optionsForClasses()}
         </select>
         <label for="gescoSequenceYear">Identifiant de l'année scolaire GESCO</label>
@@ -1834,6 +1835,20 @@ async function renderCandidates(target) {
     if (transferImport) transferImport.disabled = true;
     if (transferMessage) transferMessage.className = "message hidden";
   };
+  const transferExam = target.querySelector("#gescoSequenceExam");
+  const transferLocalClass = target.querySelector("#gescoSequenceLocalClass");
+  const syncTransferClasses = () => {
+    if (!transferExam || !transferLocalClass) return;
+    const previousClass = transferLocalClass.value;
+    transferLocalClass.innerHTML = '<option value="">Choisir une classe</option>' +
+      optionsForClasses(transferExam.value);
+    if (previousClass && [...transferLocalClass.options].some(option => option.value === previousClass)) {
+      transferLocalClass.value = previousClass;
+    }
+    clearTransferPreview();
+  };
+  syncTransferClasses();
+  transferExam?.addEventListener("change", syncTransferClasses);
   target.querySelector("#gescoSequenceTransferForm")?.querySelectorAll("select, input").forEach(field => {
     field.addEventListener("change", clearTransferPreview);
   });

@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const route = await readFile(new URL("../src/gesco.js", import.meta.url), "utf8");
+const index = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const candidates = await readFile(new URL("../src/candidates.js", import.meta.url), "utf8");
+const identityMigration = await readFile(new URL("../migrations/0027_gesco_identity_per_school_year.sql", import.meta.url), "utf8");
+const auditMigration = await readFile(new URL("../migrations/0026_gesco_identity_link.sql", import.meta.url), "utf8");
+
+test("les routes de transfert sont réservées à l'espace administrateur authentifié", () => {
+  assert.match(index, /handleGescoMarks/);
+  assert.match(index, /path\.startsWith\("\/api\/admin\/gesco\/sequence-marks"\)/);
+  assert.match(route, /admin\/gesco\/sequence-marks\/preview/);
+  assert.match(route, /admin\/gesco\/sequence-marks\/import/);
+});
+
+test("l'appel GESCO utilise HTTPS validé, le secret serveur et interdit les redirections", () => {
+  assert.match(route, /normalizeGescoApiUrl\(env\.GESCO_API_URL\)/);
+  assert.match(route, /GESCO_EXAMENS_SHARED_SECRET/);
+  assert.match(route, /X-Examens-Integration-Key/);
+  assert.match(route, /redirect: "manual"/);
+  assert.match(route, /AbortSignal\.timeout/);
+  assert.match(candidates, /endpoint\.protocol === "https:"/);
+});
+
+test("le transfert contrôle strictement la session, l'année, la classe et la séquence 1 à 6", () => {
+  assert.match(route, /matchesGescoSchoolYear\(session\.name, source, selection\.gescoSchoolYearId\)/);
+  assert.match(route, /normalizeName\(source\.class\.name\) !== normalizeName\(schoolClass\.name\)/);
+  assert.match(route, /Number\.isInteger\(sequenceNumber\).*sequenceNumber < 1 \|\| sequenceNumber > 6/s);
+  assert.match(route, /String\(student\.schoolYearId\) !== selection\.gescoSchoolYearId/);
+  assert.match(route, /String\(student\.classGroupId\) !== selection\.gescoClassGroupId/);
+});
+
+test("les candidats sont rapprochés par identifiant GESCO et année, sans rapprochement nominal", () => {
+  assert.match(route, /WHERE gesco_school_year_id = \?/);
+  assert.match(route, /candidate\.gesco_student_id/);
+  assert.match(route, /candidatesByGescoId\.get\(externalId\)/);
+  assert.match(identityMigration, /UNIQUE INDEX IF NOT EXISTS idx_candidates_gesco_student_year/);
+  assert.doesNotMatch(route, /findDuplicate|studentName\s*===/);
+});
+
+test("les matières nécessitent une correspondance unique et les notes restent sur 20", () => {
+  assert.match(route, /assignmentsBySubject\.get\(subjectKey\)/);
+  assert.match(route, /matches\.length === 1/);
+  assert.match(route, /score > 20/);
+  assert.match(route, /subject\.complete/);
+});
+
+test("l'aperçu bloque les notes déjà présentes et exige un jeton de prévisualisation récent", () => {
+  assert.match(route, /FROM marks[\s\S]*candidate_id IN/);
+  assert.match(route, /Une note existe déjà dans Examens Diocésains/);
+  assert.match(route, /previewToken/);
+  assert.match(route, /body\.confirm !== true/);
+  assert.match(route, /FRESH_PREVIEW_REQUIRED/);
+  assert.match(route, /TRANSFER_HAS_CONFLICTS/);
+});
+
+test("l'import insère des notes verrouillées sans mise à jour ni suppression", () => {
+  assert.match(route, /INSERT INTO marks/);
+  assert.match(route, /VALUES \(\?, \?, \?, \?, 1\)/);
+  assert.match(route, /await db\.batch\(statements\)/);
+  assert.doesNotMatch(route, /UPDATE marks|DELETE FROM marks|INSERT OR REPLACE INTO marks/);
+});
+
+test("l'import crée les deux journaux dans la même opération et utilise l'action autorisée marks_import", () => {
+  assert.match(route, /INSERT INTO integration_sync_audit/);
+  assert.match(route, /'marks_import'/);
+  assert.match(route, /INSERT INTO audit_logs/);
+  assert.match(route, /MARKS_IMPORTED_FROM_GESCO/);
+  assert.match(auditMigration, /'marks_import'/);
+});

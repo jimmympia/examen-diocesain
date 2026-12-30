@@ -163,6 +163,9 @@ const hiddenFields = new Set([
 
 let currentUser = null;
 let currentTeacherAssignments = [];
+let offlineWorkspacePin = null;
+let offlineWorkspaceCandidates = {};
+let offlineMode = false;
 let currentAcademicData = null;
 let currentResults = null;
 let currentResultFilters = null;
@@ -4394,174 +4397,86 @@ async function loadTeacherView(viewId) {
   }
 }
 
+async function persistTeacherWorkspace() {
+  if (!currentUser?.id || !offlineWorkspacePin || !window.ExamOfflineMarks) return;
+  await window.ExamOfflineMarks.saveWorkspace(currentUser, offlineWorkspacePin, { assignments: currentTeacherAssignments, candidatesByAssignment: offlineWorkspaceCandidates });
+}
+async function renderOfflineUnlock() {
+  const container = $("offlineUnlockContainer");
+  if (!container || !window.ExamOfflineMarks) return;
+  container.innerHTML = [
+    '<section class="panel" style="margin-top:1rem"><h3>Ouvrir mon espace hors connexion</h3>',
+    '<p class="help">Utilise le code local préparé auparavant. Il ne remplace pas ton mot de passe serveur.</p>',
+    '<form id="offlineUnlockForm"><label for="offlineUsername">Identifiant enseignant</label>',
+    '<input id="offlineUsername" name="username" autocomplete="username" required>',
+    '<label for="offlinePinUnlock">Code hors ligne (6 à 12 chiffres)</label>',
+    '<input id="offlinePinUnlock" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required>',
+    '<button type="submit">Déverrouiller l’espace local</button>',
+    '<div id="offlineUnlockMessage" class="message hidden" role="status" aria-live="polite"></div></form></section>'
+  ].join("");
+  if ($("username")?.value) $("offlineUsername").value = $("username").value.trim();
+}
 async function renderTeacherAssignments() {
   const target = $("teacherAssignmentsContent");
   if (!target) return;
-
-  const data = await api("/api/teacher/assignments");
-
-  currentTeacherAssignments = findArray(
-    data,
-    ["assignments"]
-  );
-
-  target.innerHTML = renderTable(
-    currentTeacherAssignments,
-    [
-      "session_name",
-      "exam_name",
-      "class_name",
-      "subject_name",
-      "coefficient",
-      "opens_at",
-      "closes_at"
-    ]
-  );
-
-  target.innerHTML += `
-    <h3>Mes matières</h3>
-
-    ${currentTeacherAssignments.map(row => `
-      <button
-        type="button"
-        class="secondary"
-        data-action="select-assignment"
-        data-id="${escapeHtml(row.assignment_id)}"
-      >
-        ${escapeHtml(row.class_name)}
-        — ${escapeHtml(row.subject_name)}
-      </button>
-    `).join("")}
-  `;
+  if (!offlineMode) {
+    const data = await api("/api/teacher/assignments");
+    currentTeacherAssignments = findArray(data, ["assignments"]);
+    await persistTeacherWorkspace();
+  }
+  target.innerHTML =
+    (offlineMode ? '<p class="message info">Mode hors connexion : données locales chiffrées. Les nouvelles notes restent en attente jusqu’à validation du serveur.</p>' : "") +
+    renderTable(currentTeacherAssignments, ["session_name", "exam_name", "class_name", "subject_name", "coefficient", "opens_at", "closes_at"]) +
+    '<h3>Mes matières</h3>' +
+    currentTeacherAssignments.map(row => '<button type="button" class="secondary" data-action="select-assignment" data-id="' + escapeHtml(row.assignment_id) + '">' + escapeHtml(row.class_name) + ' — ' + escapeHtml(row.subject_name) + '</button>').join("") +
+    (offlineMode ? "" : '<section class="panel" style="margin-top:1rem"><h3>Préparer l’accès hors connexion</h3><p class="help">Crée un code local de 6 à 12 chiffres. Il chiffre les attributions et les listes de candidats enregistrées sur cet appareil. Ne l’utilise pas sur un appareil partagé.</p><form id="offlineAccessForm"><label for="offlinePin">Code local</label><input id="offlinePin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required><label for="offlinePinConfirm">Confirmer le code local</label><input id="offlinePinConfirm" name="pinConfirm" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required><button type="submit">Activer / actualiser mon espace hors ligne</button><div id="offlineAccessMessage" class="message hidden" role="status" aria-live="polite"></div></form></section>');
 }
-
 async function renderTeacherMarks() {
   const target = $("teacherMarksContent");
   if (!target) return;
-
-  if (!currentTeacherAssignments.length) {
+  if (!currentTeacherAssignments.length && !offlineMode) {
     const data = await api("/api/teacher/assignments");
-
-    currentTeacherAssignments = findArray(
-      data,
-      ["assignments"]
-    );
+    currentTeacherAssignments = findArray(data, ["assignments"]);
+    await persistTeacherWorkspace();
   }
-
-  target.innerHTML = `
-    <label for="teacherAssignmentSelect">
-      Attribution
-    </label>
-
-    <select id="teacherAssignmentSelect">
-      ${selectOptions(
-        currentTeacherAssignments,
-        "assignment_id",
-        row => `${row.class_name} — ${row.subject_name}`
-      )}
-    </select>
-
-    <div id="teacherCandidatesOutput"></div>
-  `;
-
+  target.innerHTML = (offlineMode ? '<p class="message info">Mode hors connexion — données du dernier téléchargement. Toute note saisie restera non officielle jusqu’à sa synchronisation.</p>' : "") +
+    '<label for="teacherAssignmentSelect">Attribution</label><select id="teacherAssignmentSelect">' +
+    selectOptions(currentTeacherAssignments, "assignment_id", row => row.class_name + " — " + row.subject_name) +
+    '</select><div id="teacherCandidatesOutput"></div>';
   if (currentTeacherAssignments.length) {
-    selectedTeacherAssignment =
-      currentTeacherAssignments[0].assignment_id;
-
-    $("teacherAssignmentSelect").value =
-      selectedTeacherAssignment;
-
-    await loadTeacherCandidates(
-      selectedTeacherAssignment
-    );
-  } else {
-    $("teacherCandidatesOutput").innerHTML = `
-      <p class="help">
-        Aucune attribution disponible.
-      </p>
-    `;
-  }
+    const requested = selectedTeacherAssignment && currentTeacherAssignments.some(row => Number(row.assignment_id) === Number(selectedTeacherAssignment)) ? selectedTeacherAssignment : currentTeacherAssignments[0].assignment_id;
+    selectedTeacherAssignment = requested;
+    $("teacherAssignmentSelect").value = requested;
+    await loadTeacherCandidates(requested);
+  } else $("teacherCandidatesOutput").innerHTML = '<p class="help">Aucune attribution disponible dans les données locales.</p>';
 }
-
 async function loadTeacherCandidates(assignmentId) {
   const target = $("teacherCandidatesOutput");
   if (!target) return;
-
-  target.innerHTML = `
-    <p class="help">Chargement des candidats...</p>
-  `;
-
-  const data = await api(
-    `/api/teacher/assignments/${encodeURIComponent(assignmentId)}/candidates`
-  );
-
-  const candidates = findArray(
-    data,
-    ["candidates"]
-  );
-
-  target.innerHTML = `
-    <h3>Candidats et notes</h3>
-
-    ${renderTable(candidates, [
-      "table_number",
-      "score",
-      "mark_entered",
-      "mark_locked"
-    ])}
-
-    <h3>Saisir une note</h3>
-
-    <form id="markForm">
-      <input
-        type="hidden"
-        name="assignmentId"
-        value="${escapeHtml(assignmentId)}"
-      >
-
-      <label for="markCandidate">
-        Numéro de table
-      </label>
-
-      <select
-        id="markCandidate"
-        name="candidateId"
-        required
-      >
-        ${selectOptions(
-          candidates.filter(row => !row.mark_entered),
-          "candidate_id",
-          row => row.table_number
-        )}
-      </select>
-
-      <label for="markScore">Note sur 20</label>
-
-      <input
-        id="markScore"
-        name="score"
-        type="number"
-        inputmode="decimal"
-        min="0"
-        max="20"
-        step="0.01"
-        required
-      >
-
-      <button type="submit">Enregistrer la note</button>
-
-      <div
-        id="markFormMessage"
-        class="message hidden"
-        role="status"
-        aria-live="polite"
-      ></div>
-    </form>
-    <div id="pendingMarksOutput" aria-live="polite"></div>
-  `;
+  target.innerHTML = '<p class="help">Chargement des candidats...</p>';
+  let candidates;
+  if (offlineMode) {
+    candidates = offlineWorkspaceCandidates[String(assignmentId)];
+    if (!Array.isArray(candidates)) {
+      target.innerHTML = '<p class="message error">Cette liste n’a pas été téléchargée auparavant. Reconnecte-toi pour la préparer hors ligne.</p>';
+      return;
+    }
+  } else {
+    const data = await api("/api/teacher/assignments/" + encodeURIComponent(assignmentId) + "/candidates");
+    candidates = findArray(data, ["candidates"]);
+    offlineWorkspaceCandidates[String(assignmentId)] = candidates;
+    await persistTeacherWorkspace();
+  }
+  target.innerHTML = '<h3>Candidats et notes</h3>' +
+    renderTable(candidates, ["table_number", "score", "mark_entered", "mark_locked"]) +
+    '<h3>Saisir une note</h3><form id="markForm">' +
+    '<input type="hidden" name="assignmentId" value="' + escapeHtml(assignmentId) + '">' +
+    '<label for="markCandidate">Numéro de table</label><select id="markCandidate" name="candidateId" required>' +
+    selectOptions(candidates.filter(row => !row.mark_entered), "candidate_id", row => row.table_number) +
+    '</select><label for="markScore">Note sur 20</label><input id="markScore" name="score" type="number" inputmode="decimal" min="0" max="20" step="0.01" required>' +
+    '<button type="submit">Enregistrer la note</button><div id="markFormMessage" class="message hidden" role="status" aria-live="polite"></div></form><div id="pendingMarksOutput" aria-live="polite"></div>';
   await refreshPendingMarks();
 }
-
 async function renderTeacherCorrections() {
   const target = $("teacherCorrectionsContent");
   if (!target) return;
@@ -4726,6 +4641,29 @@ function displayUser(user) {
 }
 
 
+async function unlockOfflineWorkspace(form) {
+  const message = $("offlineUnlockMessage");
+  try {
+    const payload = await window.ExamOfflineMarks.unlockWorkspace(form.elements.username.value, form.elements.pin.value);
+    if (!payload.user || !["teacher", "admin"].includes(payload.user.role)) throw new Error("Ce profil ne peut pas ouvrir l’espace enseignant hors connexion.");
+    currentUser = payload.user;
+    currentTeacherAssignments = Array.isArray(payload.assignments) ? payload.assignments : [];
+    offlineWorkspaceCandidates = payload.candidatesByAssignment || {};
+    offlineWorkspacePin = form.elements.pin.value;
+    offlineMode = true;
+    const status = $("connectionStatus");
+    if (status) status.textContent = "Hors connexion — données locales du " + new Date(payload.savedAt || payload.updatedAt).toLocaleString("fr-FR");
+    showDashboardForRole();
+    setView("teacherMarksView", "teacher");
+    if ($("offlineUnlockContainer")) $("offlineUnlockContainer").innerHTML = "";
+  } catch (error) {
+    if (message) {
+      message.textContent = error.message;
+      message.className = "message error";
+      message.classList.remove("hidden");
+    }
+  }
+}
 async function initialize() {
   try {
     clearMessage();
@@ -4765,11 +4703,13 @@ async function initialize() {
 
     } catch (error) {
       showPanel("loginPanel");
+      await renderOfflineUnlock();
     }
 
   } catch (error) {
     showPanel("loginPanel");
-    showMessage(error.message, "error");
+    showMessage("Connexion au serveur indisponible. Utilise l’accès hors connexion si tu l’as préparé sur cet appareil.", "info");
+    await renderOfflineUnlock();
   }
 }
 
@@ -5132,6 +5072,34 @@ async function handleFormSubmit(event) {
       return;
     }
 
+    if (id === "offlineAccessForm") {
+      event.preventDefault();
+      const message = $("offlineAccessMessage");
+      const pin = form.elements.pin.value;
+      if (pin !== form.elements.pinConfirm.value) throw new Error("Les deux codes locaux ne correspondent pas.");
+      try {
+        await window.ExamOfflineMarks.saveWorkspace(currentUser, pin, { assignments: currentTeacherAssignments, candidatesByAssignment: offlineWorkspaceCandidates });
+        offlineWorkspacePin = pin;
+        if (message) {
+          message.textContent = "Accès hors connexion activé. Ouvre chaque attribution pour télécharger sa liste de candidats.";
+          message.className = "message success";
+          message.classList.remove("hidden");
+        }
+        form.reset();
+      } catch (error) {
+        if (message) {
+          message.textContent = error.message;
+          message.className = "message error";
+          message.classList.remove("hidden");
+        }
+      }
+      return;
+    }
+    if (id === "offlineUnlockForm") {
+      event.preventDefault();
+      await unlockOfflineWorkspace(form);
+      return;
+    }
     if (id === "loginForm") {
       event.preventDefault();
 
@@ -7325,11 +7293,11 @@ $("logoutButton")?.addEventListener(
   "click",
   async () => {
     try {
-      await api("/api/logout", {
-        method: "POST"
-      });
-
+      if (!offlineMode) await api("/api/logout", { method: "POST" });
       currentUser = null;
+      offlineWorkspacePin = null;
+      offlineWorkspaceCandidates = {};
+      offlineMode = false;
       currentTeacherAssignments = [];
       currentAcademicData = null;
       currentResults = null;

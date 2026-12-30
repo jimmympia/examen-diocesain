@@ -71,10 +71,13 @@
     }
   }
   async function list(userId){
-    const rows=await rawList(userId), key=activeKeys.get(Number(userId)), result=[];
+    let rows=await rawList(userId);
+    const key=activeKeys.get(Number(userId));
+    if(rows.length&&!key) throw new Error("Déverrouille ou active ton espace hors connexion avec ton code local pour accéder aux notes en attente.");
+    if(key&&rows.some(row=>!row.encrypted)){await migrate(userId,key);rows=await rawList(userId);}
+    const result=[];
     for(const row of rows){
-      if(!row.encrypted){result.push(row);continue;}
-      if(!key) throw new Error("Déverrouille d'abord ton espace hors connexion avec ton code local pour accéder aux notes en attente.");
+      if(!row.encrypted) throw new Error("Une ancienne note n'a pas pu être chiffrée. Elle a été conservée ; réessaie le déverrouillage.");
       try{result.push(await decrypt(key.pin,key.salt,row));}
       catch{throw new Error("Une note chiffrée est illisible. Elle a été conservée ; vérifie le code local.");}
     }

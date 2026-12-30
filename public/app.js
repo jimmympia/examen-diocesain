@@ -5107,6 +5107,7 @@ async function handleFormSubmit(event) {
       try {
         await window.ExamOfflineMarks.saveWorkspace(currentUser, pin, { assignments: currentTeacherAssignments, candidatesByAssignment: offlineWorkspaceCandidates });
         offlineWorkspacePin = pin;
+        await syncPendingTeacherMarks();
         if (message) {
           message.textContent = "Accès hors connexion activé. Ouvre chaque attribution pour télécharger sa liste de candidats.";
           message.className = "message success";

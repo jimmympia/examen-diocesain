@@ -11,6 +11,19 @@ function json(data, status = 200) {
 
 const MAX_JSON_BODY_SIZE = 128 * 1024;
 
+export function normalizeGescoApiUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const endpoint = new URL(value.trim());
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
+    if (!(endpoint.protocol === "https:" || (endpoint.protocol === "http:" && loopback)) ||
+        endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return "";
+    return endpoint.toString().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
 function validId(value) {
   if (
     (typeof value !== "number" && typeof value !== "string") ||
@@ -22,6 +35,41 @@ function validId(value) {
   }
 
   return true;
+}
+
+export function matchesGescoSchoolYear(sessionName, roster, expectedSchoolYearId = null) {
+  const expectedLabel = typeof sessionName === "string" ? sessionName.trim() : "";
+  const actualLabel = typeof roster?.schoolYear?.label === "string"
+    ? roster.schoolYear.label.trim()
+    : "";
+  const validYearId = expectedSchoolYearId === null ||
+    (validId(expectedSchoolYearId) && validId(roster?.schoolYear?.id) &&
+      String(roster.schoolYear.id) === String(expectedSchoolYearId));
+  return expectedLabel.length > 0 && actualLabel.length > 0 &&
+    expectedLabel === actualLabel && validYearId;
+}
+
+export function normalizeGescoSearchStudents(data) {
+  return Array.isArray(data?.students)
+    ? data.students.slice(0, 15).filter(student =>
+        student &&
+        validId(student.id) &&
+        typeof student.studentNumber === "string" &&
+        typeof student.lastName === "string" &&
+        typeof student.firstNames === "string" &&
+        validId(student.schoolYearId) &&
+        typeof student.schoolYear === "string" &&
+        typeof student.className === "string"
+      ).map(student => ({
+        id: String(student.id),
+        studentNumber: student.studentNumber,
+        lastName: student.lastName,
+        firstNames: student.firstNames,
+        schoolYearId: String(student.schoolYearId),
+        schoolYear: student.schoolYear,
+        className: student.className
+      }))
+    : [];
 }
 
 async function readBody(request) {
@@ -114,6 +162,42 @@ function normalizeClassName(value) {
     .trim();
 }
 
+
+export function buildGescoClassLookup(classes) {
+  const classByName = new Map();
+  const ambiguousNames = new Set();
+
+  for (const schoolClass of Array.isArray(classes) ? classes : []) {
+    const key = normalizeClassName(schoolClass?.name);
+    if (!key || !validId(schoolClass?.id)) continue;
+
+    if (classByName.has(key)) {
+      classByName.delete(key);
+      ambiguousNames.add(key);
+      continue;
+    }
+
+    if (!ambiguousNames.has(key)) {
+      classByName.set(key, Number(schoolClass.id));
+    }
+  }
+
+  return { classByName, ambiguousNames };
+}
+
+export function resolveGescoClassId(classes, className) {
+  const normalizedName = normalizeClassName(className);
+  if (!normalizedName) return { status: "missing", classId: null };
+  const { classByName, ambiguousNames } = buildGescoClassLookup(classes);
+  if (ambiguousNames.has(normalizedName)) {
+    return { status: "ambiguous", classId: null };
+  }
+  const classId = classByName.get(normalizedName);
+  return classId
+    ? { status: "matched", classId }
+    : { status: "missing", classId: null };
+}
+
 function normalizeName(value) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -184,6 +268,17 @@ function findDuplicate(candidates, lastName, firstName, sex) {
       candidate.sex
     ) === targetKey
   ) || null;
+}
+
+export function classifyGescoCandidateConflict(candidates, lastName, firstName, sex, classId) {
+  const candidate = findDuplicate(candidates, lastName, firstName, sex);
+  if (!candidate) return null;
+  return {
+    type: Number(candidate.class_id) === Number(classId)
+      ? "homonym_link"
+      : "class_mismatch",
+    candidate
+  };
 }
 
 export async function handleCandidates(request, env, user) {
@@ -289,9 +384,7 @@ export async function handleCandidates(request, env, user) {
       }, 400);
     }
 
-    const gescoUrl = typeof env.GESCO_API_URL === "string"
-      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
-      : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
 
     if (
@@ -314,6 +407,7 @@ export async function handleCandidates(request, env, user) {
             "Accept": "application/json",
             "X-Examens-Integration-Key": sharedSecret
           },
+          redirect: "manual",
           signal: AbortSignal.timeout(7000)
         }
       );
@@ -340,26 +434,7 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Réponse GESCO invalide." }, 502);
     }
 
-    const students = Array.isArray(data?.students)
-      ? data.students.slice(0, 15).filter(student =>
-          student &&
-          validId(student.id) &&
-          typeof student.studentNumber === "string" &&
-          typeof student.lastName === "string" &&
-          typeof student.firstNames === "string" &&
-          typeof student.schoolYearId === "string" &&
-          typeof student.schoolYear === "string" &&
-          typeof student.className === "string"
-        ).map(student => ({
-          id: String(student.id),
-          studentNumber: student.studentNumber,
-          lastName: student.lastName,
-          firstNames: student.firstNames,
-          schoolYearId: student.schoolYearId,
-          schoolYear: student.schoolYear,
-          className: student.className
-        }))
-      : [];
+    const students = normalizeGescoSearchStudents(data);
 
     return json({ success: true, students });
   }
@@ -381,9 +456,7 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Élève GESCO, année, session ou classe invalide." }, 400);
     }
 
-    const gescoUrl = typeof env.GESCO_API_URL === "string"
-      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
-      : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
       return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
@@ -397,6 +470,7 @@ export async function handleCandidates(request, env, user) {
         `${gescoUrl}/api/integrations/examens/students/next-year?schoolYearId=${encodeURIComponent(body.gescoSchoolYearId)}`,
         {
           headers: { "Accept": "application/json", "X-Examens-Integration-Key": sharedSecret },
+          redirect: "manual",
           signal: AbortSignal.timeout(7000)
         }
       );
@@ -440,7 +514,7 @@ export async function handleCandidates(request, env, user) {
     }
 
     const session = await db.prepare(
-      "SELECT id FROM academic_sessions WHERE id = ? AND is_active = 1"
+      "SELECT id, name FROM academic_sessions WHERE id = ? AND is_active = 1"
     ).bind(sessionId).first();
     const schoolClass = await db.prepare(
       "SELECT c.id, c.exam_id, c.name FROM school_classes c JOIN exams e ON e.id = c.exam_id WHERE c.id = ?"
@@ -448,12 +522,31 @@ export async function handleCandidates(request, env, user) {
     if (!session || !schoolClass) {
       return json({ error: "Session inactive ou classe invalide." }, 400);
     }
+    if (!matchesGescoSchoolYear(session.name, verification, body.gescoSchoolYearId)) {
+      return json({
+        error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.",
+        code: "SCHOOL_YEAR_SESSION_MISMATCH"
+      }, 409);
+    }
 
     const officialClassName = normalizeClassName(official.className);
-    if (!officialClassName ||
+    const localClassesResult = await db.prepare(
+      "SELECT id, name FROM school_classes"
+    ).all();
+    const classResolution = resolveGescoClassId(
+      localClassesResult.results || [],
+      official.className
+    );
+    if (classResolution.status === "ambiguous") {
+      return json({
+        error: "Plusieurs classes locales portent ce nom : correspondance ambiguë, intervention administrative nécessaire."
+      }, 409);
+    }
+    if (classResolution.status !== "matched" ||
+        Number(classResolution.classId) !== classId ||
         officialClassName !== normalizeClassName(schoolClass.name)) {
       return json({
-        error: "La classe choisie ne correspond pas à la classe officielle de l'élève dans GESCO."
+        error: "La classe choisie ne correspond pas à l'unique classe locale correspondant à la classe officielle de l'élève dans GESCO."
       }, 409);
     }
 
@@ -562,7 +655,7 @@ export async function handleCandidates(request, env, user) {
     if (!body || !validId(body.sessionId) || !validId(body.gescoSchoolYearId)) {
       return json({ error: "Session Examens ou année GESCO invalide." }, 400);
     }
-    const gescoUrl = typeof env.GESCO_API_URL === "string" ? env.GESCO_API_URL.trim().replace(/\/+$/, "") : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
       return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
@@ -576,6 +669,7 @@ export async function handleCandidates(request, env, user) {
     try {
       response = await fetch(`${gescoUrl}/api/integrations/examens/students/next-year?schoolYearId=${targetYearId}`, {
         headers: { Accept: "application/json", "X-Examens-Integration-Key": sharedSecret },
+        redirect: "manual",
         signal: AbortSignal.timeout(10000)
       });
     } catch (error) {
@@ -589,7 +683,7 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Roster GESCO absent ou trop volumineux." }, 502);
     }
     const gescoYearLabel = typeof roster.schoolYear?.label === "string" ? roster.schoolYear.label.trim() : "";
-    if (!gescoYearLabel || gescoYearLabel !== String(session.name).trim()) {
+    if (!matchesGescoSchoolYear(session.name, roster, targetYearId)) {
       return json({
         error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.",
         code: "SCHOOL_YEAR_SESSION_MISMATCH",
@@ -599,7 +693,7 @@ export async function handleCandidates(request, env, user) {
     }
 
     const classesResult = await db.prepare("SELECT id, name FROM school_classes").all();
-    const classByName = new Map((classesResult.results || []).map(row => [normalizeClassName(row.name), row.id]));
+    const { classByName, ambiguousNames } = buildGescoClassLookup(classesResult.results || []);
     const existingResult = await db.prepare("SELECT id, session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id FROM candidates WHERE session_id = ?").bind(sessionId).all();
     const existing = existingResult.results || [];
 
@@ -630,20 +724,29 @@ export async function handleCandidates(request, env, user) {
           typeof student.studentNumber !== "string") { skipped++; continue; }
       const externalId = String(student.id);
       if (linkedIds.has(externalId)) { alreadyLinked++; continue; }
-      const classId = classByName.get(normalizeClassName(student.className));
+      const normalizedClassName = normalizeClassName(student.className);
+      const classId = classByName.get(normalizedClassName);
       if (!classId) {
         skipped++;
-        conflicts.push({ studentNumber: student.studentNumber, className: student.className, reason: "Classe GESCO absente des classes de la session locale." });
+        conflicts.push({
+          studentNumber: student.studentNumber,
+          className: student.className,
+          reason: ambiguousNames.has(normalizedClassName)
+            ? "Plusieurs classes locales portent ce nom : correspondance ambiguë, intervention administrative nécessaire."
+            : "Classe GESCO absente des classes locales."
+        });
         continue;
       }
       const lastName = normalizeName(student.lastName), firstName = normalizeName(student.firstNames);
       if (lastName.length < 2 || lastName.length > 80 || firstName.length < 2 || firstName.length > 100) { skipped++; continue; }
-      const duplicate = findDuplicate(existing, lastName, firstName, student.sex);
-      if (duplicate) {
+      const duplicateConflict = classifyGescoCandidateConflict(
+        existing, lastName, firstName, student.sex, classId
+      );
+      if (duplicateConflict) {
         skipped++;
-        const sameClass = Number(duplicate.class_id) === Number(classId);
+        const duplicate = duplicateConflict.candidate;
         conflicts.push({
-          type: sameClass ? "homonym_link" : "class_mismatch",
+          type: duplicateConflict.type,
           studentNumber: student.studentNumber,
           gescoStudentId: externalId,
           gescoSchoolYearId: String(targetYearId),
@@ -655,7 +758,7 @@ export async function handleCandidates(request, env, user) {
           localTableNumber: duplicate.table_number,
           localLastName: duplicate.last_name,
           localFirstName: duplicate.first_name,
-          reason: sameClass
+          reason: duplicateConflict.type === "homonym_link"
             ? "Candidat homonyme déjà présent : vérifiez l'identité puis confirmez la liaison."
             : "Un candidat de même identité existe dans une autre classe : vérification administrative nécessaire."
         });
@@ -1683,9 +1786,7 @@ export async function handleCandidates(request, env, user) {
 
     // Vérifier l'identité auprès de GESCO : les identifiants saisis
     // manuellement ne suffisent jamais à autoriser une liaison.
-    const gescoUrl = typeof env.GESCO_API_URL === "string"
-      ? env.GESCO_API_URL.trim().replace(/\/+$/, "")
-      : "";
+    const gescoUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
     const sharedSecret = env.GESCO_EXAMENS_SHARED_SECRET;
     if (!gescoUrl || typeof sharedSecret !== "string" || sharedSecret.length < 32) {
       return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
@@ -1700,6 +1801,7 @@ export async function handleCandidates(request, env, user) {
             "Accept": "application/json",
             "X-Examens-Integration-Key": sharedSecret
           },
+          redirect: "manual",
           signal: AbortSignal.timeout(7000)
         }
       );

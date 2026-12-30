@@ -265,6 +265,63 @@ async function api(url, options = {}) {
 }
 
 
+async function refreshPendingMarks() {
+  const target = $("pendingMarksOutput");
+  if (!target || !currentUser?.id || !window.ExamOfflineMarks) return;
+  try {
+    const rows = await window.ExamOfflineMarks.list(currentUser.id);
+    if (!rows.length) { target.innerHTML = ""; return; }
+    target.innerHTML = `
+      <section class="panel">
+        <h3>Notes en attente de synchronisation (${rows.length})</h3>
+        <p class="help">Ces notes sont conservées sur cet appareil. Elles ne sont pas encore officielles.</p>
+        ${rows.map(row => `
+          <p>Table ${escapeHtml(row.tableNumber || row.candidateId)} — ${escapeHtml(row.score)}/20 — ${escapeHtml(row.status === "conflict" ? "Conflit à vérifier" : row.status === "error" ? "À réessayer" : "En attente")}</p>
+          ${row.lastError ? `<p class="help">${escapeHtml(row.lastError)}</p>` : ""}
+        `).join("")}
+      </section>
+    `;
+  } catch (error) { target.textContent = error.message; }
+}
+
+async function syncPendingTeacherMarks() {
+  if (!currentUser?.id || !window.ExamOfflineMarks) return;
+  let rows;
+  try { rows = await window.ExamOfflineMarks.list(currentUser.id); }
+  catch (error) { console.warn("File locale indisponible :", error); return; }
+  for (const row of rows) {
+    if (row.status === "conflict") continue;
+    try {
+      const result = await api("/api/teacher/marks", {
+        method: "POST",
+        body: JSON.stringify({ assignmentId: row.assignmentId, candidateId: row.candidateId, score: row.score })
+      });
+      if (result.alreadyExists) {
+        const saved = Number(result.mark?.score);
+        if (Number.isFinite(saved) && saved.toFixed(2) === Number(row.score).toFixed(2)) {
+          await window.ExamOfflineMarks.remove(row.id);
+        } else {
+          row.status = "conflict";
+          row.lastError = "Une note différente est déjà enregistrée. Aucune modification n'a été faite.";
+          await window.ExamOfflineMarks.update(row);
+        }
+      } else if (result.success) {
+        await window.ExamOfflineMarks.remove(row.id);
+      }
+    } catch (error) {
+      row.status = error.status === 401 ? "pending" : "error";
+      row.lastError = error.message || "Synchronisation impossible.";
+      await window.ExamOfflineMarks.update(row);
+      if (error.status === 401) break;
+    }
+  }
+  await refreshPendingMarks();
+}
+
+window.addEventListener("online", () => {
+  syncPendingTeacherMarks().catch(error => console.warn("Reprise de synchronisation impossible :", error));
+});
+
 
 function formatDate(value) {
   if (!value) return "—";
@@ -4500,7 +4557,9 @@ async function loadTeacherCandidates(assignmentId) {
         aria-live="polite"
       ></div>
     </form>
+    <div id="pendingMarksOutput" aria-live="polite"></div>
   `;
+  await refreshPendingMarks();
 }
 
 async function renderTeacherCorrections() {
@@ -4656,6 +4715,7 @@ async function loadCorrectionMarks(assignmentId) {
 
 function displayUser(user) {
   currentUser = user;
+  syncPendingTeacherMarks().catch(error => console.warn("Synchronisation différée :", error));
 
   const status = $("connectionStatus");
 
@@ -6000,10 +6060,21 @@ if (id === "publishForm") {
           });
         });
       } catch (error) {
-        showMarkMessage(
-          error.message || "Erreur lors de l'enregistrement de la note.",
-          "error"
-        );
+        const networkFailure = error instanceof TypeError || !error.status;
+        if (networkFailure && currentUser?.id && window.ExamOfflineMarks) {
+          try {
+            body.tableNumber = $("markCandidate")?.selectedOptions?.[0]?.textContent?.trim() || "";
+            await window.ExamOfflineMarks.enqueue(currentUser.id, body);
+            showMarkMessage("Note conservée sur cet appareil. Elle reste en attente et ne sera officielle qu'après validation du serveur.", "info");
+            if (submitButton) { submitButton.disabled = false; submitButton.textContent = "Enregistrer la note"; }
+            await refreshPendingMarks();
+            return;
+          } catch (storageError) {
+            showMarkMessage("Impossible de joindre le serveur et d'enregistrer la note localement : " + storageError.message, "error");
+          }
+        } else {
+          showMarkMessage(error.message || "Erreur lors de l'enregistrement de la note.", "error");
+        }
 
         if (submitButton) {
           submitButton.disabled = false;

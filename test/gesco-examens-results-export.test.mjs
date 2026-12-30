@@ -28,6 +28,8 @@ test("l'administrateur choisit explicitement la séquence 4 ou 5 et la date rée
 
 test("la classe cible est vérifiée auprès de GESCO avant de présenter l'aperçu", () => {
   assert.match(route, /api\/integrations\/examens\/classes/);
+  assert.match(route, /api\/integrations\/examens\/sequence-for-date/);
+  assert.match(route, /sequenceData\.sequenceNumber !== selection\.sequenceNumber/);
   assert.match(route, /X-Examens-Integration-Key/);
   assert.match(route, /targetClass/);
 });

@@ -276,11 +276,16 @@ export async function handleGescoMarks(request, env, admin) {
   if (request.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
 
   const body = await readBody(request);
+  const rawSequence = body?.sequenceNumber;
+  const sequenceNumber = typeof rawSequence === "number"
+    ? rawSequence
+    : typeof rawSequence === "string" && /^\\d+$/.test(rawSequence)
+      ? Number(rawSequence)
+      : null;
   if (!body || !validId(body.sessionId) || !validId(body.examId) ||
       !validId(body.classId) || !validId(body.gescoSchoolYearId) ||
       !validId(body.gescoClassGroupId) ||
-      !Number.isInteger(Number(body.sequenceNumber)) ||
-      Number(body.sequenceNumber) < 1 || Number(body.sequenceNumber) > 6) {
+      !Number.isInteger(sequenceNumber) || sequenceNumber < 1 || sequenceNumber > 6) {
     return json({ error: "Sélection de session, examen, classe ou séquence invalide." }, 400);
   }
   const selection = {
@@ -289,7 +294,7 @@ export async function handleGescoMarks(request, env, admin) {
     classId: Number(body.classId),
     gescoSchoolYearId: String(body.gescoSchoolYearId),
     gescoClassGroupId: String(body.gescoClassGroupId),
-    sequenceNumber: Number(body.sequenceNumber)
+    sequenceNumber
   };
 
   const prepared = await buildPlan(request, env, admin, selection);

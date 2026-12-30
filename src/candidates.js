@@ -24,6 +24,29 @@ function validId(value) {
   return true;
 }
 
+export function normalizeGescoSearchStudents(data) {
+  return Array.isArray(data?.students)
+    ? data.students.slice(0, 15).filter(student =>
+        student &&
+        validId(student.id) &&
+        typeof student.studentNumber === "string" &&
+        typeof student.lastName === "string" &&
+        typeof student.firstNames === "string" &&
+        validId(student.schoolYearId) &&
+        typeof student.schoolYear === "string" &&
+        typeof student.className === "string"
+      ).map(student => ({
+        id: String(student.id),
+        studentNumber: student.studentNumber,
+        lastName: student.lastName,
+        firstNames: student.firstNames,
+        schoolYearId: String(student.schoolYearId),
+        schoolYear: student.schoolYear,
+        className: student.className
+      }))
+    : [];
+}
+
 async function readBody(request) {
   try {
     const contentType = (
@@ -340,26 +363,7 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Réponse GESCO invalide." }, 502);
     }
 
-    const students = Array.isArray(data?.students)
-      ? data.students.slice(0, 15).filter(student =>
-          student &&
-          validId(student.id) &&
-          typeof student.studentNumber === "string" &&
-          typeof student.lastName === "string" &&
-          typeof student.firstNames === "string" &&
-          typeof student.schoolYearId === "string" &&
-          typeof student.schoolYear === "string" &&
-          typeof student.className === "string"
-        ).map(student => ({
-          id: String(student.id),
-          studentNumber: student.studentNumber,
-          lastName: student.lastName,
-          firstNames: student.firstNames,
-          schoolYearId: student.schoolYearId,
-          schoolYear: student.schoolYear,
-          className: student.className
-        }))
-      : [];
+    const students = normalizeGescoSearchStudents(data);
 
     return json({ success: true, students });
   }

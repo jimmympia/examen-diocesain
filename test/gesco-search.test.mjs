@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesGescoSchoolYear, normalizeGescoApiUrl, normalizeGescoSearchStudents } from "../src/candidates.js";
+import { buildGescoClassLookup, matchesGescoSchoolYear, normalizeGescoApiUrl, normalizeGescoSearchStudents } from "../src/candidates.js";
 
 test("la recherche GESCO accepte un identifiant d'année scolaire numérique", () => {
   const result = normalizeGescoSearchStudents({
@@ -97,4 +97,44 @@ test("les appels GESCO exigent HTTPS hors loopback et refusent les URL avec iden
   assert.equal(normalizeGescoApiUrl("https://user:pass@gesco.example.cm"), "");
   assert.equal(normalizeGescoApiUrl("https://gesco.example.cm?token=x"), "");
   assert.equal(normalizeGescoApiUrl("not a URL"), "");
+});
+
+
+test("la synchronisation GESCO résout les classes sans accepter les noms ambigus", () => {
+  const { classByName, ambiguousNames } = buildGescoClassLookup([
+    { id: 1, name: "3e ALL" },
+    { id: 2, name: "1ère ALL" },
+    { id: 3, name: "Tle D" }
+  ]);
+
+  assert.equal(classByName.get("3e all"), 1);
+  assert.equal(classByName.get("1ere all"), 2);
+  assert.equal(classByName.get("tle d"), 3);
+  assert.equal(ambiguousNames.size, 0);
+});
+
+test("la synchronisation GESCO refuse une classe dont le nom normalisé correspond à plusieurs classes", () => {
+  const { classByName, ambiguousNames } = buildGescoClassLookup([
+    { id: 1, name: "3e ALL" },
+    { id: 2, name: " 3e   ALL " },
+    { id: 3, name: "1ère ALL" }
+  ]);
+
+  assert.equal(classByName.has("3e all"), false);
+  assert.equal(ambiguousNames.has("3e all"), true);
+  assert.equal(classByName.get("1ere all"), 3);
+});
+
+test("la synchronisation GESCO ignore les classes mal formées dans le référentiel local", () => {
+  const { classByName, ambiguousNames } = buildGescoClassLookup([
+    { id: 0, name: "Classe invalide" },
+    { id: "x", name: "Classe invalide 2" },
+    { id: 4, name: "" },
+    null,
+    { id: 5, name: "3e ESP" }
+  ]);
+
+  assert.equal(classByName.size, 1);
+  assert.equal(classByName.get("3e esp"), 5);
+  assert.equal(ambiguousNames.size, 0);
 });

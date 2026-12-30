@@ -52,6 +52,10 @@
 
   window.ExamOfflineMarks = Object.freeze({
     async enqueue(userId, mark) {
+      const existing = await list(userId);
+      if (existing.some(item => item.assignmentId === Number(mark.assignmentId) && item.candidateId === Number(mark.candidateId))) {
+        throw new Error("Une note pour ce candidat est déjà en attente sur cet appareil. Synchronisez-la avant toute nouvelle saisie.");
+      }
       const record = {
         id: (crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(16).slice(2)}`),
         userId: Number(userId),

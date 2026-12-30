@@ -1838,7 +1838,7 @@ async function renderCandidates(target) {
     field.addEventListener("change", clearTransferPreview);
   });
   gescoYear?.addEventListener("input", () => {
-    if (gescoClass) gescoClass.innerHTML = '<option value="">Charger d'abord les classes GESCO</option>';
+    if (gescoClass) gescoClass.innerHTML = "<option value=\"\">Charger d'abord les classes GESCO</option>";
     clearTransferPreview();
   });
   loadGescoClasses?.addEventListener("click", async () => {

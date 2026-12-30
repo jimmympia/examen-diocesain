@@ -21,6 +21,7 @@ test("l'export exige une publication finale et ne lit jamais les résultats prov
 test("l'administrateur choisit explicitement la séquence 4 ou 5 et la date réelle de l'examen", () => {
   assert.match(route, /!\[4, 5\]\.includes\(Number\(body\.sequenceNumber\)\)/);
   assert.match(route, /validIsoDate\(body\.examDate\)/);
+  assert.ok(route.includes('/^\\d{4}-\\d{2}-\\d{2}$/.test(value)'));
   assert.match(app, /name="sequenceNumber" required>[\s\S]*?value="4">Séquence 4[\s\S]*?value="5">Séquence 5/);
   assert.match(app, /name="examDate" type="date" required/);
 });

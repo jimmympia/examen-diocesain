@@ -24,6 +24,15 @@ function validId(value) {
   return true;
 }
 
+export function matchesGescoSchoolYear(sessionName, roster) {
+  const expectedLabel = typeof sessionName === "string" ? sessionName.trim() : "";
+  const actualLabel = typeof roster?.schoolYear?.label === "string"
+    ? roster.schoolYear.label.trim()
+    : "";
+  return expectedLabel.length > 0 && actualLabel.length > 0 &&
+    expectedLabel === actualLabel;
+}
+
 export function normalizeGescoSearchStudents(data) {
   return Array.isArray(data?.students)
     ? data.students.slice(0, 15).filter(student =>
@@ -444,13 +453,19 @@ export async function handleCandidates(request, env, user) {
     }
 
     const session = await db.prepare(
-      "SELECT id FROM academic_sessions WHERE id = ? AND is_active = 1"
+      "SELECT id, name FROM academic_sessions WHERE id = ? AND is_active = 1"
     ).bind(sessionId).first();
     const schoolClass = await db.prepare(
       "SELECT c.id, c.exam_id, c.name FROM school_classes c JOIN exams e ON e.id = c.exam_id WHERE c.id = ?"
     ).bind(classId).first();
     if (!session || !schoolClass) {
       return json({ error: "Session inactive ou classe invalide." }, 400);
+    }
+    if (!matchesGescoSchoolYear(session.name, verification)) {
+      return json({
+        error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.",
+        code: "SCHOOL_YEAR_SESSION_MISMATCH"
+      }, 409);
     }
 
     const officialClassName = normalizeClassName(official.className);

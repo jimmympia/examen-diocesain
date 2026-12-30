@@ -232,12 +232,15 @@ async function buildPlan(request, env, admin, selection) {
   const pairs = items.filter(item => item.status === "ready");
   let existing = new Set();
   if (pairs.length) {
-    const candidateIds = [...new Set(pairs.map(item => item.candidateId))];
-    const assignmentIds = [...new Set(pairs.map(item => item.assignmentId))];
-    const candidateMarks = await db.prepare(`SELECT candidate_id, assignment_id FROM marks
-      WHERE candidate_id IN (${candidateIds.map(() => "?").join(",")})
-        AND assignment_id IN (${assignmentIds.map(() => "?").join(",")})`)
-      .bind(...candidateIds, ...assignmentIds).all();
+    const candidateMarks = await db.prepare(`SELECT m.candidate_id, m.assignment_id
+      FROM marks m
+      JOIN candidates c ON c.id = m.candidate_id
+      JOIN assignments a ON a.id = m.assignment_id
+      WHERE c.gesco_school_year_id = ?
+        AND c.session_id = ? AND c.class_id = ?
+        AND a.session_id = ? AND a.exam_id = ? AND a.class_id = ?`)
+      .bind(selection.gescoSchoolYearId, selection.sessionId, selection.classId,
+        selection.sessionId, selection.examId, selection.classId).all();
     existing = new Set((candidateMarks.results || []).map(row => `${row.candidate_id}:${row.assignment_id}`));
   }
   for (const item of items) {
@@ -320,13 +323,22 @@ export async function handleGescoMarks(request, env, admin) {
     }, 409);
   }
 
-  const statements = [];
-  for (const item of plan.items) {
-    statements.push(db.prepare(`INSERT INTO marks
+  const markRows = plan.items.map(item => ({
+    assignmentId: item.assignmentId,
+    candidateId: item.candidateId,
+    score: item.score
+  }));
+  const statements = [
+    db.prepare(`INSERT INTO marks
       (assignment_id, candidate_id, score, entered_by, is_locked)
-      VALUES (?, ?, ?, ?, 1)`)
-      .bind(item.assignmentId, item.candidateId, item.score, adminId));
-  }
+      SELECT
+        CAST(json_extract(value, '$.assignmentId') AS INTEGER),
+        CAST(json_extract(value, '$.candidateId') AS INTEGER),
+        CAST(json_extract(value, '$.score') AS REAL),
+        ?, 1
+      FROM json_each(?)`)
+      .bind(adminId, JSON.stringify(markRows))
+  ];
   const auditDetails = {
     source: "gesco",
     periodId: plan.sequence.periodId,
@@ -353,10 +365,9 @@ export async function handleGescoMarks(request, env, admin) {
 
   try {
     const results = await db.batch(statements);
-    const insertedMarks = results.slice(0, plan.items.length)
-      .reduce((sum, result) => sum + Number(result?.meta?.changes || 0), 0);
-    const integrationAudit = Number(results[plan.items.length]?.meta?.changes || 0);
-    const localAudit = Number(results[plan.items.length + 1]?.meta?.changes || 0);
+    const insertedMarks = Number(results[0]?.meta?.changes || 0);
+    const integrationAudit = Number(results[1]?.meta?.changes || 0);
+    const localAudit = Number(results[2]?.meta?.changes || 0);
     if (insertedMarks !== plan.items.length || integrationAudit !== 1 || localAudit !== 1) {
       throw new Error("Importation ou journalisation incomplète.");
     }

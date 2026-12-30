@@ -202,12 +202,13 @@ async function buildPlan(request, env, admin, selection) {
       seenSubjects.add(externalSubjectId);
       const matches = assignmentsBySubject.get(subjectKey) || [];
       const assignment = matches.length === 1 ? matches[0] : null;
-      const scoreValue = Number(subject.average);
+      const scoreValue = subject.average === null || subject.average === undefined || subject.average === ""
+        ? NaN : Number(subject.average);
       const score = Number.isFinite(scoreValue) ? Math.round(scoreValue * 100) / 100 : null;
       let reason = candidateIssue;
       if (!reason && matches.length === 0) reason = "Aucune attribution locale ne correspond exactement à cette matière GESCO.";
       if (!reason && matches.length > 1) reason = "Correspondance de matière ambiguë : plusieurs attributions locales.";
-      if (!reason && (!subject.complete || score === null || score < 0 || score > 20)) {
+      if (!reason && (!subject.complete || subject.average === null || subject.average === undefined || score === null || score < 0 || score > 20)) {
         reason = "La moyenne GESCO n'est pas complète ou n'est pas comprise entre 0 et 20.";
       }
       items.push({

@@ -8,7 +8,7 @@ function createIndexedDb() {
   const rows = new Map();
   const db = {
     objectStoreNames: { contains: name => name === "pending-marks" },
-    createObjectStore: () => ({}),
+    createObjectStore: () => ({ createIndex() {} }),
     transaction: () => {
       const complete = tx => queueMicrotask(() => tx.oncomplete?.());
       const store = {
@@ -29,9 +29,11 @@ function createIndexedDb() {
           return { result: undefined };
         },
         index: () => ({
-          getAll: userId => ({
-            result: [...rows.values()].filter(row => row.userId === userId)
-          })
+          getAll: userId => {
+            const request = { result: [...rows.values()].filter(row => row.userId === userId), onsuccess: null, onerror: null };
+            queueMicrotask(() => request.onsuccess?.());
+            return request;
+          }
         })
       };
       const tx = {

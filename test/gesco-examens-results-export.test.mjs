@@ -41,7 +41,8 @@ test("les candidats sont rapprochés par identifiant GESCO et année, session et
 });
 
 test("chaque matière doit avoir une correspondance unique et chaque note publiée doit être complète", () => {
-  assert.match(route, /subjectNameCounts/);
+  assert.match(route, /const subjectNames = new Set\(\)/);
+  assert.match(route, /normalizeName\(mark\?\.subjectName\) !== normalizeName\(expected\.subject_name\)/);
   assert.match(route, /malformedMarks/);
   assert.match(route, /Number\(snapshot\.missing_count\) !== 0/);
   assert.match(route, /mark\?\.score === null \|\| mark\?\.score === undefined/);

@@ -47,6 +47,7 @@ async function makePreviewToken(plan) {
     classId: plan.selection.classId,
     gescoSchoolYearId: plan.selection.gescoSchoolYearId,
     gescoClassGroupId: plan.selection.gescoClassGroupId,
+    examDate: plan.selection.examDate,
     sequenceNumber: plan.selection.sequenceNumber,
     periodId: plan.sequence.periodId,
     items: plan.items.map(item => ({
@@ -70,12 +71,32 @@ async function fetchGescoSequence(env, selection) {
     return { error: "La connexion sécurisée à GESCO n'est pas configurée.", status: 503 };
   }
 
+  const resolver = new URL("/api/integrations/examens/sequence-for-date", baseUrl);
+  resolver.search = new URLSearchParams({ schoolYearId: selection.gescoSchoolYearId, examDate: selection.examDate }).toString();
+  let resolved;
+  try {
+    resolved = await fetch(resolver.toString(), {
+      method: "GET", headers: { Accept: "application/json", "X-Examens-Integration-Key": secret },
+      redirect: "manual", signal: AbortSignal.timeout(10000)
+    });
+  } catch (error) {
+    console.error("GESCO official sequence resolver unavailable:", error);
+    return { error: "GESCO est momentanément inaccessible pour déterminer la séquence officielle.", status: 502 };
+  }
+  if (!resolved.ok) {
+    console.error("GESCO sequence resolver returned HTTP", resolved.status);
+    return { error: resolved.status === 404 ? "Aucune séquence officielle ne couvre la date de l'examen dans GESCO." : resolved.status === 409 ? "La date de l'examen correspond à plusieurs périodes GESCO : corrige le calendrier officiel." : "La résolution de séquence officielle GESCO a échoué.", status: resolved.status === 404 ? 404 : resolved.status === 409 ? 409 : 502 };
+  }
+  let resolvedData;
+  try { resolvedData = await resolved.json(); } catch { return { error: "Réponse du calendrier GESCO invalide.", status: 502 }; }
+  if (String(resolvedData?.schoolYear?.id) !== selection.gescoSchoolYearId ||
+      resolvedData.examDate !== selection.examDate || !Number.isInteger(resolvedData.sequenceNumber) ||
+      resolvedData.sequenceNumber < 1 || resolvedData.sequenceNumber > 6) {
+    return { error: "La séquence résolue par GESCO ne correspond pas à la date et à l'année sélectionnées.", status: 502 };
+  }
+  selection.sequenceNumber = resolvedData.sequenceNumber;
   const endpoint = new URL("/api/integrations/examens/sequence-grades", baseUrl);
-  endpoint.search = new URLSearchParams({
-    schoolYearId: selection.gescoSchoolYearId,
-    classGroupId: selection.gescoClassGroupId,
-    sequenceNumber: String(selection.sequenceNumber)
-  }).toString();
+  endpoint.search = new URLSearchParams({ schoolYearId: selection.gescoSchoolYearId, classGroupId: selection.gescoClassGroupId, sequenceNumber: String(selection.sequenceNumber) }).toString();
 
   let response;
   try {
@@ -259,7 +280,7 @@ async function buildPlan(request, env, admin, selection) {
   const selectionSummary = {
     sessionId: selection.sessionId, examId: selection.examId, classId: selection.classId,
     gescoSchoolYearId: selection.gescoSchoolYearId, gescoClassGroupId: selection.gescoClassGroupId,
-    sequenceNumber: selection.sequenceNumber
+    examDate: selection.examDate, sequenceNumber: selection.sequenceNumber
   };
   const plan = {
     selection: selectionSummary,
@@ -328,17 +349,13 @@ export async function handleGescoMarks(request, env, admin) {
 
   if (request.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
   const body = await readBody(request);
-  const rawSequence = body?.sequenceNumber;
-  const sequenceNumber = typeof rawSequence === "number"
-    ? rawSequence
-    : typeof rawSequence === "string" && /^\d+$/.test(rawSequence)
-      ? Number(rawSequence)
-      : null;
+  const examDate = typeof body?.examDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.examDate) &&
+    !Number.isNaN(Date.parse(body.examDate)) && new Date(body.examDate).toISOString().slice(0, 10) === body.examDate
+    ? body.examDate : null;
   if (!body || !validId(body.sessionId) || !validId(body.examId) ||
       !validId(body.classId) || !validId(body.gescoSchoolYearId) ||
-      !validId(body.gescoClassGroupId) ||
-      !Number.isInteger(sequenceNumber) || ![4, 5].includes(sequenceNumber)) {
-    return json({ error: "Sélection de session, examen, classe ou séquence invalide." }, 400);
+      !validId(body.gescoClassGroupId) || !examDate) {
+    return json({ error: "Sélection invalide : renseigne les identifiants et la date réelle de l'examen." }, 400);
   }
   const selection = {
     sessionId: Number(body.sessionId),
@@ -346,7 +363,7 @@ export async function handleGescoMarks(request, env, admin) {
     classId: Number(body.classId),
     gescoSchoolYearId: String(body.gescoSchoolYearId),
     gescoClassGroupId: String(body.gescoClassGroupId),
-    sequenceNumber
+    examDate
   };
 
   const prepared = await buildPlan(request, env, admin, selection);
@@ -394,6 +411,7 @@ export async function handleGescoMarks(request, env, admin) {
     sequenceNumber: plan.sequence.number,
     gescoSchoolYearId: selection.gescoSchoolYearId,
     gescoClassGroupId: selection.gescoClassGroupId,
+    examDate: selection.examDate,
     sessionId: selection.sessionId,
     examId: selection.examId,
     classId: selection.classId,

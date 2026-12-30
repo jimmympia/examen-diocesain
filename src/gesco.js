@@ -331,7 +331,7 @@ export async function handleGescoMarks(request, env, admin) {
   const rawSequence = body?.sequenceNumber;
   const sequenceNumber = typeof rawSequence === "number"
     ? rawSequence
-    : typeof rawSequence === "string" && /^\\d+$/.test(rawSequence)
+    : typeof rawSequence === "string" && /^\d+$/.test(rawSequence)
       ? Number(rawSequence)
       : null;
   if (!body || !validId(body.sessionId) || !validId(body.examId) ||

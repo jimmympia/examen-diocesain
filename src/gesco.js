@@ -1,5 +1,7 @@
 import { normalizeGescoApiUrl, matchesGescoSchoolYear } from "./candidates.js";
 
+const MAX_TRANSFER_MARKS = 5000;
+
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
@@ -210,6 +212,9 @@ async function buildPlan(request, env, admin, selection) {
       if (!reason && matches.length > 1) reason = "Correspondance de matière ambiguë : plusieurs attributions locales.";
       if (!reason && (!subject.complete || subject.average === null || subject.average === undefined || score === null || score < 0 || score > 20)) {
         reason = "La moyenne GESCO n'est pas complète ou n'est pas comprise entre 0 et 20.";
+      }
+      if (items.length >= MAX_TRANSFER_MARKS) {
+        return { error: "Le transfert dépasse la limite sécurisée de 5 000 notes. Réduisez le périmètre et recommencez.", status: 413 };
       }
       items.push({
         gescoStudentId: externalId,

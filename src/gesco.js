@@ -276,9 +276,52 @@ async function buildPlan(request, env, admin, selection) {
 export async function handleGescoMarks(request, env, admin) {
   const url = new URL(request.url);
   const path = url.pathname;
-  if (!["/api/admin/gesco/sequence-marks/preview", "/api/admin/gesco/sequence-marks/import"].includes(path)) return null;
-  if (request.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
+  const classesRoute = path === "/api/admin/gesco/classes";
+  const previewRoute = path === "/api/admin/gesco/sequence-marks/preview";
+  const importRoute = path === "/api/admin/gesco/sequence-marks/import";
+  if (!classesRoute && !previewRoute && !importRoute) return null;
 
+  if (classesRoute) {
+    if (request.method !== "GET") return json({ error: "Méthode non autorisée." }, 405);
+    const schoolYearId = url.searchParams.get("schoolYearId") || "";
+    if (!validId(schoolYearId)) return json({ error: "Identifiant d'année GESCO invalide." }, 400);
+    const baseUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
+    const secret = env.GESCO_EXAMENS_SHARED_SECRET;
+    if (!baseUrl || typeof secret !== "string" || secret.length < 32) {
+      return json({ error: "La connexion sécurisée à GESCO n'est pas configurée." }, 503);
+    }
+    const endpoint = new URL("/api/integrations/examens/classes", baseUrl);
+    endpoint.searchParams.set("schoolYearId", schoolYearId);
+    let response;
+    try {
+      response = await fetch(endpoint.toString(), {
+        headers: { Accept: "application/json", "X-Examens-Integration-Key": secret },
+        redirect: "manual",
+        signal: AbortSignal.timeout(10000)
+      });
+    } catch (error) {
+      console.error("GESCO class list unavailable:", error);
+      return json({ error: "GESCO est momentanément inaccessible." }, 502);
+    }
+    if (!response.ok) {
+      return json({ error: response.status === 404
+        ? "Année scolaire GESCO introuvable."
+        : "Impossible de charger les classes GESCO." }, response.status === 404 ? 404 : 502);
+    }
+    let data;
+    try { data = await response.json(); } catch {
+      return json({ error: "Réponse GESCO invalide." }, 502);
+    }
+    if (!validId(data?.schoolYear?.id) ||
+        String(data.schoolYear.id) !== String(schoolYearId) ||
+        !Array.isArray(data.classes) || data.classes.length > 20 ||
+        data.classes.some(row => !validId(row?.id) || typeof row?.name !== "string")) {
+      return json({ error: "La liste des classes GESCO est incohérente." }, 502);
+    }
+    return json({ schoolYear: data.schoolYear, classes: data.classes });
+  }
+
+  if (request.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
   const body = await readBody(request);
   const rawSequence = body?.sequenceNumber;
   const sequenceNumber = typeof rawSequence === "number"

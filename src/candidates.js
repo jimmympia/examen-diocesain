@@ -758,7 +758,7 @@ export async function handleCandidates(request, env, user) {
           localTableNumber: duplicate.table_number,
           localLastName: duplicate.last_name,
           localFirstName: duplicate.first_name,
-          reason: sameClass
+          reason: duplicateConflict.type === "homonym_link"
             ? "Candidat homonyme déjà présent : vérifiez l'identité puis confirmez la liaison."
             : "Un candidat de même identité existe dans une autre classe : vérification administrative nécessaire."
         });

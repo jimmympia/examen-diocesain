@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeGescoSearchStudents } from "../src/candidates.js";
+import { matchesGescoSchoolYear, normalizeGescoSearchStudents } from "../src/candidates.js";
 
 test("la recherche GESCO accepte un identifiant d'année scolaire numérique", () => {
   const result = normalizeGescoSearchStudents({
@@ -64,4 +64,23 @@ test("la recherche GESCO reste limitée à quinze élèves", () => {
   }));
 
   assert.equal(normalizeGescoSearchStudents({ students }).length, 15);
+});
+
+
+test("l'inscription individuelle GESCO exige la même année scolaire que la session Examens", () => {
+  assert.equal(matchesGescoSchoolYear("2026-2027", {
+    schoolYear: { label: "2026-2027" }
+  }), true);
+  assert.equal(matchesGescoSchoolYear(" 2026-2027 ", {
+    schoolYear: { label: "2026-2027 " }
+  }), true);
+  assert.equal(matchesGescoSchoolYear("2026-2027", {
+    schoolYear: { label: "2027-2028" }
+  }), false);
+  assert.equal(matchesGescoSchoolYear("2026-2027", {
+    schoolYear: {}
+  }), false);
+  assert.equal(matchesGescoSchoolYear("", {
+    schoolYear: { label: "2026-2027" }
+  }), false);
 });

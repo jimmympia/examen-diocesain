@@ -6,7 +6,7 @@ GESCO demeure la source officielle des bulletins et des inscriptions. Ce transfe
 
 1. L'administrateur choisit la session, l'examen et la classe locale.
 2. Il renseigne l'identifiant de l'année GESCO, charge les classes autorisées et choisit la classe cible.
-3. Il choisit explicitement la séquence 4 ou 5 et saisit la date réelle de l'examen. Aucune règle automatique de séquence n'est inventée.
+3. Il choisit explicitement la séquence 4 ou 5 et saisit la date réelle de l'examen. GESCO vérifie que cette date appartient bien à la séquence choisie dans son calendrier officiel ; aucune règle de correspondance n'est inventée.
 4. L'aperçu lit uniquement la dernière publication finale d'Examens Diocésains.
 5. Chaque candidat doit déjà être lié à un identifiant GESCO pour l'année choisie. Chaque matière doit correspondre à une seule attribution locale et chaque note de la publication doit être présente et comprise entre 0 et 20.
 6. L'administrateur vérifie l'aperçu et confirme. Le serveur reconstruit le plan, compare le jeton d'aperçu, puis envoie les résultats à GESCO avec la clé de service conservée côté serveur.

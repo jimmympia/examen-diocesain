@@ -1596,7 +1596,7 @@ async function renderCandidates(target) {
 
       <hr>
       <h3>Transférer les notes d'une séquence depuis GESCO</h3>
-      <p class="help">Choisis la session, l'examen et la classe locale, puis charge les classes GESCO de l'année concernée. Pour le transfert vers les examens, seules les séquences 4 et 5 sont admises : sélectionne celle prévue pour la classe. Seuls les bulletins officiellement publiés sont proposés. L'aperçu ne modifie aucune note.</p>
+      <p class="help">Choisis la session, l'examen et la classe locale, charge la classe GESCO, puis indique la date réelle de l'examen. GESCO déterminera automatiquement la séquence à partir de son calendrier officiel. Seuls les bulletins publiés sont transférés ; l'aperçu ne modifie aucune note.</p>
       <form id="gescoSequenceTransferForm">
         <label for="gescoSequenceSession">Session Examens Diocésains</label>
         <select id="gescoSequenceSession" name="sessionId" required>
@@ -1620,12 +1620,8 @@ async function renderCandidates(target) {
         <select id="gescoSequenceGescoClass" name="gescoClassGroupId" required>
           <option value="">Charger d'abord les classes GESCO</option>
         </select>
-        <label for="gescoSequenceNumber">Séquence à transférer</label>
-        <select id="gescoSequenceNumber" name="sequenceNumber" required>
-          <option value="">Choisir la séquence</option>
-          <option value="4">Séquence 4</option>
-          <option value="5">Séquence 5</option>
-        </select>
+        <label for="gescoExamDate">Date réelle de l'examen</label>
+        <input id="gescoExamDate" name="examDate" type="date" required>
         <div class="actions-row">
           <button type="submit" id="gescoSequencePreviewButton" name="action" value="preview">Prévisualiser le transfert</button>
           <button type="submit" id="gescoSequenceImportButton" name="action" value="import" disabled>Confirmer et importer les notes</button>
@@ -4922,8 +4918,8 @@ async function handleFormSubmit(event) {
       try {
         if (!selection.sessionId || !selection.examId || !selection.classId ||
             !selection.gescoSchoolYearId || !selection.gescoClassGroupId ||
-            !selection.sequenceNumber) {
-          throw new Error("Complète toutes les sélections avant de continuer.");
+            !selection.examDate) {
+          throw new Error("Complète les sélections et renseigne la date réelle de l'examen.");
         }
         if (action === "preview") {
           if (previewButton) {
@@ -4949,7 +4945,7 @@ async function handleFormSubmit(event) {
         } else {
           const previewToken = output?.dataset.previewToken;
           if (!previewToken) throw new Error("Refais d'abord l'aperçu avant de confirmer le transfert.");
-          if (!confirm(`Confirmer l'importation de ${output.querySelectorAll("tbody tr").length} note(s) de la séquence ${selection.sequenceNumber} ? Les notes importées seront verrouillées.`)) return;
+          if (!confirm(`Confirmer l'importation de ${output.querySelectorAll("tbody tr").length} note(s) de la séquence officielle ${output.querySelector("h4")?.textContent || "résolue par GESCO"} ? Les notes importées seront verrouillées.`)) return;
           if (importButton) {
             importButton.disabled = true;
             importButton.textContent = "Importation...";

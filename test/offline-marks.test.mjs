@@ -58,7 +58,8 @@ function createIndexedDb() {
           return request;
         };
       }
-      return { objectStore: () => wrapped, oncomplete: null, onerror: null, onabort: null };
+      tx.objectStore = () => wrapped;
+      return tx;
     }
   };
   return {

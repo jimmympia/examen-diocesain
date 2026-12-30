@@ -1596,7 +1596,7 @@ async function renderCandidates(target) {
 
       <hr>
       <h3>Transférer les notes d'une séquence depuis GESCO</h3>
-      <p class="help">Choisis la session, l'examen et la classe locale, puis charge les classes GESCO de l'année concernée. Seuls les bulletins séquentiels officiellement publiés sont proposés. L'aperçu ne modifie aucune note.</p>
+      <p class="help">Choisis la session, l'examen et la classe locale, puis charge les classes GESCO de l'année concernée. Pour le transfert vers les examens, seules les séquences 4 et 5 sont admises : sélectionne celle prévue pour la classe. Seuls les bulletins officiellement publiés sont proposés. L'aperçu ne modifie aucune note.</p>
       <form id="gescoSequenceTransferForm">
         <label for="gescoSequenceSession">Session Examens Diocésains</label>
         <select id="gescoSequenceSession" name="sessionId" required>
@@ -1623,7 +1623,8 @@ async function renderCandidates(target) {
         <label for="gescoSequenceNumber">Séquence à transférer</label>
         <select id="gescoSequenceNumber" name="sequenceNumber" required>
           <option value="">Choisir la séquence</option>
-          ${[1,2,3,4,5,6].map(number => `<option value="${number}">Séquence ${number}</option>`).join("")}
+          <option value="4">Séquence 4</option>
+          <option value="5">Séquence 5</option>
         </select>
         <div class="actions-row">
           <button type="submit" id="gescoSequencePreviewButton" name="action" value="preview">Prévisualiser le transfert</button>

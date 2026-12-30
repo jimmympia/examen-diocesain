@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "examens-diocesains-v5";
+const CACHE_NAME = "examens-diocesains-v6";
 const CACHE_PREFIX = "examens-diocesains-";
 
 const APP_FILES = [
@@ -8,6 +8,7 @@ const APP_FILES = [
   "/manifest.json",
   "/style.css",
   "/app.js",
+  "/offline-marks.js",
   "/icon.svg",
   "/logo%20cosatho.png"
 ];

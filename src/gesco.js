@@ -408,21 +408,35 @@ async function buildExamensResultsExportPlan(env, body) {
     return { error: "La classe GESCO choisie ne correspond pas à la classe locale sélectionnée.", status: 409 };
   }
 
-  const [snapshotsResult, assignmentsResult] = await Promise.all([
-    env.DB.prepare(`SELECT candidate_id, table_number, last_name, first_name,
-        average, decision, missing_count, marks_json
-      FROM result_snapshots WHERE publication_id = ?
-      ORDER BY table_number`).bind(publication.id).all(),
-    env.DB.prepare(`SELECT a.id, s.name AS subject_name
-      FROM assignments a JOIN subjects s ON s.id = a.subject_id
-      WHERE a.session_id = ? AND a.exam_id = ? AND a.class_id = ? AND s.is_active = 1
-      ORDER BY s.name COLLATE NOCASE`).bind(selection.sessionId, selection.examId, selection.classId).all()
-  ]);
+  const snapshotsResult = await env.DB.prepare(`SELECT candidate_id, table_number, last_name, first_name,
+      average, decision, missing_count, marks_json
+    FROM result_snapshots WHERE publication_id = ?
+    ORDER BY table_number`).bind(publication.id).all();
   const snapshots = snapshotsResult.results || [];
-  const assignments = assignmentsResult.results || [];
   if (!snapshots.length) return { error: "La publication finale ne contient aucun instantané de candidat.", status: 409 };
-  if (snapshots.length > 1000 || assignments.length < 1 || assignments.length > 100) {
-    return { error: "Le volume de la publication ou le nombre de matières dépasse les limites sécurisées.", status: 413 };
+  if (snapshots.length > 1000) {
+    return { error: "La publication dépasse la limite sécurisée de 1 000 candidats.", status: 413 };
+  }
+
+  // La publication figée est la source des matières : une modification ultérieure
+  // du catalogue ou de l'état actif des matières ne réécrit pas un résultat publié.
+  const firstMarks = parseSnapshotMarks(snapshots[0].marks_json);
+  if (!firstMarks || firstMarks.length < 1 || firstMarks.length > 100) {
+    return { error: "La publication ne contient pas de liste de matières exploitable.", status: 409 };
+  }
+  const assignments = [];
+  const assignmentIds = new Set();
+  const subjectNames = new Set();
+  for (const mark of firstMarks) {
+    const assignmentId = validId(mark?.assignmentId) ? String(mark.assignmentId) : "";
+    const subjectName = typeof mark?.subjectName === "string" ? mark.subjectName.trim() : "";
+    const subjectKey = normalizeName(subjectName);
+    if (!assignmentId || !subjectKey || assignmentIds.has(assignmentId) || subjectNames.has(subjectKey)) {
+      return { error: "La publication contient des matières ou attributions invalides ou ambiguës.", status: 409 };
+    }
+    assignmentIds.add(assignmentId);
+    subjectNames.add(subjectKey);
+    assignments.push({ id: assignmentId, subject_name: subjectName });
   }
 
   const candidateIds = snapshots.map(row => Number(row.candidate_id));
@@ -434,11 +448,6 @@ async function buildExamensResultsExportPlan(env, body) {
     .bind(JSON.stringify(candidateIds)).all();
   const candidatesById = new Map((candidatesResult.results || []).map(row => [String(row.id), row]));
   const assignmentById = new Map(assignments.map(row => [String(row.id), row]));
-  const subjectNameCounts = new Map();
-  for (const row of assignments) {
-    const key = normalizeName(row.subject_name);
-    subjectNameCounts.set(key, (subjectNameCounts.get(key) || 0) + 1);
-  }
 
   const items = [];
   const students = [];
@@ -464,8 +473,13 @@ async function buildExamensResultsExportPlan(env, body) {
     if (rawMarks) {
       for (const mark of rawMarks) {
         const id = String(mark?.assignmentId ?? "");
-        if (!assignmentById.has(id) || marksByAssignment.has(id)) malformedMarks = true;
-        else marksByAssignment.set(id, mark);
+        const expected = assignmentById.get(id);
+        if (!expected || marksByAssignment.has(id) ||
+            normalizeName(mark?.subjectName) !== normalizeName(expected.subject_name)) {
+          malformedMarks = true;
+        } else {
+          marksByAssignment.set(id, mark);
+        }
       }
     }
 
@@ -481,9 +495,6 @@ async function buildExamensResultsExportPlan(env, body) {
       }
       if (!reason && malformedMarks) {
         reason = "Le résultat publié est incomplet ou ne correspond plus aux matières attribuées.";
-      }
-      if (!reason && subjectNameCounts.get(normalizeName(assignment.subject_name)) !== 1) {
-        reason = "Le libellé de cette matière est ambigu dans la classe locale.";
       }
       const item = {
         candidateId: Number(snapshot.candidate_id),

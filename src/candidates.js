@@ -162,6 +162,29 @@ function normalizeClassName(value) {
     .trim();
 }
 
+
+export function buildGescoClassLookup(classes) {
+  const classByName = new Map();
+  const ambiguousNames = new Set();
+
+  for (const schoolClass of Array.isArray(classes) ? classes : []) {
+    const key = normalizeClassName(schoolClass?.name);
+    if (!key || !validId(schoolClass?.id)) continue;
+
+    if (classByName.has(key)) {
+      classByName.delete(key);
+      ambiguousNames.add(key);
+      continue;
+    }
+
+    if (!ambiguousNames.has(key)) {
+      classByName.set(key, Number(schoolClass.id));
+    }
+  }
+
+  return { classByName, ambiguousNames };
+}
+
 function normalizeName(value) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -633,7 +656,7 @@ export async function handleCandidates(request, env, user) {
     }
 
     const classesResult = await db.prepare("SELECT id, name FROM school_classes").all();
-    const classByName = new Map((classesResult.results || []).map(row => [normalizeClassName(row.name), row.id]));
+    const { classByName, ambiguousNames } = buildGescoClassLookup(classesResult.results || []);
     const existingResult = await db.prepare("SELECT id, session_id, class_id, table_number, last_name, first_name, sex, gesco_student_id FROM candidates WHERE session_id = ?").bind(sessionId).all();
     const existing = existingResult.results || [];
 
@@ -664,10 +687,17 @@ export async function handleCandidates(request, env, user) {
           typeof student.studentNumber !== "string") { skipped++; continue; }
       const externalId = String(student.id);
       if (linkedIds.has(externalId)) { alreadyLinked++; continue; }
-      const classId = classByName.get(normalizeClassName(student.className));
+      const normalizedClassName = normalizeClassName(student.className);
+      const classId = classByName.get(normalizedClassName);
       if (!classId) {
         skipped++;
-        conflicts.push({ studentNumber: student.studentNumber, className: student.className, reason: "Classe GESCO absente des classes de la session locale." });
+        conflicts.push({
+          studentNumber: student.studentNumber,
+          className: student.className,
+          reason: ambiguousNames.has(normalizedClassName)
+            ? "Plusieurs classes locales portent ce nom : correspondance ambiguë, intervention administrative nécessaire."
+            : "Classe GESCO absente des classes locales."
+        });
         continue;
       }
       const lastName = normalizeName(student.lastName), firstName = normalizeName(student.firstNames);

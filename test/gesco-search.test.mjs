@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGescoClassLookup, resolveGescoClassId, matchesGescoSchoolYear, normalizeGescoApiUrl, normalizeGescoSearchStudents } from "../src/candidates.js";
+import { buildGescoClassLookup, classifyGescoCandidateConflict, resolveGescoClassId, matchesGescoSchoolYear, normalizeGescoApiUrl, normalizeGescoSearchStudents } from "../src/candidates.js";
 
 test("la recherche GESCO accepte un identifiant d'année scolaire numérique", () => {
   const result = normalizeGescoSearchStudents({
@@ -160,4 +160,35 @@ test("l'inscription individuelle GESCO exige une correspondance de classe unique
     status: "ambiguous",
     classId: null
   });
+});
+
+
+test("la synchronisation distingue un homonyme dans la même classe d'un candidat dans une autre classe", () => {
+  const candidates = [
+    {
+      id: 11,
+      class_id: 3,
+      table_number: "0011",
+      last_name: "MANGA",
+      first_name: "Marie",
+      sex: "F"
+    }
+  ];
+
+  const sameClass = classifyGescoCandidateConflict(
+    candidates, " MANGA ", "Marie", "F", 3
+  );
+  assert.equal(sameClass.type, "homonym_link");
+  assert.equal(sameClass.candidate.id, 11);
+
+  const otherClass = classifyGescoCandidateConflict(
+    candidates, "MANGA", "Marie", "F", 4
+  );
+  assert.equal(otherClass.type, "class_mismatch");
+  assert.equal(otherClass.candidate.id, 11);
+
+  assert.equal(
+    classifyGescoCandidateConflict(candidates, "MANGA", "Jean", "M", 3),
+    null
+  );
 });

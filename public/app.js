@@ -288,41 +288,27 @@ async function refreshPendingMarks() {
 }
 
 async function syncPendingTeacherMarks() {
-  if (!currentUser?.id || !window.ExamOfflineMarks || offlineMode) return;
-  let rows;
-  try { rows = await window.ExamOfflineMarks.list(currentUser.id); }
-  catch (error) { console.warn("File locale non déverrouillée ou indisponible :", error); return; }
-  for (const row of rows) {
-    if (row.status === "conflict") continue;
-    try {
-      const result = await api("/api/teacher/marks", {
+  if (!currentUser?.id || !window.ExamOfflineMarks || !window.ExamOfflineSync || offlineMode) return;
+  try {
+    const result = await window.ExamOfflineSync.syncPendingMarks({
+      userId: currentUser.id,
+      queue: window.ExamOfflineMarks,
+      send: row => api("/api/teacher/marks", {
         method: "POST",
-        body: JSON.stringify({ assignmentId: row.assignmentId, candidateId: row.candidateId, score: row.score })
-      });
-      if (result.alreadyExists) {
-        const saved = Number(result.mark?.score);
-        if (Number.isFinite(saved) && saved.toFixed(2) === Number(row.score).toFixed(2)) {
-          await window.ExamOfflineMarks.remove(row.id);
-        } else {
-          row.status = "conflict";
-          row.lastError = "Une note différente est déjà enregistrée. Aucune modification n'a été faite.";
-          await window.ExamOfflineMarks.update(row);
-        }
-      } else if (result.success) {
-        await window.ExamOfflineMarks.remove(row.id);
-      } else {
-        row.status = "error";
-        row.lastError = "Le serveur n'a pas confirmé l'enregistrement. La note est conservée.";
-        await window.ExamOfflineMarks.update(row);
-      }
-    } catch (error) {
-      row.status = error.status === 401 ? "pending" : "error";
-      row.lastError = error.message || "Synchronisation impossible.";
-      await window.ExamOfflineMarks.update(row);
-      if (!error.status || error.status === 401 || error.status >= 500) break;
-    }
+        body: JSON.stringify({
+          assignmentId: row.assignmentId,
+          candidateId: row.candidateId,
+          score: row.score
+        })
+      })
+    });
+    if (!result.skipped) await refreshPendingMarks();
+    return result;
+  } catch (error) {
+    console.warn("Synchronisation de la file locale impossible :", error);
+    await refreshPendingMarks();
+    return null;
   }
-  await refreshPendingMarks();
 }
 
 window.addEventListener("online", async () => {
@@ -337,6 +323,7 @@ window.addEventListener("online", async () => {
       offlineMode = false;
       displayUser(user);
       showDashboardForRole();
+      await syncPendingTeacherMarks();
     } catch (error) {
       console.warn("Le serveur n'est pas encore joignable :", error);
     }

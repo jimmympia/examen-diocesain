@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGescoClassLookup, matchesGescoSchoolYear, normalizeGescoApiUrl, normalizeGescoSearchStudents } from "../src/candidates.js";
+import { buildGescoClassLookup, resolveGescoClassId, matchesGescoSchoolYear, normalizeGescoApiUrl, normalizeGescoSearchStudents } from "../src/candidates.js";
 
 test("la recherche GESCO accepte un identifiant d'année scolaire numérique", () => {
   const result = normalizeGescoSearchStudents({
@@ -137,4 +137,27 @@ test("la synchronisation GESCO ignore les classes mal formées dans le référen
   assert.equal(classByName.size, 1);
   assert.equal(classByName.get("3e esp"), 5);
   assert.equal(ambiguousNames.size, 0);
+});
+
+
+test("l'inscription individuelle GESCO exige une correspondance de classe unique", () => {
+  const classes = [
+    { id: 1, name: "3e ALL" },
+    { id: 2, name: "1ère ALL" }
+  ];
+  assert.deepEqual(resolveGescoClassId(classes, "3e ALL"), {
+    status: "matched",
+    classId: 1
+  });
+  assert.deepEqual(resolveGescoClassId(classes, "3e ESP"), {
+    status: "missing",
+    classId: null
+  });
+  assert.deepEqual(resolveGescoClassId([
+    ...classes,
+    { id: 3, name: " 3e   ALL " }
+  ], "3e ALL"), {
+    status: "ambiguous",
+    classId: null
+  });
 });

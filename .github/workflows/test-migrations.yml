@@ -48,6 +48,9 @@ jobs:
       - name: Tester le contrat de recherche GESCO
         run: node --experimental-default-type=module --test test/gesco-search.test.mjs
 
+      - name: Tester l'export des résultats publiés vers GESCO
+        run: node --experimental-default-type=module --test test/gesco-examens-results-export.test.mjs
+
       - name: Tester la file locale des notes hors ligne
         run: node --experimental-default-type=module --test test/offline-marks.test.mjs
 

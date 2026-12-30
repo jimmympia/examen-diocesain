@@ -571,6 +571,8 @@ async function handleExamensResultsExport(request, env, admin) {
     }, 409);
   }
 
+  const adminId = validId(admin?.id ?? admin?.user_id);
+  if (!adminId) return json({ error: "Administrateur invalide." }, 403);
   const baseUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
   const secret = env.GESCO_EXAMENS_SHARED_SECRET;
   const payload = {
@@ -613,8 +615,6 @@ async function handleExamensResultsExport(request, env, admin) {
     }, response.status >= 500 ? 502 : response.status);
   }
 
-  const adminId = validId(admin?.id ?? admin?.user_id);
-  if (!adminId) return json({ error: "Administrateur invalide." }, 403);
   const auditDetails = {
     destination: "gesco",
     sourcePublicationId: payload.sourcePublicationId,

@@ -2030,7 +2030,7 @@ async function renderCandidates(target) {
     field.addEventListener("change", clearExportPreview);
   });
   exportYear?.addEventListener("input", () => {
-    if (exportClass) exportClass.innerHTML = '<option value="">Charger d'abord les classes GESCO</option>';
+    if (exportClass) exportClass.innerHTML = "<option value=''>Charger d'abord les classes GESCO</option>";
     clearExportPreview();
   });
   exportLoadClasses?.addEventListener("click", async () => {

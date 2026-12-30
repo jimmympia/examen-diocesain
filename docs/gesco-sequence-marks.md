@@ -21,6 +21,6 @@ Les deux routes nécessitent une session administrateur valide. L'import est ref
 
 ## Intégrité des notes
 
-Seules les séquences 4 et 5 sont admises dans le transfert vers les examens. La correspondance exacte entre chaque classe et la séquence à retenir doit être confirmée par l'établissement. Les notes importées doivent être comprises entre 0 et 20 et sont insérées verrouillées. Les moyennes absentes ne sont jamais transformées en zéro. Les lignes de notes déjà présentes restent intactes. L'insertion, le journal `integration_sync_audit` (action `marks_import`) et le journal `audit_logs` sont exécutés dans le même lot D1.
+Seules les séquences 4 et 5 sont admises dans le transfert vers les examens. La correspondance exacte entre chaque classe et la séquence à retenir doit être confirmée par l'établissement. Un transfert est limité à 5 000 notes afin de garder une taille de lot D1 maîtrisée ; un périmètre plus important doit être traité séparément. Les notes importées doivent être comprises entre 0 et 20 et sont insérées verrouillées. Les moyennes absentes ne sont jamais transformées en zéro. Les lignes de notes déjà présentes restent intactes. L'insertion, le journal `integration_sync_audit` (action `marks_import`) et le journal `audit_logs` sont exécutés dans le même lot D1.
 
 Cette première version ne crée pas automatiquement les candidats et n'effectue pas de correspondance floue des matières. Les candidats doivent déjà être liés à GESCO pour l'année concernée ; toute matière non appariée doit être résolue avant l'import.

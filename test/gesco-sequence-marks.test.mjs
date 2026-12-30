@@ -44,6 +44,7 @@ test("les matières nécessitent une correspondance unique et les notes restent 
   assert.match(route, /assignmentsBySubject\.get\(subjectKey\)/);
   assert.match(route, /matches\.length === 1/);
   assert.match(route, /score > 20/);
+  assert.match(route, /subject\.average === null/);
   assert.match(route, /subject\.complete/);
 });
 

@@ -5114,8 +5114,7 @@ async function handleFormSubmit(event) {
         classId: Number(form.elements.classId.value),
         gescoSchoolYearId: String(form.elements.gescoSchoolYearId.value).trim(),
         gescoClassGroupId: String(form.elements.gescoClassGroupId.value).trim(),
-        examDate: String(form.elements.examDate.value),
-        sequenceNumber: Number(form.elements.sequenceNumber.value)
+        examDate: String(form.elements.examDate.value)
       };
       const showTransferMessage = (text, type = "info") => {
         if (!message) return;

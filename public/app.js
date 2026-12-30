@@ -318,6 +318,9 @@ async function syncPendingTeacherMarks() {
   await refreshPendingMarks();
 }
 
+window.addEventListener("online", () => {
+  syncPendingTeacherMarks().catch(error => console.warn("Reprise de synchronisation impossible :", error));
+});
 
 
 function formatDate(value) {
@@ -6057,7 +6060,7 @@ if (id === "publishForm") {
           });
         });
       } catch (error) {
-        const networkFailure = !navigator.onLine || error instanceof TypeError || !error.status;
+        const networkFailure = error instanceof TypeError || !error.status;
         if (networkFailure && currentUser?.id && window.ExamOfflineMarks) {
           try {
             body.tableNumber = $("markCandidate")?.selectedOptions?.[0]?.textContent?.trim() || "";

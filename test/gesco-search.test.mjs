@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesGescoSchoolYear, normalizeGescoSearchStudents } from "../src/candidates.js";
+import { matchesGescoSchoolYear, normalizeGescoApiUrl, normalizeGescoSearchStudents } from "../src/candidates.js";
 
 test("la recherche GESCO accepte un identifiant d'année scolaire numérique", () => {
   const result = normalizeGescoSearchStudents({
@@ -86,4 +86,15 @@ test("l'inscription individuelle GESCO exige la même année scolaire que la ses
   assert.equal(matchesGescoSchoolYear("", {
     schoolYear: { label: "2026-2027" }
   }), false);
+});
+
+test("les appels GESCO exigent HTTPS hors loopback et refusent les URL avec identifiants", () => {
+  assert.equal(normalizeGescoApiUrl("https://gesco.example.cm/"), "https://gesco.example.cm");
+  assert.equal(normalizeGescoApiUrl("http://127.0.0.1:8080"), "http://127.0.0.1:8080");
+  assert.equal(normalizeGescoApiUrl("http://localhost:8080"), "http://localhost:8080");
+  assert.equal(normalizeGescoApiUrl("http://gesco.example.cm"), "");
+  assert.equal(normalizeGescoApiUrl("ftp://gesco.example.cm"), "");
+  assert.equal(normalizeGescoApiUrl("https://user:pass@gesco.example.cm"), "");
+  assert.equal(normalizeGescoApiUrl("https://gesco.example.cm?token=x"), "");
+  assert.equal(normalizeGescoApiUrl("not a URL"), "");
 });

@@ -48,6 +48,9 @@ jobs:
       - name: Tester le contrat de recherche GESCO
         run: node --experimental-default-type=module --test test/gesco-search.test.mjs
 
+      - name: Tester la file locale des notes hors ligne
+        run: node --experimental-default-type=module --test test/offline-marks.test.mjs
+
       - name: Installer Python
         uses: actions/setup-python@v5
         with:

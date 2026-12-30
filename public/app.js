@@ -1593,6 +1593,44 @@ async function renderCandidates(target) {
       </div>
       <div id="gescoSyncAuditMessage" class="message hidden" role="status" aria-live="polite"></div>
       <div id="gescoSyncAuditOutput"></div>
+
+      <hr>
+      <h3>Transférer les notes d'une séquence depuis GESCO</h3>
+      <p class="help">Choisis la session, l'examen et la classe locale, puis charge les classes GESCO de l'année concernée. Seuls les bulletins séquentiels officiellement publiés sont proposés. L'aperçu ne modifie aucune note.</p>
+      <form id="gescoSequenceTransferForm">
+        <label for="gescoSequenceSession">Session Examens Diocésains</label>
+        <select id="gescoSequenceSession" name="sessionId" required>
+          ${optionsForSessions()}
+        </select>
+        <label for="gescoSequenceExam">Examen</label>
+        <select id="gescoSequenceExam" name="examId" required>
+          ${optionsForExams()}
+        </select>
+        <label for="gescoSequenceLocalClass">Classe locale Examens</label>
+        <select id="gescoSequenceLocalClass" name="classId" required>
+          ${optionsForClasses()}
+        </select>
+        <label for="gescoSequenceYear">Identifiant de l'année scolaire GESCO</label>
+        <div class="actions-row">
+          <input id="gescoSequenceYear" name="gescoSchoolYearId" inputmode="numeric" pattern="[0-9]+" required placeholder="Identifiant de l'année GESCO">
+          <button type="button" class="secondary" id="gescoSequenceLoadClasses">Charger les classes GESCO</button>
+        </div>
+        <label for="gescoSequenceGescoClass">Classe GESCO</label>
+        <select id="gescoSequenceGescoClass" name="gescoClassGroupId" required>
+          <option value="">Charger d'abord les classes GESCO</option>
+        </select>
+        <label for="gescoSequenceNumber">Séquence à transférer</label>
+        <select id="gescoSequenceNumber" name="sequenceNumber" required>
+          <option value="">Choisir la séquence</option>
+          ${[1,2,3,4,5,6].map(number => `<option value="${number}">Séquence ${number}</option>`).join("")}
+        </select>
+        <div class="actions-row">
+          <button type="submit" id="gescoSequencePreviewButton" name="action" value="preview">Prévisualiser le transfert</button>
+          <button type="submit" id="gescoSequenceImportButton" name="action" value="import" disabled>Confirmer et importer les notes</button>
+        </div>
+        <div id="gescoSequenceMessage" class="message hidden" role="status" aria-live="polite"></div>
+        <div id="gescoSequencePreview"></div>
+      </form>
     </details>
 
     <details class="panel">
@@ -1780,6 +1818,62 @@ async function renderCandidates(target) {
     classFilter.value = "";
     sexFilter.value = "";
     applyFilters();
+  });
+
+  const gescoYear = target.querySelector("#gescoSequenceYear");
+  const gescoClass = target.querySelector("#gescoSequenceGescoClass");
+  const loadGescoClasses = target.querySelector("#gescoSequenceLoadClasses");
+  const transferPreview = target.querySelector("#gescoSequencePreview");
+  const transferImport = target.querySelector("#gescoSequenceImportButton");
+  const transferMessage = target.querySelector("#gescoSequenceMessage");
+  const clearTransferPreview = () => {
+    if (transferPreview) {
+      transferPreview.innerHTML = "";
+      delete transferPreview.dataset.previewToken;
+    }
+    if (transferImport) transferImport.disabled = true;
+    if (transferMessage) transferMessage.className = "message hidden";
+  };
+  target.querySelector("#gescoSequenceTransferForm")?.querySelectorAll("select, input").forEach(field => {
+    field.addEventListener("change", () => {
+      if (field.id !== "gescoSequenceGescoClass") clearTransferPreview();
+    });
+  });
+  gescoYear?.addEventListener("input", () => {
+    if (gescoClass) gescoClass.innerHTML = '<option value="">Charger d'abord les classes GESCO</option>';
+    clearTransferPreview();
+  });
+  loadGescoClasses?.addEventListener("click", async () => {
+    if (!gescoYear?.value.trim()) {
+      if (transferMessage) {
+        transferMessage.textContent = "Saisis d'abord l'identifiant de l'année scolaire GESCO.";
+        transferMessage.className = "message error";
+        transferMessage.classList.remove("hidden");
+      }
+      return;
+    }
+    loadGescoClasses.disabled = true;
+    loadGescoClasses.textContent = "Chargement...";
+    clearTransferPreview();
+    try {
+      const result = await api(`/api/admin/gesco/classes?schoolYearId=${encodeURIComponent(gescoYear.value.trim())}`);
+      gescoClass.innerHTML = '<option value="">Choisir une classe GESCO</option>' +
+        result.classes.map(row => `<option value="${escapeHtml(row.id)}">${escapeHtml(row.name)} — ID ${escapeHtml(row.id)}</option>`).join("");
+      if (transferMessage) {
+        transferMessage.textContent = `${result.classes.length} classe(s) diocésaine(s) chargée(s) pour ${result.schoolYear.label}.`;
+        transferMessage.className = "message success";
+        transferMessage.classList.remove("hidden");
+      }
+    } catch (error) {
+      if (transferMessage) {
+        transferMessage.textContent = error.message || "Impossible de charger les classes GESCO.";
+        transferMessage.className = "message error";
+        transferMessage.classList.remove("hidden");
+      }
+    } finally {
+      loadGescoClasses.disabled = false;
+      loadGescoClasses.textContent = "Charger les classes GESCO";
+    }
   });
 }
 

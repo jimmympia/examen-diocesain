@@ -4,53 +4,42 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 
-class FakeStore {
-  constructor() { this.rows = new Map(); }
-  createIndex() {}
-  add(value) {
-    if (this.rows.has(value.id)) throw new Error("ConstraintError");
-    this.rows.set(value.id, structuredClone(value));
-    return { result: value.id };
-  }
-  put(value) {
-    this.rows.set(value.id, structuredClone(value));
-    return { result: value.id };
-  }
-  delete(id) {
-    this.rows.delete(id);
-    return { result: undefined };
-  }
-  index() {
-    return {
-      getAll: userId => ({
-        get result() {
-          return [...this.rows.values()].filter(row => row.userId === userId);
-        }
-      })
-    };
-  }
-}
-
 function createIndexedDb() {
-  const store = new FakeStore();
+  const rows = new Map();
   const db = {
     objectStoreNames: { contains: name => name === "pending-marks" },
-    createObjectStore: () => store,
+    createObjectStore: () => ({}),
     transaction: () => {
+      const complete = tx => queueMicrotask(() => tx.oncomplete?.());
+      const store = {
+        add(value) {
+          if (rows.has(value.id)) throw new Error("ConstraintError");
+          rows.set(value.id, structuredClone(value));
+          complete(tx);
+          return { result: value.id };
+        },
+        put(value) {
+          rows.set(value.id, structuredClone(value));
+          complete(tx);
+          return { result: value.id };
+        },
+        delete(id) {
+          rows.delete(id);
+          complete(tx);
+          return { result: undefined };
+        },
+        index: () => ({
+          getAll: userId => ({
+            result: [...rows.values()].filter(row => row.userId === userId)
+          })
+        })
+      };
       const tx = {
         objectStore: () => store,
         oncomplete: null,
         onerror: null,
         onabort: null
       };
-      for (const method of ["add", "put", "delete"]) {
-        const original = store[method].bind(store);
-        store[method] = (...args) => {
-          const request = original(...args);
-          queueMicrotask(() => tx.oncomplete?.());
-          return request;
-        };
-      }
       return tx;
     }
   };

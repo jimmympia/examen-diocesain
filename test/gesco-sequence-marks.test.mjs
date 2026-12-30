@@ -75,3 +75,11 @@ test("l'interface charge les classes GESCO et sépare aperçu et confirmation", 
   assert.match(app, /api\("\/api\/admin\/gesco\/sequence-marks\/import"/);
   assert.match(app, /previewToken/);
 });
+test("le choix de l'examen filtre les classes locales et invalide l'aperçu", async () => {
+  const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(app, /id="gescoSequenceLocalClass" name="classId" required">\s*<option value="">Choisir une classe<\/option>/);
+  assert.match(app, /optionsForClasses\(transferExam\.value\)/);
+  assert.match(app, /transferExam\?\.addEventListener\("change", syncTransferClasses\)/);
+  assert.match(app, /syncTransferClasses\(\)/);
+  assert.match(app, /syncTransferClasses[\s\S]*?clearTransferPreview\(\)/);
+});

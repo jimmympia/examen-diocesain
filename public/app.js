@@ -288,10 +288,10 @@ async function refreshPendingMarks() {
 }
 
 async function syncPendingTeacherMarks() {
-  if (!currentUser?.id || !window.ExamOfflineMarks) return;
+  if (!currentUser?.id || !window.ExamOfflineMarks || offlineMode) return;
   let rows;
   try { rows = await window.ExamOfflineMarks.list(currentUser.id); }
-  catch (error) { console.warn("File locale indisponible :", error); return; }
+  catch (error) { console.warn("File locale non déverrouillée ou indisponible :", error); return; }
   for (const row of rows) {
     if (row.status === "conflict") continue;
     try {
@@ -310,12 +310,16 @@ async function syncPendingTeacherMarks() {
         }
       } else if (result.success) {
         await window.ExamOfflineMarks.remove(row.id);
+      } else {
+        row.status = "error";
+        row.lastError = "Le serveur n'a pas confirmé l'enregistrement. La note est conservée.";
+        await window.ExamOfflineMarks.update(row);
       }
     } catch (error) {
       row.status = error.status === 401 ? "pending" : "error";
       row.lastError = error.message || "Synchronisation impossible.";
       await window.ExamOfflineMarks.update(row);
-      if (error.status === 401) break;
+      if (!error.status || error.status === 401 || error.status >= 500) break;
     }
   }
   await refreshPendingMarks();
@@ -4440,12 +4444,15 @@ async function renderTeacherAssignments() {
     currentTeacherAssignments = findArray(data, ["assignments"]);
     await persistTeacherWorkspace();
   }
+  const queueUnlock = !offlineMode && !offlineWorkspacePin && currentUser?.username &&
+    await window.ExamOfflineMarks?.hasWorkspace(currentUser.username).catch(() => false);
   target.innerHTML =
     (offlineMode ? '<p class="message info">Mode hors connexion : données locales chiffrées. Les nouvelles notes restent en attente jusqu’à validation du serveur.</p>' : "") +
     renderTable(currentTeacherAssignments, ["session_name", "exam_name", "class_name", "subject_name", "coefficient", "opens_at", "closes_at"]) +
     '<h3>Mes matières</h3>' +
     currentTeacherAssignments.map(row => '<button type="button" class="secondary" data-action="select-assignment" data-id="' + escapeHtml(row.assignment_id) + '">' + escapeHtml(row.class_name) + ' — ' + escapeHtml(row.subject_name) + '</button>').join("") +
-    (offlineMode ? "" : '<section class="panel" style="margin-top:1rem"><h3>Préparer l’accès hors connexion</h3><p class="help">Crée un code local de 6 à 12 chiffres. Il chiffre les attributions et les listes de candidats enregistrées sur cet appareil. Ne l’utilise pas sur un appareil partagé.</p><form id="offlineAccessForm"><label for="offlinePin">Code local</label><input id="offlinePin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required><label for="offlinePinConfirm">Confirmer le code local</label><input id="offlinePinConfirm" name="pinConfirm" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required><button type="submit">Activer / actualiser mon espace hors ligne</button><div id="offlineAccessMessage" class="message hidden" role="status" aria-live="polite"></div></form></section>');
+    (queueUnlock ? '<section class="panel" style="margin-top:1rem"><h3>Déverrouiller les notes en attente</h3><p class="help">Après une fermeture de l’application, saisis ton code local pour déchiffrer la file et reprendre sa synchronisation.</p><form id="offlineQueueUnlockForm"><label for="offlineQueuePin">Code local</label><input id="offlineQueuePin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required><button type="submit">Déverrouiller et synchroniser</button><div id="offlineQueueUnlockMessage" class="message hidden" role="status" aria-live="polite"></div></form></section>' : "") +
+    (offlineMode ? "" : '<section class="panel" style="margin-top:1rem"><h3>Préparer l’accès hors connexion</h3><p class="help">Crée un code local de 6 à 12 chiffres. Il chiffre les attributions, les listes de candidats et les notes en attente. Ne l’utilise pas sur un appareil partagé. Après un redémarrage, le code sera demandé avant la synchronisation.</p><form id="offlineAccessForm"><label for="offlinePin">Code local</label><input id="offlinePin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required><label for="offlinePinConfirm">Confirmer le code local</label><input id="offlinePinConfirm" name="pinConfirm" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required><button type="submit">Activer / actualiser mon espace hors ligne</button><div id="offlineAccessMessage" class="message hidden" role="status" aria-live="polite"></div></form></section>');
 }
 async function renderTeacherMarks() {
   const target = $("teacherMarksContent");
@@ -5100,6 +5107,7 @@ async function handleFormSubmit(event) {
       try {
         await window.ExamOfflineMarks.saveWorkspace(currentUser, pin, { assignments: currentTeacherAssignments, candidatesByAssignment: offlineWorkspaceCandidates });
         offlineWorkspacePin = pin;
+        await syncPendingTeacherMarks();
         if (message) {
           message.textContent = "Accès hors connexion activé. Ouvre chaque attribution pour télécharger sa liste de candidats.";
           message.className = "message success";
@@ -5118,6 +5126,31 @@ async function handleFormSubmit(event) {
     if (id === "offlineUnlockForm") {
       event.preventDefault();
       await unlockOfflineWorkspace(form);
+      return;
+    }
+    if (id === "offlineQueueUnlockForm") {
+      event.preventDefault();
+      const message = $("offlineQueueUnlockMessage");
+      try {
+        const payload = await window.ExamOfflineMarks.unlockWorkspace(currentUser.username, form.elements.pin.value);
+        if (!payload.user || Number(payload.user.id) !== Number(currentUser.id)) throw new Error("Le code local correspond à un autre compte.");
+        offlineWorkspacePin = form.elements.pin.value;
+        offlineWorkspaceCandidates = payload.candidatesByAssignment || {};
+        await syncPendingTeacherMarks();
+        if (message) {
+          message.textContent = "File déverrouillée. La synchronisation a été relancée ; les notes non confirmées restent conservées.";
+          message.className = "message success";
+          message.classList.remove("hidden");
+        }
+        form.reset();
+        await renderTeacherAssignments();
+      } catch (error) {
+        if (message) {
+          message.textContent = error.message;
+          message.className = "message error";
+          message.classList.remove("hidden");
+        }
+      }
       return;
     }
     if (id === "loginForm") {

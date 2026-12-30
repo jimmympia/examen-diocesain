@@ -4863,6 +4863,109 @@ async function handleFormSubmit(event) {
 
   try {
     clearMessage();
+    if (id === "gescoSequenceTransferForm") {
+      const message = $("gescoSequenceMessage");
+      const output = $("gescoSequencePreview");
+      const previewButton = $("gescoSequencePreviewButton");
+      const importButton = $("gescoSequenceImportButton");
+      const action = event.submitter?.value === "import" ? "import" : "preview";
+      const selection = {
+        sessionId: Number(form.elements.sessionId.value),
+        examId: Number(form.elements.examId.value),
+        classId: Number(form.elements.classId.value),
+        gescoSchoolYearId: String(form.elements.gescoSchoolYearId.value).trim(),
+        gescoClassGroupId: String(form.elements.gescoClassGroupId.value).trim(),
+        sequenceNumber: Number(form.elements.sequenceNumber.value)
+      };
+      const showTransferMessage = (text, type = "info") => {
+        if (!message) return;
+        message.textContent = text;
+        message.className = `message ${type}`;
+        message.classList.remove("hidden");
+      };
+      const renderTransferPreview = preview => {
+        if (!output) return;
+        output.dataset.previewToken = preview.previewToken;
+        const rows = preview.items.map(item => `
+          <tr>
+            <td>${escapeHtml(item.studentName)}<br><small>${escapeHtml(item.gescoStudentNumber)}</small></td>
+            <td>${escapeHtml(item.gescoSubject)}<br><small>${escapeHtml(item.subjectCode)}</small></td>
+            <td>${item.score === null ? "—" : Number(item.score).toFixed(2)}</td>
+            <td>${item.status === "ready" ? "Prête" : "Bloquée"}${item.reason ? `<br><small>${escapeHtml(item.reason)}</small>` : ""}</td>
+          </tr>
+        `).join("");
+        output.innerHTML = `
+          <h4>Aperçu — ${escapeHtml(preview.class.name)}, séquence ${escapeHtml(preview.sequence.number)}</h4>
+          <p>${preview.summary.students} élève(s), ${preview.summary.totalMarks} note(s) : ${preview.summary.ready} prête(s), ${preview.summary.blocked} bloquée(s).</p>
+          <div class="table-container"><table>
+            <thead><tr><th>Élève</th><th>Matière GESCO</th><th>Moyenne</th><th>Contrôle</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table></div>
+        `;
+        if (importButton) importButton.disabled = preview.summary.blocked !== 0 || preview.summary.ready === 0;
+      };
+
+      try {
+        if (!selection.sessionId || !selection.examId || !selection.classId ||
+            !selection.gescoSchoolYearId || !selection.gescoClassGroupId ||
+            !selection.sequenceNumber) {
+          throw new Error("Complète toutes les sélections avant de continuer.");
+        }
+        if (action === "preview") {
+          if (previewButton) {
+            previewButton.disabled = true;
+            previewButton.textContent = "Lecture de GESCO...";
+          }
+          if (importButton) importButton.disabled = true;
+          if (output) {
+            output.innerHTML = "";
+            delete output.dataset.previewToken;
+          }
+          const result = await api("/api/admin/gesco/sequence-marks/preview", {
+            method: "POST",
+            body: JSON.stringify(selection)
+          });
+          renderTransferPreview(result.preview);
+          showTransferMessage(
+            result.preview.summary.blocked === 0
+              ? "Aucun conflit détecté. Vérifie les lignes puis confirme l'import si tout est correct."
+              : "Des conflits ont été détectés. Aucun import n'est possible tant qu'ils ne sont pas résolus.",
+            result.preview.summary.blocked === 0 ? "success" : "error"
+          );
+        } else {
+          const previewToken = output?.dataset.previewToken;
+          if (!previewToken) throw new Error("Refais d'abord l'aperçu avant de confirmer le transfert.");
+          if (!confirm(`Confirmer l'importation de ${output.querySelectorAll("tbody tr").length} note(s) de la séquence ${selection.sequenceNumber} ? Les notes importées seront verrouillées.`)) return;
+          if (importButton) {
+            importButton.disabled = true;
+            importButton.textContent = "Importation...";
+          }
+          const result = await api("/api/admin/gesco/sequence-marks/import", {
+            method: "POST",
+            body: JSON.stringify({ ...selection, previewToken, confirm: true })
+          });
+          if (output) {
+            delete output.dataset.previewToken;
+            output.innerHTML = `<p class="help">${escapeHtml(result.message)}</p>`;
+          }
+          showTransferMessage(`${result.imported} note(s) importée(s) et verrouillée(s). Les résultats peuvent maintenant être recalculés et publiés.`, "success");
+        }
+      } catch (error) {
+        showTransferMessage(error.message || "Le transfert GESCO a échoué.", "error");
+        if (error.data?.preview) renderTransferPreview(error.data.preview);
+      } finally {
+        if (previewButton) {
+          previewButton.disabled = false;
+          previewButton.textContent = "Prévisualiser le transfert";
+        }
+        if (importButton && action === "import") {
+          importButton.disabled = true;
+          importButton.textContent = "Confirmer et importer les notes";
+        }
+      }
+      return;
+    }
+
     if (form.dataset.action === "candidate-edit-form") {
       const candidateId = form.dataset.id;
       const submitButton = form.querySelector('button[type="submit"]');

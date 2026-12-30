@@ -174,7 +174,7 @@ async function buildPlan(request, env, admin, selection) {
     if (!student || !validId(student.id) ||
         String(student.schoolYearId) !== selection.gescoSchoolYearId ||
         String(student.classGroupId) !== selection.gescoClassGroupId ||
-        !Array.isArray(student.subjects) || student.subjects.length > 100) {
+        !Array.isArray(student.subjects) || student.subjects.length === 0 || student.subjects.length > 100) {
       return { error: "Une fiche élève exportée par GESCO est incomplète ou incohérente.", status: 502 };
     }
     const externalId = String(student.id);

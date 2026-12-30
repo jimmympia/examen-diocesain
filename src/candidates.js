@@ -506,10 +506,22 @@ export async function handleCandidates(request, env, user) {
     }
 
     const officialClassName = normalizeClassName(official.className);
-    if (!officialClassName ||
+    const localClassesResult = await db.prepare(
+      "SELECT id, name FROM school_classes"
+    ).all();
+    const { classByName, ambiguousNames } = buildGescoClassLookup(
+      localClassesResult.results || []
+    );
+    if (ambiguousNames.has(officialClassName)) {
+      return json({
+        error: "Plusieurs classes locales portent ce nom : correspondance ambiguë, intervention administrative nécessaire."
+      }, 409);
+    }
+    const mappedClassId = classByName.get(officialClassName);
+    if (!mappedClassId || Number(mappedClassId) !== classId ||
         officialClassName !== normalizeClassName(schoolClass.name)) {
       return json({
-        error: "La classe choisie ne correspond pas à la classe officielle de l'élève dans GESCO."
+        error: "La classe choisie ne correspond pas à l'unique classe locale correspondant à la classe officielle de l'élève dans GESCO."
       }, 409);
     }
 

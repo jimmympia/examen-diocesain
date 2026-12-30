@@ -140,7 +140,7 @@ test("après redémarrage, le code local est requis pour relire la file chiffré
   await queue.saveWorkspace(user, "123456", { assignments: [], candidatesByAssignment: {} });
   await queue.enqueue(32, { assignmentId: 2, candidateId: 4, score: 17 });
   queue = loadQueue(source, db);
-  await assert.rejects(queue.list(32), /Déverrouille d'abord/);
+  await assert.rejects(queue.list(32), /Déverrouille ou active/);
   await queue.unlockWorkspace("prof32", "123456");
   assert.equal((await queue.list(32))[0].score, 17);
 });

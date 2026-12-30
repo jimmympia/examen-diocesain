@@ -371,6 +371,43 @@ async function buildExamensResultsExportPlan(env, body) {
     return { error: "Aucune publication finale des résultats n'existe pour cette session, cet examen et cette classe.", status: 409 };
   }
 
+  const resolver = new URL("/api/integrations/examens/sequence-for-date", baseUrl);
+  resolver.search = new URLSearchParams({
+    schoolYearId: selection.gescoSchoolYearId,
+    examDate: selection.examDate
+  }).toString();
+  let sequenceResponse;
+  try {
+    sequenceResponse = await fetch(resolver.toString(), {
+      headers: { Accept: "application/json", "X-Examens-Integration-Key": secret },
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch (error) {
+    console.error("GESCO official sequence resolver unavailable for results export:", error);
+    return { error: "GESCO est momentanément inaccessible pour vérifier la séquence officielle de cette date.", status: 502 };
+  }
+  if (!sequenceResponse.ok) {
+    return { error: sequenceResponse.status === 404
+      ? "Aucune séquence officielle GESCO ne couvre la date réelle de l'examen."
+      : sequenceResponse.status === 409
+        ? "Le calendrier GESCO contient plusieurs séquences pour cette date."
+        : "Impossible de vérifier la séquence officielle auprès de GESCO.",
+      status: sequenceResponse.status === 404 ? 404 : sequenceResponse.status === 409 ? 409 : 502 };
+  }
+  let sequenceData;
+  try { sequenceData = await sequenceResponse.json(); } catch {
+    return { error: "Réponse du calendrier séquentiel GESCO invalide.", status: 502 };
+  }
+  if (String(sequenceData?.schoolYear?.id) !== selection.gescoSchoolYearId ||
+      sequenceData.examDate !== selection.examDate ||
+      !Number.isInteger(sequenceData.sequenceNumber)) {
+    return { error: "La réponse du calendrier GESCO ne correspond pas à la date et à l'année sélectionnées.", status: 502 };
+  }
+  if (sequenceData.sequenceNumber !== selection.sequenceNumber) {
+    return { error: `Le calendrier officiel GESCO associe cette date à la séquence ${sequenceData.sequenceNumber}, et non à la séquence ${selection.sequenceNumber} sélectionnée.`, status: 409 };
+  }
+
   let classResponse;
   try {
     const endpoint = new URL("/api/integrations/examens/classes", baseUrl);

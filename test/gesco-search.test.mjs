@@ -69,14 +69,17 @@ test("la recherche GESCO reste limitée à quinze élèves", () => {
 
 test("l'inscription individuelle GESCO exige la même année scolaire que la session Examens", () => {
   assert.equal(matchesGescoSchoolYear("2026-2027", {
-    schoolYear: { label: "2026-2027" }
-  }), true);
+    schoolYear: { id: 2026, label: "2026-2027" }
+  }, "2026"), true);
   assert.equal(matchesGescoSchoolYear(" 2026-2027 ", {
-    schoolYear: { label: "2026-2027 " }
-  }), true);
+    schoolYear: { id: 2026, label: "2026-2027 " }
+  }, 2026), true);
   assert.equal(matchesGescoSchoolYear("2026-2027", {
-    schoolYear: { label: "2027-2028" }
-  }), false);
+    schoolYear: { id: 2027, label: "2026-2027" }
+  }, 2026), false);
+  assert.equal(matchesGescoSchoolYear("2026-2027", {
+    schoolYear: { id: 2026, label: "2027-2028" }
+  }, 2026), false);
   assert.equal(matchesGescoSchoolYear("2026-2027", {
     schoolYear: {}
   }), false);

@@ -1,0 +1,372 @@
+import { normalizeGescoApiUrl, matchesGescoSchoolYear } from "./candidates.js";
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status,
+  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+});
+
+function validId(value) {
+  return (typeof value === "string" || typeof value === "number") &&
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0;
+}
+
+function normalizeName(value) {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+async function readBody(request) {
+  try {
+    const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (type !== "application/json") return null;
+    const length = request.headers.get("Content-Length");
+    if (length !== null && (!/^\d+$/.test(length) || Number(length) > 128 * 1024)) return null;
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > 128 * 1024) return null;
+    const body = JSON.parse(text);
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+function base64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function makePreviewToken(plan) {
+  const canonical = JSON.stringify({
+    sessionId: plan.selection.sessionId,
+    examId: plan.selection.examId,
+    classId: plan.selection.classId,
+    gescoSchoolYearId: plan.selection.gescoSchoolYearId,
+    gescoClassGroupId: plan.selection.gescoClassGroupId,
+    sequenceNumber: plan.selection.sequenceNumber,
+    periodId: plan.sequence.periodId,
+    items: plan.items.map(item => ({
+      gescoStudentId: item.gescoStudentId,
+      gescoSubjectId: item.gescoSubjectId,
+      candidateId: item.candidateId,
+      assignmentId: item.assignmentId,
+      score: item.score,
+      status: item.status,
+      reason: item.reason || null
+    }))
+  });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  return base64Url(new Uint8Array(digest));
+}
+
+async function fetchGescoSequence(env, selection) {
+  const baseUrl = normalizeGescoApiUrl(env.GESCO_API_URL);
+  const secret = env.GESCO_EXAMENS_SHARED_SECRET;
+  if (!baseUrl || typeof secret !== "string" || secret.length < 32) {
+    return { error: "La connexion sécurisée à GESCO n'est pas configurée.", status: 503 };
+  }
+
+  const endpoint = new URL("/api/integrations/examens/sequence-grades", baseUrl);
+  endpoint.search = new URLSearchParams({
+    schoolYearId: selection.gescoSchoolYearId,
+    classGroupId: selection.gescoClassGroupId,
+    sequenceNumber: String(selection.sequenceNumber)
+  }).toString();
+
+  let response;
+  try {
+    response = await fetch(endpoint.toString(), {
+      method: "GET",
+      headers: { Accept: "application/json", "X-Examens-Integration-Key": secret },
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch (error) {
+    console.error("GESCO sequence export unavailable:", error);
+    return { error: "GESCO est momentanément inaccessible.", status: 502 };
+  }
+
+  if (!response.ok) {
+    console.error("GESCO sequence export returned HTTP", response.status);
+    return {
+      error: response.status === 401 || response.status === 503
+        ? "La connexion sécurisée à GESCO est refusée ou non configurée."
+        : response.status === 409
+          ? "La séquence demandée n'est pas officiellement publiée dans GESCO."
+          : "L'export des notes séquentielles GESCO a échoué.",
+      status: response.status === 503 ? 503 : response.status === 409 ? 409 : 502
+    };
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    return { error: "Réponse GESCO invalide.", status: 502 };
+  }
+
+  if (!validId(data?.schoolYear?.id) ||
+      String(data.schoolYear.id) !== selection.gescoSchoolYearId ||
+      !validId(data?.class?.id) ||
+      String(data.class.id) !== selection.gescoClassGroupId ||
+      Number(data?.sequence?.number) !== selection.sequenceNumber ||
+      !validId(data?.sequence?.periodId) ||
+      !Array.isArray(data?.students) || data.students.length > 1000) {
+    return { error: "Les données exportées par GESCO ne correspondent pas à la sélection.", status: 502 };
+  }
+  return { data };
+}
+
+async function buildPlan(request, env, admin, selection) {
+  const db = env.DB;
+  const session = await db.prepare(
+    "SELECT id, name FROM academic_sessions WHERE id = ? AND is_active = 1"
+  ).bind(selection.sessionId).first();
+  const schoolClass = await db.prepare(
+    "SELECT id, exam_id, name FROM school_classes WHERE id = ? AND exam_id = ?"
+  ).bind(selection.classId, selection.examId).first();
+  if (!session || !schoolClass) return { error: "Session, examen ou classe locale invalide.", status: 400 };
+
+  const fetched = await fetchGescoSequence(env, selection);
+  if (fetched.error) return fetched;
+  const source = fetched.data;
+  if (!matchesGescoSchoolYear(session.name, source, selection.gescoSchoolYearId)) {
+    return {
+      error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.",
+      status: 409,
+      code: "SCHOOL_YEAR_SESSION_MISMATCH"
+    };
+  }
+  if (normalizeName(source.class.name) !== normalizeName(schoolClass.name)) {
+    return {
+      error: "La classe GESCO ne correspond pas exactement à la classe locale sélectionnée.",
+      status: 409,
+      code: "CLASS_MAPPING_MISMATCH"
+    };
+  }
+
+  const [assignmentsResult, linkedResult] = await Promise.all([
+    db.prepare(`SELECT a.id, a.subject_id, s.name AS subject_name
+      FROM assignments a JOIN subjects s ON s.id = a.subject_id
+      WHERE a.session_id = ? AND a.exam_id = ? AND a.class_id = ? AND s.is_active = 1
+      ORDER BY s.name COLLATE NOCASE`).bind(selection.sessionId, selection.examId, selection.classId).all(),
+    db.prepare(`SELECT id, session_id, class_id, gesco_student_id, gesco_school_year_id, table_number
+      FROM candidates
+      WHERE gesco_school_year_id = ? AND gesco_student_id IS NOT NULL`)
+      .bind(selection.gescoSchoolYearId).all()
+  ]);
+
+  const assignmentsBySubject = new Map();
+  for (const assignment of assignmentsResult.results || []) {
+    const key = normalizeName(assignment.subject_name);
+    if (!assignmentsBySubject.has(key)) assignmentsBySubject.set(key, []);
+    assignmentsBySubject.get(key).push(assignment);
+  }
+  const candidatesByGescoId = new Map(
+    (linkedResult.results || []).map(candidate => [String(candidate.gesco_student_id), candidate])
+  );
+
+  const items = [];
+  const seenStudents = new Set();
+  for (const student of source.students) {
+    if (!student || !validId(student.id) ||
+        String(student.schoolYearId) !== selection.gescoSchoolYearId ||
+        String(student.classGroupId) !== selection.gescoClassGroupId ||
+        !Array.isArray(student.subjects) || student.subjects.length > 100) {
+      return { error: "Une fiche élève exportée par GESCO est incomplète ou incohérente.", status: 502 };
+    }
+    const externalId = String(student.id);
+    if (seenStudents.has(externalId)) {
+      return { error: "GESCO a retourné un identifiant élève en double.", status: 502 };
+    }
+    seenStudents.add(externalId);
+
+    const linked = candidatesByGescoId.get(externalId);
+    let candidate = null;
+    let candidateIssue = null;
+    if (!linked) candidateIssue = "Candidat non lié à cet élève GESCO pour l'année sélectionnée.";
+    else if (Number(linked.session_id) !== selection.sessionId ||
+             Number(linked.class_id) !== selection.classId) {
+      candidateIssue = "Le candidat lié appartient à une autre session ou classe locale.";
+    } else candidate = linked;
+
+    const seenSubjects = new Set();
+    for (const subject of student.subjects) {
+      const subjectKey = normalizeName(subject?.subject);
+      const externalSubjectId = validId(subject?.subjectId) ? String(subject.subjectId) : "";
+      if (!subjectKey || !externalSubjectId || seenSubjects.has(externalSubjectId)) {
+        return { error: "GESCO a retourné une matière invalide ou en double.", status: 502 };
+      }
+      seenSubjects.add(externalSubjectId);
+      const matches = assignmentsBySubject.get(subjectKey) || [];
+      const assignment = matches.length === 1 ? matches[0] : null;
+      const scoreValue = Number(subject.average);
+      const score = Number.isFinite(scoreValue) ? Math.round(scoreValue * 100) / 100 : null;
+      let reason = candidateIssue;
+      if (!reason && matches.length === 0) reason = "Aucune attribution locale ne correspond exactement à cette matière GESCO.";
+      if (!reason && matches.length > 1) reason = "Correspondance de matière ambiguë : plusieurs attributions locales.";
+      if (!reason && (!subject.complete || score === null || score < 0 || score > 20)) {
+        reason = "La moyenne GESCO n'est pas complète ou n'est pas comprise entre 0 et 20.";
+      }
+      items.push({
+        gescoStudentId: externalId,
+        gescoStudentNumber: String(student.studentNumber || ""),
+        studentName: [student.lastName, student.firstNames].filter(Boolean).join(" "),
+        gescoSubjectId: externalSubjectId,
+        gescoSubject: String(subject.subject || ""),
+        subjectCode: String(subject.subjectCode || ""),
+        candidateId: candidate?.id ?? null,
+        tableNumber: candidate?.table_number ?? null,
+        assignmentId: assignment?.id ?? null,
+        score,
+        status: reason ? "blocked" : "ready",
+        reason
+      });
+    }
+  }
+
+  if (!items.length) return { error: "Aucune note de matière n'est disponible dans cette séquence.", status: 409 };
+
+  const pairs = items.filter(item => item.status === "ready");
+  let existing = new Set();
+  if (pairs.length) {
+    const candidateIds = [...new Set(pairs.map(item => item.candidateId))];
+    const assignmentIds = [...new Set(pairs.map(item => item.assignmentId))];
+    const candidateMarks = await db.prepare(`SELECT candidate_id, assignment_id FROM marks
+      WHERE candidate_id IN (${candidateIds.map(() => "?").join(",")})
+        AND assignment_id IN (${assignmentIds.map(() => "?").join(",")})`)
+      .bind(...candidateIds, ...assignmentIds).all();
+    existing = new Set((candidateMarks.results || []).map(row => `${row.candidate_id}:${row.assignment_id}`));
+  }
+  for (const item of items) {
+    if (item.status === "ready" && existing.has(`${item.candidateId}:${item.assignmentId}`)) {
+      item.status = "blocked";
+      item.reason = "Une note existe déjà dans Examens Diocésains ; elle ne sera jamais remplacée par ce transfert.";
+    }
+  }
+
+  const selectionSummary = {
+    sessionId: selection.sessionId, examId: selection.examId, classId: selection.classId,
+    gescoSchoolYearId: selection.gescoSchoolYearId, gescoClassGroupId: selection.gescoClassGroupId,
+    sequenceNumber: selection.sequenceNumber
+  };
+  const plan = {
+    selection: selectionSummary,
+    schoolYear: source.schoolYear,
+    class: { ...source.class, localClassId: schoolClass.id, localClassName: schoolClass.name },
+    sequence: source.sequence,
+    items
+  };
+  plan.previewToken = await makePreviewToken(plan);
+  plan.summary = {
+    students: seenStudents.size,
+    totalMarks: items.length,
+    ready: items.filter(item => item.status === "ready").length,
+    blocked: items.filter(item => item.status === "blocked").length
+  };
+  return { plan, adminId: Number(admin.id ?? admin.user_id), db };
+}
+
+export async function handleGescoMarks(request, env, admin) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  if (!["/api/admin/gesco/sequence-marks/preview", "/api/admin/gesco/sequence-marks/import"].includes(path)) return null;
+  if (request.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
+
+  const body = await readBody(request);
+  if (!body || !validId(body.sessionId) || !validId(body.examId) ||
+      !validId(body.classId) || !validId(body.gescoSchoolYearId) ||
+      !validId(body.gescoClassGroupId) ||
+      !Number.isInteger(Number(body.sequenceNumber)) ||
+      Number(body.sequenceNumber) < 1 || Number(body.sequenceNumber) > 6) {
+    return json({ error: "Sélection de session, examen, classe ou séquence invalide." }, 400);
+  }
+  const selection = {
+    sessionId: Number(body.sessionId),
+    examId: Number(body.examId),
+    classId: Number(body.classId),
+    gescoSchoolYearId: String(body.gescoSchoolYearId),
+    gescoClassGroupId: String(body.gescoClassGroupId),
+    sequenceNumber: Number(body.sequenceNumber)
+  };
+
+  const prepared = await buildPlan(request, env, admin, selection);
+  if (prepared.error) return json({ error: prepared.error, code: prepared.code }, prepared.status);
+  const { plan, adminId, db } = prepared;
+
+  if (path.endsWith("/preview")) {
+    return json({ success: true, preview: plan });
+  }
+  if (body.confirm !== true || typeof body.previewToken !== "string" ||
+      body.previewToken !== plan.previewToken) {
+    return json({
+      error: "Confirmez explicitement le transfert à partir de l'aperçu le plus récent.",
+      code: "FRESH_PREVIEW_REQUIRED",
+      preview: plan
+    }, 409);
+  }
+  if (plan.summary.blocked > 0 || plan.summary.ready === 0) {
+    return json({
+      error: "Le transfert est bloqué : corrigez d'abord les correspondances et les notes déjà présentes.",
+      code: "TRANSFER_HAS_CONFLICTS",
+      preview: plan
+    }, 409);
+  }
+
+  const statements = [];
+  for (const item of plan.items) {
+    statements.push(db.prepare(`INSERT INTO marks
+      (assignment_id, candidate_id, score, entered_by, is_locked)
+      VALUES (?, ?, ?, ?, 1)`)
+      .bind(item.assignmentId, item.candidateId, item.score, adminId));
+  }
+  const auditDetails = {
+    source: "gesco",
+    periodId: plan.sequence.periodId,
+    sequenceNumber: plan.sequence.number,
+    gescoSchoolYearId: selection.gescoSchoolYearId,
+    gescoClassGroupId: selection.gescoClassGroupId,
+    sessionId: selection.sessionId,
+    examId: selection.examId,
+    classId: selection.classId,
+    importedCount: plan.items.length,
+    previewToken: plan.previewToken
+  };
+  statements.push(db.prepare(`INSERT INTO integration_sync_audit
+    (integration_name, action, entity_type, local_entity_id, external_entity_id,
+     school_year_id, status, details_json, performed_by)
+    VALUES ('gesco', 'marks_import', 'sequence', ?, ?, ?, 'success', ?, ?)`)
+    .bind(selection.classId, String(plan.sequence.periodId), selection.gescoSchoolYearId,
+      JSON.stringify(auditDetails), adminId));
+  statements.push(db.prepare(`INSERT INTO audit_logs
+    (user_id, action, entity_type, entity_id, details, ip_address)
+    VALUES (?, 'MARKS_IMPORTED_FROM_GESCO', 'sequence', ?, ?, ?)`)
+    .bind(adminId, selection.classId, JSON.stringify(auditDetails),
+      request.headers.get("CF-Connecting-IP") || null));
+
+  try {
+    const results = await db.batch(statements);
+    const insertedMarks = results.slice(0, plan.items.length)
+      .reduce((sum, result) => sum + Number(result?.meta?.changes || 0), 0);
+    const integrationAudit = Number(results[plan.items.length]?.meta?.changes || 0);
+    const localAudit = Number(results[plan.items.length + 1]?.meta?.changes || 0);
+    if (insertedMarks !== plan.items.length || integrationAudit !== 1 || localAudit !== 1) {
+      throw new Error("Importation ou journalisation incomplète.");
+    }
+    return json({
+      success: true,
+      message: "Les notes de la séquence ont été importées et verrouillées.",
+      imported: insertedMarks,
+      sequence: plan.sequence,
+      auditRecorded: true
+    });
+  } catch (error) {
+    console.error("GESCO sequence marks import failed:", error);
+    return json({
+      error: "Le transfert n'a pas été appliqué intégralement. Aucune note existante n'a été remplacée ; relancez l'aperçu.",
+      code: "IMPORT_TRANSACTION_FAILED"
+    }, 409);
+  }
+}

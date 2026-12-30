@@ -59,10 +59,10 @@ function createIndexedDb() {
 
 test("file locale : persistance, séparation par enseignant, doublons et suppression", async () => {
   const source = await readFile(new URL("../public/offline-marks.js", import.meta.url), "utf8");
-  const window = {};
+  const window = { indexedDB: createIndexedDb() };
   runInNewContext(source, {
     window,
-    indexedDB: createIndexedDb(),
+    indexedDB: window.indexedDB,
     crypto: webcrypto,
     Date,
     Math,

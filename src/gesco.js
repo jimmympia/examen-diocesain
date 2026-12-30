@@ -332,7 +332,7 @@ export async function handleGescoMarks(request, env, admin) {
   if (!body || !validId(body.sessionId) || !validId(body.examId) ||
       !validId(body.classId) || !validId(body.gescoSchoolYearId) ||
       !validId(body.gescoClassGroupId) ||
-      !Number.isInteger(sequenceNumber) || sequenceNumber < 1 || sequenceNumber > 6) {
+      !Number.isInteger(sequenceNumber) || ![4, 5].includes(sequenceNumber)) {
     return json({ error: "Sélection de session, examen, classe ou séquence invalide." }, 400);
   }
   const selection = {

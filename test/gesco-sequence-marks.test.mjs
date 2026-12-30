@@ -89,3 +89,9 @@ test("le transfert Examens n'accepte que les séquences 4 et 5", () => {
   assert.match(app, /<option value="4">Séquence 4<\/option>\s*<option value="5">Séquence 5<\/option>/);
   assert.doesNotMatch(app, /\[1,2,3,4,5,6\]\.map\(number/);
 });
+
+test("un transfert volumineux est arrêté avant la construction d'un lot D1 trop grand", () => {
+  assert.match(route, /MAX_TRANSFER_MARKS = 5000/);
+  assert.match(route, /items\.length >= MAX_TRANSFER_MARKS/);
+  assert.match(route, /status: 413/);
+});

@@ -270,6 +270,17 @@ function findDuplicate(candidates, lastName, firstName, sex) {
   ) || null;
 }
 
+export function classifyGescoCandidateConflict(candidates, lastName, firstName, sex, classId) {
+  const candidate = findDuplicate(candidates, lastName, firstName, sex);
+  if (!candidate) return null;
+  return {
+    type: Number(candidate.class_id) === Number(classId)
+      ? "homonym_link"
+      : "class_mismatch",
+    candidate
+  };
+}
+
 export async function handleCandidates(request, env, user) {
   if (!user || user.role !== "admin") {
     return json({
@@ -728,12 +739,14 @@ export async function handleCandidates(request, env, user) {
       }
       const lastName = normalizeName(student.lastName), firstName = normalizeName(student.firstNames);
       if (lastName.length < 2 || lastName.length > 80 || firstName.length < 2 || firstName.length > 100) { skipped++; continue; }
-      const duplicate = findDuplicate(existing, lastName, firstName, student.sex);
-      if (duplicate) {
+      const duplicateConflict = classifyGescoCandidateConflict(
+        existing, lastName, firstName, student.sex, classId
+      );
+      if (duplicateConflict) {
         skipped++;
-        const sameClass = Number(duplicate.class_id) === Number(classId);
+        const duplicate = duplicateConflict.candidate;
         conflicts.push({
-          type: sameClass ? "homonym_link" : "class_mismatch",
+          type: duplicateConflict.type,
           studentNumber: student.studentNumber,
           gescoStudentId: externalId,
           gescoSchoolYearId: String(targetYearId),

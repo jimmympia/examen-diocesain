@@ -24,13 +24,16 @@ function validId(value) {
   return true;
 }
 
-export function matchesGescoSchoolYear(sessionName, roster) {
+export function matchesGescoSchoolYear(sessionName, roster, expectedSchoolYearId = null) {
   const expectedLabel = typeof sessionName === "string" ? sessionName.trim() : "";
   const actualLabel = typeof roster?.schoolYear?.label === "string"
     ? roster.schoolYear.label.trim()
     : "";
+  const validYearId = expectedSchoolYearId === null ||
+    (validId(expectedSchoolYearId) && validId(roster?.schoolYear?.id) &&
+      String(roster.schoolYear.id) === String(expectedSchoolYearId));
   return expectedLabel.length > 0 && actualLabel.length > 0 &&
-    expectedLabel === actualLabel;
+    expectedLabel === actualLabel && validYearId;
 }
 
 export function normalizeGescoSearchStudents(data) {
@@ -461,7 +464,7 @@ export async function handleCandidates(request, env, user) {
     if (!session || !schoolClass) {
       return json({ error: "Session inactive ou classe invalide." }, 400);
     }
-    if (!matchesGescoSchoolYear(session.name, verification)) {
+    if (!matchesGescoSchoolYear(session.name, verification, body.gescoSchoolYearId)) {
       return json({
         error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.",
         code: "SCHOOL_YEAR_SESSION_MISMATCH"
@@ -608,7 +611,7 @@ export async function handleCandidates(request, env, user) {
       return json({ error: "Roster GESCO absent ou trop volumineux." }, 502);
     }
     const gescoYearLabel = typeof roster.schoolYear?.label === "string" ? roster.schoolYear.label.trim() : "";
-    if (!gescoYearLabel || gescoYearLabel !== String(session.name).trim()) {
+    if (!matchesGescoSchoolYear(session.name, roster, targetYearId)) {
       return json({
         error: "L'année scolaire GESCO ne correspond pas à la session Examens sélectionnée.",
         code: "SCHOOL_YEAR_SESSION_MISMATCH",

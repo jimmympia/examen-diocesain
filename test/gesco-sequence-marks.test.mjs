@@ -84,6 +84,10 @@ test("le choix de l'examen filtre les classes locales et invalide l'aperçu", as
   assert.match(app, /syncTransferClasses[\s\S]*?clearTransferPreview\(\)/);
 });
 
+test("le numéro de séquence transmis sous forme de chaîne numérique est accepté", () => {
+  assert.ok(route.includes('typeof rawSequence === "string" && /^\\d+$/.test(rawSequence)'));
+});
+
 test("le transfert Examens n'accepte que les séquences 4 et 5", () => {
   assert.match(route, /!\[4, 5\]\.includes\(sequenceNumber\)/);
   assert.match(app, /<option value="4">Séquence 4<\/option>\s*<option value="5">Séquence 5<\/option>/);
